@@ -1,4 +1,4 @@
-# 5K Grill Me
+# 5k-grill-me
 
 Explore a design with your agent on a local canvas. Answer questions individually, inspect recommendations and examples, and review the follow-up decisions your answers reveal. Replies are saved locally and delivered to your chosen agent; the canvas does not call a model API itself.
 

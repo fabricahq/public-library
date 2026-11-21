@@ -3,12 +3,12 @@ name: 5k-pr-review
 description: Build a 5K PR review, a 5,000-foot view of a pull request on one canvas, so a reviewer sees its big picture before its details. Use when someone wants to review a PR's schema changes, entities, architecture decisions, design-principle fit, verification and dead code rather than its lines.
 metadata:
   trailguide-skill-type: review
-  display-name: 5K PR Review
+  display-name: 5k-pr-review
   short-description: Review the big picture of a pull request
   default-prompt: Use $5k-pr-review to show me the big picture of this pull request.
 ---
 
-# 5K PR Review
+# 5k-pr-review
 
 A 5K PR review is the 5,000-foot view of a pull request: high enough to see the shape of the change, low enough to make out its tables, entities and decisions.
 

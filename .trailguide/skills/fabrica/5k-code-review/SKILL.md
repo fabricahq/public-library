@@ -3,12 +3,12 @@ name: 5k-code-review
 description: "Review a change with a panel of expert reviewers, each a separate Claude Code or Codex session with one focus (acceptance criteria, correctness, security, rules, docs, supportability, performance, architecture), then synthesize their findings into one verified, ranked list, with a live local page showing each reviewer's progress. Use when asked for a 5K code review, a panel review, an expert review, or a thorough review of a branch, diff, or pull request."
 metadata:
   trailguide-skill-type: review
-  display-name: 5K Code Review
+  display-name: 5k-code-review
   short-description: Run a panel of focused reviewers on a change and synthesize their findings
   default-prompt: Use $5k-code-review to review this branch with the expert panel.
 ---
 
-# 5K Code Review
+# 5k-code-review
 
 Run a panel of reviewers on a change, in parallel, and turn their reports into one list the author can act on. Each reviewer is its own headless session with read-only tools and one focus; a synthesis session then checks their findings against the code, merges duplicates, drops false positives, ranks what is left, and turns open choices into questions. A local page shows each reviewer's status, what it is reading, its findings, and the synthesis as it lands.
 

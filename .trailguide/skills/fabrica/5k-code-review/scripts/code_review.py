@@ -1299,7 +1299,7 @@ def report_markdown(state):
     synthesis = state['synthesis'].get('result')
     if synthesis is None:
         return unsynthesized_markdown(state)
-    lines = [f"# 5K Code Review: {state['target']['label']}", '', f"Verdict: **{synthesis['verdict']}**", '']
+    lines = [f"# 5k-code-review: {state['target']['label']}", '', f"Verdict: **{synthesis['verdict']}**", '']
     lines += [conclusion_line(item) for item in synthesis.get('conclusions', [])] + ['', synthesis['summary'], '']
     for finding in synthesis['findings']:
         where = finding.get('file') or ''
@@ -1339,7 +1339,7 @@ def report_markdown(state):
 def unsynthesized_markdown(state):
     """The report when synthesis didn't finish: say why, then each reviewer's own findings, unverified."""
     synthesis = state['synthesis']
-    lines = [f"# 5K Code Review: {state['target']['label']}", '',
+    lines = [f"# 5k-code-review: {state['target']['label']}", '',
              f"Synthesis {synthesis['status']}: {synthesis.get('error') or 'no reason recorded'}. "
              'The findings below are each reviewer\'s own, not checked or merged.', '']
     for name, reviewer in state['reviewers'].items():
