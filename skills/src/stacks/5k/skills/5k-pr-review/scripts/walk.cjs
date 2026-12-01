@@ -2,6 +2,9 @@
 // each component's first state in both themes, clipped to what it draws. Serves the folder to the browser
 // through Playwright's routing, so no server listens.
 // Usage: node walk.cjs <built preview dir> <states.json> <thumbs dir> [concurrency]
+//   On a rescan, list only the components whose states or source changed, and keep the other thumbnails.
+//   Each page settles once it has loaded, its fonts and images are ready and WALK_SETTLE_MS (default 300) has
+//   passed without its body changing, up to 3 seconds; raise WALK_SETTLE_MS if a fake API answers slowly.
 //   states.json: {"Component": ["state-id", ...], ...}; a component listed as "Part@Card" is walked as Part,
 //   and the card it belongs to gets no thumbnail of it.
 // Prints JSON: {"Component": {"size": [w, h], "states": {"id": {"errors": [...], "text": "..."}}}}
@@ -16,6 +19,20 @@ const serve = (ctx) => ctx.route('http://preview.local/**', (r) => {
   if (!f.startsWith(root) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'not found' });
   r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
 });
+const SETTLE = +(process.env.WALK_SETTLE_MS || 300);
+// Wait for what a screenshot needs rather than a fixed pause: fonts, images, and a body that stopped changing.
+const settle = (p) => p.evaluate(async (quiet) => {
+  await document.fonts.ready;
+  await Promise.all([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })));
+  await new Promise((done) => {
+    let t; const end = Date.now() + 3000;
+    const o = new MutationObserver(() => { clearTimeout(t); t = setTimeout(finish, quiet); if (Date.now() > end) finish(); });
+    const finish = () => { o.disconnect(); done(); };
+    o.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    t = setTimeout(finish, quiet);
+  });
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+}, SETTLE);
 const url = (c, s, theme) => `http://preview.local/index.html?c=${encodeURIComponent(c)}&s=${encodeURIComponent(s)}&shot=1&theme=${theme}`;
 
 (async () => {
@@ -24,8 +41,9 @@ const url = (c, s, theme) => `http://preview.local/index.html?c=${encodeURICompo
   const jobs = [];
   for (const [key, ids] of Object.entries(want)) {
     const comp = key.split('@')[0], part = key.includes('@');
-    ids.forEach((id) => jobs.push({ key, comp, id, kind: 'state' }));
-    if (!part && ids.length) for (const theme of ['light', 'dark']) jobs.push({ key, comp, id: ids[0], kind: 'thumb', theme });
+    // The first state's check and its light thumbnail share one page load.
+    ids.forEach((id, i) => jobs.push({ key, comp, id, kind: 'state', thumb: !part && i === 0, theme: 'light' }));
+    if (!part && ids.length) jobs.push({ key, comp, id: ids[0], kind: 'thumb', theme: 'dark' });
   }
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1200, height: 900 } }); await serve(ctx);
@@ -36,11 +54,11 @@ const url = (c, s, theme) => `http://preview.local/index.html?c=${encodeURICompo
     p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
     for (let job; (job = jobs.shift());) {
       errs.length = 0;
-      await p.goto(url(job.comp, job.id, job.theme || 'light')); await p.waitForTimeout(900);
+      await p.goto(url(job.comp, job.id, job.theme)); await settle(p);
       const o = (out[job.key] ??= { states: {} });
       if (job.kind === 'state') {
         o.states[job.id] = { errors: [...errs], text: (await p.innerText('body')).trim().replace(/\s+/g, ' ').slice(0, 80) };
-        continue;
+        if (!job.thumb) continue;
       }
       // What the component draws: the union of its boxes, plus a margin. Boxes as wide as the page are the
       // preview's own wrappers, not the component.
