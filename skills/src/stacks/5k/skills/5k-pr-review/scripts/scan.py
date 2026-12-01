@@ -616,14 +616,24 @@ DECL_RE = re.compile(r"^(export )?(?:default )?(?:async )?(?:function|const|let|
 TOP_RE = re.compile(r"^(?:export )?(?:default )?(?:async )?(?:function|const|let|type|interface|class|enum) ", re.M)
 
 
+def lead(text, at):
+    """Where the declaration at `at` begins, counting the comment lines and blank lines just above it."""
+    lines = text[:at].split("\n")[:-1]
+    keep = len(lines)
+    while keep and re.match(r"\s*(//|/\*|\*|$)", lines[keep - 1]):
+        keep -= 1
+    return len("\n".join(lines[:keep])) + (1 if keep else 0)
+
+
 def bodies(text):
     """Each exported component's source: from its export to the next top-level declaration, plus the file's
     unexported helpers it uses, which often hold the JSX it draws."""
-    starts = [m.start() for m in TOP_RE.finditer(text)] + [len(text)]
+    # Each declaration owns the doc comment above it, so editing one component's comment changes only that one.
+    starts = [lead(text, m.start()) for m in TOP_RE.finditer(text)] + [len(text)]
     decls = {}
     for m in DECL_RE.finditer(text):
         nxt = next(x for x in starts if x > m.start())
-        decls[m.group(2)] = (bool(m.group(1)), text[m.start():nxt])
+        decls[m.group(2)] = (bool(m.group(1)), text[lead(text, m.start()):nxt])
     out = {}
     for name, (exported, own) in decls.items():
         if not exported or not name[0].isupper() or name.isupper():
