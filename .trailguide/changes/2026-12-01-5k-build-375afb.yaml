@@ -1,0 +1,3 @@
+summary: Adds 5k-build, which replaces build with the same steps under the 5k name.
+skills:
+  skills/5k-build: new

@@ -1,0 +1,56 @@
+schemaVersion: 3
+minTrailguideVersion: 0.10.0
+name: fabrica
+license:
+  spdxExpression: MIT
+  file: LICENSE.md
+  notices:
+    - NOTICE.md
+sources:
+  dzhng:
+    repository: https://github.com/dzhng/skills.git
+    ref: dc8f546c3adaa615ab86e8328449ae6efe23aca4
+  pstack:
+    repository: https://github.com/cursor/plugins.git
+    ref: 699e1e7488c53c05ca13409f40da83cd37682091
+skills:
+  recommended:
+    - skills/5k-build
+    - pstack:pstack/skills/correct
+    - skills/5k-grill-me
+    - skills/create-verification-skill
+    - skills/maintain-verification-skill
+    - skills/ratchet-files
+  forks:
+    skills/5k-build:
+      from: pstack:pstack/skills/poteto-mode
+      basedOn: "699e1e7488c53c05ca13409f40da83cd37682091"
+      reason: Takes the Feature and Autonomous run playbooks from poteto-mode as one Build
+        stage skill that works in any agent harness, follows this library's interface and
+        error-contract rules, proves its work with the project's verification skill,
+        and hands back a decision log reviewed by a second agent.
+    skills/create-verification-skill:
+      from: pstack:pstack/skills/create-verification-skill
+      basedOn: "699e1e7488c53c05ca13409f40da83cd37682091"
+      reason: Use the project's authored skill location instead of hardcoding `.cursor/skills/`,
+        and make every proof read the output as its user would, leaving exact output
+        that users or scripts rely on to the project's automated tests.
+    skills/maintain-verification-skill:
+      from: pstack:pstack/skills/maintain-verification-skill
+      basedOn: "699e1e7488c53c05ca13409f40da83cd37682091"
+      reason: Discover verification skills across project-configured skill locations
+        instead of a Cursor-only directory, respect the host concurrency limit, and
+        read each drive's output as its user would, so confusing output is a finding
+        even when its end state is right.
+    skills/ratchet-files:
+      from: dzhng:skills/engineering/ratchet-files
+      basedOn: "dc8f546c3adaa615ab86e8328449ae6efe23aca4"
+      reason: Upstream's SKILL.md frontmatter has an unquoted colon that Trail Guide
+        can't read; the fork quotes it and labels the skill a playbook. Its script
+        also validates --max-tokens and parses renames of non-ASCII paths.
+    skills/show-me-your-work:
+      from: pstack:pstack/skills/show-me-your-work
+      basedOn: "699e1e7488c53c05ca13409f40da83cd37682091"
+      reason: pstack's version reads Cursor's transcript folder and takes its review
+        model settings from poteto-mode; the fork works in any agent harness and pairs
+        Claude and Codex for review.

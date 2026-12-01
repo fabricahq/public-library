@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const script = join(
   here,
-  "../../../.trailguide/skills/dzhng/ratchet-files/scripts/check-file-size.mjs",
+  "../../../skills/src/skills/ratchet-files/scripts/check-file-size.mjs",
 );
 
 // A budget of 10 tokens is 40 bytes.

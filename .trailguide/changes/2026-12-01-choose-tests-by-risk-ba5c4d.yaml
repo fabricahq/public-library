@@ -1,0 +1,10 @@
+summary: Fixes the link to the testing philosophy background; the guidance is unchanged.
+rules:
+  practices/testing/choose-tests-by-risk: patch
+  practices/testing/cover-boundary-cases: patch
+  practices/testing/keep-tests-independent: patch
+  practices/testing/name-tests-for-behavior-and-condition: patch
+  practices/testing/run-focused-tests-while-iterating: patch
+  practices/testing/test-at-the-lowest-layer: patch
+  practices/testing/test-bug-fixes-before-fixing: patch
+  practices/testing/test-observable-behavior: patch
