@@ -204,6 +204,15 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .row .row-detail { grid-column: 2; color: var(--muted); font-size: 13px; }
 .media-card { display: grid; align-content: start; gap: 4px; background: var(--node); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
 .media-card img, .media-card video { width: 100%; border-radius: 6px; }
+/* A screenshot opens larger on click, fitted to the window. */
+.zoom-img { all: unset; display: block; cursor: zoom-in; border-radius: 6px; }
+.zoom-img:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lightbox { position: fixed; inset: 0; z-index: 10002; display: grid; place-items: center; padding: 24px 16px; background: #000000c4; cursor: zoom-out; }
+.lightbox figure { margin: 0; display: grid; gap: 10px; justify-items: center; max-width: 100%; max-height: 100%; }
+.lightbox img { max-width: min(96vw, 1600px); max-height: calc(100vh - 96px); width: auto; height: auto; object-fit: contain; border-radius: 8px; background: var(--node); box-shadow: 0 20px 60px #00000080; }
+.lightbox figcaption { color: #f2f2ee; font-size: 13px; text-align: center; }
+.lightbox button { position: fixed; top: 14px; right: 16px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #ffffff26; color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+.lightbox button:hover { background: #ffffff40; }
 .media-card video { background: #000; aspect-ratio: 16 / 9; }
 .jump.media-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
 .callout { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
@@ -663,6 +672,17 @@ function openAbout() {
   scrim.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
   $('[data-close]', scrim).focus();
 }
+/* Click a screenshot to see it larger, fitted to the window; a click anywhere or Escape closes it. */
+document.addEventListener('click', e => {
+  const btn = e.target.closest?.('[data-zoom]'); const img = btn && btn.querySelector('img'); if (!img) return;
+  const box = document.createElement('div'); box.className = 'lightbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', img.alt || 'Screenshot');
+  box.innerHTML = `<figure><img alt=""><figcaption></figcaption></figure><button type="button" aria-label="Close">×</button>`;
+  $('img', box).src = img.currentSrc || img.src; $('img', box).alt = img.alt; $('figcaption', box).textContent = img.alt;
+  const close = () => { box.remove(); btn.focus(); };
+  box.addEventListener('click', close);
+  box.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } });
+  document.body.append(box); $('button', box).focus();
+});
 function slug(t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'persona'; }
 function currentSection() { const id = (location.hash || '').slice(1); return views[id] ? id : (D.database ? 'database' : 'overview'); }
 function redrawOverview() { if (currentSection() !== 'overview') return; const doc = $('#main .doc'); if (doc) doc.outerHTML = overviewHtml(); }
@@ -1385,7 +1405,7 @@ const views = {
     const groups = [['preview', 'Preview'], ['video', 'Videos'], ['image', 'Screenshots'], ['link', 'Links']]
       .map(([kind, title]) => [title, (m.items || []).filter(i => (MEDIA_KINDS.includes(i.kind) ? i.kind : 'link') === kind)]).filter(([, items]) => items.length);
     const open = i => i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : '';
-    const card = i => `<div class="media-card">${i.kind === 'image' && i.src ? `<img src="${esc(i.src)}" alt="${esc(i.title)}">`
+    const card = i => `<div class="media-card">${i.kind === 'image' && i.src ? `<button type="button" class="zoom-img" data-zoom title="Show larger"><img src="${esc(i.src)}" alt="${esc(i.title)}"></button>`
       : i.kind === 'video' && (i.src || i.url) ? `<video src="${esc(i.src || i.url)}" controls playsinline preload="metadata"${i.poster ? ` poster="${esc(i.poster)}"` : ''} onerror="this.remove()"></video>` : ''}<b>${esc(i.title)}</b><span class="sub">${esc(i.detail || '')}</span>${open(i)}</div>`;
     $('#main').innerHTML = `<div class="doc"><div class="doc-inner"><h1>Demos</h1>${m.note ? `<p class="sub">${esc(m.note)}</p>` : ''}
       ${groups.map(([title, items]) => `<section><h2>${title}</h2><div class="jump${title === 'Videos' ? ' media-wide' : ''}">${items.map(card).join('')}</div></section>`).join('')}</div></div>`;
