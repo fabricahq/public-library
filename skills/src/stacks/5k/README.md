@@ -1,6 +1,6 @@
-# 5K
+# 5k
 
-Work with your agents at 5,000 feet: close enough to see what's happening and judge it, high enough that you don't have to direct every step. Each 5K skill takes one stage of shipping a change and hands back a result you can check quickly, with the decisions and evidence behind it.
+Work with your agents at 5,000 feet: close enough to see what's happening and judge it, high enough that you don't have to direct every step. Each 5k skill takes one stage of shipping a change and hands back a result you can check quickly, with the decisions and evidence behind it.
 
 | Skill | What it does |
 | --- | --- |
@@ -11,7 +11,7 @@ Today the stack covers grilling a design and building it. Skills for the other s
 
 ## Skills the stack uses
 
-The 5K skills call these standalone skills, which you can also install and use on their own:
+The 5k skills call these standalone skills, which you can also install and use on their own:
 
 - [show-me-your-work](../../skills/show-me-your-work/) keeps the decision log `5k-build` hands back, reviewed by a second agent before the summary. It installs with `5k-build`.
 - [create-verification-skill](../../skills/create-verification-skill/) generates the project-local skill `5k-build` uses to prove its work on the running app, and [maintain-verification-skill](../../skills/maintain-verification-skill/) keeps it accurate.

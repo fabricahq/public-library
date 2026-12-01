@@ -1,4 +1,4 @@
-summary: Renamed to 5k-build, the Build stage of the 5K skills; the steps are unchanged.
+summary: Renamed to 5k-build, the Build stage of the 5k skills; the steps are unchanged.
 skills:
   skills/build:
     change: retired

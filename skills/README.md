@@ -5,7 +5,7 @@
 The skills this library publishes. Their sources are in [src/](src/), and `trailguide library build` writes
 each one, ready to install, to [dist/](dist/). A skill's README.md, and the files only it links to, stay in src/.
 
-## [5K](src/stacks/5k/)
+## [5k](src/stacks/5k/)
 
 | Skill | Level | Origin |
 | --- | --- | --- |

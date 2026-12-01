@@ -291,11 +291,11 @@ Skills are step-by-step procedures for one kind of task, installed into the fold
 
 Skills that work together are grouped into stacks. The library has one so far:
 
-- **[5K](skills/src/stacks/5k/)**: work with your agents at 5,000 feet, checking each stage's result and the decisions behind it without directing every step.
+- **[5k](skills/src/stacks/5k/)**: work with your agents at 5,000 feet, checking each stage's result and the decisions behind it without directing every step.
   - [5k-build](skills/src/stacks/5k/skills/5k-build/): build one planned slice of work while you're away. The agent settles a done condition, compares unresolved interface choices, works in small verified units, checks the resulting design, proves the result on the running app, and hands back a decision log for you to review. It follows the Build stage of [the Fabrica book](https://fabricahq.com/book), and forks pstack's `poteto-mode`.
   - [5k-grill-me](skills/src/stacks/5k/skills/5k-grill-me/): explore design decisions on a local canvas, answer one question at a time, and see the agent publish follow-up questions. Includes explanations, dependency tracking, saved answers, and live project documents. Runs on macOS or Linux with Python 3.10+; the bundled workflow works without other skills.
 
-These stand alone. The 5K skills use the first three, and you can install any of them on its own:
+These stand alone. The 5k skills use the first three, and you can install any of them on its own:
 
 - [show-me-your-work](skills/src/skills/show-me-your-work/): keep a reviewable decision log during long or unattended work, adapted from pstack's so it works in any agent harness and has a Codex agent review Claude's work, or the reverse. It installs with `5k-build`.
 - [create-verification-skill](skills/src/skills/create-verification-skill/): generate a project-local skill that launches the real app, drives its user-facing features, records proof, and cleans up. Includes a feature-map example and requires a successful end-to-end run before it reports back.
