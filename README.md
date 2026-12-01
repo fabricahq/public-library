@@ -326,7 +326,7 @@ Each rule has its own semantic version, such as `1.2.0`. A major version means c
 
 ## How do I use this repo?
 
-1. [Install Trail Guide](https://trailguide.fabricahq.com/start-here/install/) 0.10.0 or later on your local computers. Library releases from release 15 on use library schema 3, which earlier versions can't read.
+1. [Install Trail Guide](https://trailguide.fabricahq.com/start-here/install/) 0.13.0 or later on your local computers. Library releases from release 16 on take pstack's skills from its folder of the `cursor/plugins` repository, which earlier versions can't do.
 2. [Set up your project](https://trailguide.fabricahq.com/start-here/set-up-project/) to use Trail Guide.
 3. Add this library as a source. Within the project directory, run the command below. It selects every group and the recommended skills; delete the `--rules` lines you don't need, or the `--skills` line. Each rule follows its newest version when you update.
 

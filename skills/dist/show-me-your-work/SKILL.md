@@ -2,6 +2,8 @@
 name: show-me-your-work
 description: "Keep a reviewable decision trail for long-running or unattended work: a TSV log with one row per decision (what, why, evidence, result). Local by default; commit it when a reviewer needs the trail to trust the result. Use for /show-me-your-work, autonomous or multi-phase runs, or work a human reviews after stepping away."
 disable-model-invocation: true
+metadata:
+  trailguide-forked-from: "https://github.com/cursor/plugins.git//pstack/skills/show-me-your-work@699e1e7488c53c05ca13409f40da83cd37682091"
 ---
 
 # Show me your work

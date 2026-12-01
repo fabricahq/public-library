@@ -6,6 +6,7 @@ metadata:
   display-name: 5k-grill-me
   short-description: Explore and answer a design tree on a quiet canvas
   default-prompt: Use $5k-grill-me to explore this design with me on an interactive canvas.
+  trailguide-stack: "5k"
 ---
 
 # 5k-grill-me

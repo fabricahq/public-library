@@ -11,13 +11,13 @@ metadata:
     practices/testing/test-bug-fixes-before-fixing
     practices/testing/test-observable-behavior
   trailguide-skills-used: |
-    pstack:pstack/skills/principle-attack-the-premise
-    pstack:pstack/skills/principle-build-the-lever
-    pstack:pstack/skills/principle-fix-root-causes
-    pstack:pstack/skills/principle-guard-the-context-window
-    pstack:pstack/skills/principle-never-block-on-the-human
-    pstack:pstack/skills/principle-prove-it-works
-    pstack:pstack/skills/principle-sequence-verifiable-units
+    pstack:skills/principle-attack-the-premise
+    pstack:skills/principle-build-the-lever
+    pstack:skills/principle-fix-root-causes
+    pstack:skills/principle-guard-the-context-window
+    pstack:skills/principle-never-block-on-the-human
+    pstack:skills/principle-prove-it-works
+    pstack:skills/principle-sequence-verifiable-units
     skills/show-me-your-work
 ---
 
