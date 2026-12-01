@@ -154,11 +154,13 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .rescan-btn:disabled { cursor: default; color: var(--muted); background: var(--node); }
 .rescan-btn.busy svg { animation: spin .9s linear infinite; }
 /* The rescan log: a dropdown under the button while a rescan is out, gone once it finishes. */
-.rescan-wrap { position: relative; display: inline-flex; align-items: center; }
+.rescan-wrap { position: relative; display: inline-flex; align-items: stretch; }
+.rescan-wrap > .tb-btn { box-sizing: border-box; }
 .rescan-wrap .rescan-btn:not([hidden]) + .rescan-log-btn:not([hidden]) { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 4px 6px; }
 .rescan-wrap .rescan-btn:has(+ .rescan-log-btn:not([hidden])) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.rescan-log-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
-.rescan-log-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.rescan-log-btn { justify-content: center; }
+.rescan-log-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rescan-log-btn[aria-expanded="true"] { background: var(--hover); }
 .rescan-log { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: min(360px, calc(100vw - 32px)); background: var(--node); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px #0000001f; padding: 10px 12px; font-size: 13px; }
 .rescan-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .rescan-log li { display: grid; grid-template-columns: auto 1fr; gap: 8px; line-height: 1.45; }
