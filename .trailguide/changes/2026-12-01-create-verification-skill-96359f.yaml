@@ -1,0 +1,4 @@
+summary: Tells agents to author the verification skill in .trailguide/skills/ in a project, where Trail Guide 0.10 reads a project's own skills, or in skills/src/ in a library.
+skills:
+  skills/create-verification-skill: patch
+  skills/maintain-verification-skill: patch

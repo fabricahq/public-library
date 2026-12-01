@@ -23,7 +23,7 @@ jobs:
       - name: Test the canvas server and session contracts
         run: |
           python3 --version
-          for test in .trailguide/skills/fabrica/grill-me-ui/tests/test_*.py; do
+          for test in skills/src/skills/grill-me-ui/tests/test_*.py; do
             python3 "$test"
           done
       - name: Install browser test dependencies

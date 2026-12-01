@@ -1,0 +1,3 @@
+summary: Ships the embedded font's OFL notice and the agent icon attribution with the skill, linked from the session reference, and stops shipping the skill's README, which is now its library page.
+skills:
+  skills/grill-me-ui: patch

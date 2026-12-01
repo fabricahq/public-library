@@ -23,8 +23,8 @@ from pathlib import Path
 
 import yaml
 
-# Groups live in the library's Trail Guide directory; their IDs are paths below RULES_DIR.
-RULES_DIR = Path(".trailguide/rules")
+# Groups live in the library's rules/ folder; their IDs are paths below RULES_DIR.
+RULES_DIR = Path("rules")
 GROUP_ROOTS = ("practices", "techs")
 INSTALL_COMMAND = "trailguide project add source"
 
