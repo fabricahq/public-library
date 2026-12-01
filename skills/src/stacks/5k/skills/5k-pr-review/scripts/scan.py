@@ -19,6 +19,7 @@ writing about it. Each subcommand prints JSON; the agent turns it into the snaps
             table's columns, which components are new or changed, and their properties. Run it before every
             publish; it exits non-zero and lists each mismatch.
   started   Mark the snapshot as being rescanned, so a page rendered from it tells viewers an agent has started.
+  progress  Add a step to that mark's log, which the page's Rescan dropdown shows.
   snapshot  Take the snapshot back out of a page render.py wrote, such as the published one, to rescan from.
   publish   Say which files under a folder a republish must send: the ones new or changed since the snapshot's
             last publish, and the ones gone, recorded by hash in the snapshot's scan.published.
@@ -568,9 +569,21 @@ def cmd_started(o):
     """Mark a rescan as under way. Render and republish the page alone right after, so its Rescan button
     shows that an agent has started; scan.py publish clears the mark for the finished page."""
     snap = json.loads(Path(o.snapshot).read_text())
-    snap["rescan"] = {"status": "running", "startedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **({"note": o.note} if o.note else {})}
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    snap["rescan"] = {"status": "running", "startedAt": now, "log": [{"at": now, "text": "The agent started" + (f": {o.note}." if o.note else ".")}]}
     Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
     print(json.dumps(snap["rescan"]))
+
+
+def cmd_progress(o):
+    """Add one step to a running rescan's log. Render and republish the page alone after it, for a step
+    worth the reader's notice, such as rebuilding previews; each republish reloads the page."""
+    snap = json.loads(Path(o.snapshot).read_text())
+    if not (snap.get("rescan") or {}).get("status") == "running":
+        raise SystemExit("no rescan is marked running; run scan.py started first")
+    snap["rescan"].setdefault("log", []).append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "text": o.step})
+    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+    print(json.dumps(snap["rescan"]["log"][-1]))
 
 
 def cmd_publish(o):
@@ -696,12 +709,13 @@ def main():
     p.add_argument("--schema-diff", help="schema-diff.json from scan.py schema --all at the head"); p.add_argument("--frontend", help="the frontend's folder, to check components")
     p.add_argument("--props", help="props.cjs output at the head, keyed by component")
     p = sub.add_parser("started"); p.add_argument("--snapshot", required=True); p.add_argument("--note", help="a few words on what the rescan will do")
+    p = sub.add_parser("progress"); p.add_argument("--snapshot", required=True); p.add_argument("--step", required=True, help="what the agent is doing now, as a sentence")
     p = sub.add_parser("snapshot"); p.add_argument("--page", required=True, help="a page render.py wrote"); p.add_argument("--out", required=True)
     p = sub.add_parser("publish"); p.add_argument("--root", required=True, help="the folder holding the page's files at their published paths")
     p.add_argument("--snapshot", required=True); p.add_argument("--dry-run", action="store_true")
     o = ap.parse_args()
     {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components,
-     "snapshot": cmd_snapshot, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "publish": cmd_publish}[o.cmd](o)
+     "snapshot": cmd_snapshot, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "publish": cmd_publish}[o.cmd](o)
 
 
 if __name__ == "__main__":

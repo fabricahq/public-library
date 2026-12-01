@@ -153,6 +153,18 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .rescan-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .rescan-btn:disabled { cursor: default; color: var(--muted); background: var(--node); }
 .rescan-btn.busy svg { animation: spin .9s linear infinite; }
+/* The rescan log: a dropdown under the button while a rescan is out, gone once it finishes. */
+.rescan-wrap { position: relative; display: inline-flex; align-items: center; }
+.rescan-wrap .rescan-btn:not([hidden]) + .rescan-log-btn:not([hidden]) { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 4px 6px; }
+.rescan-wrap .rescan-btn:has(+ .rescan-log-btn:not([hidden])) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.rescan-log-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.rescan-log-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.rescan-log { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: min(360px, calc(100vw - 32px)); background: var(--node); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px #0000001f; padding: 10px 12px; font-size: 13px; }
+.rescan-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rescan-log li { display: grid; grid-template-columns: auto 1fr; gap: 8px; line-height: 1.45; }
+.rescan-log time { font-family: var(--mono); font-size: 11.5px; color: var(--faint); padding-top: 1px; white-space: nowrap; }
+.rescan-log li.warn span { color: var(--changed); }
+.rescan-log .foot { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .rescan-btn.busy svg { animation-duration: 2.4s; } }
 .handoff { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 0 0 14px; }
@@ -517,7 +529,7 @@ body.chat-resizing { cursor: col-resize; user-select: none; }
     <div class="tb-title"><span class="tb-chip" id="prNum"></span><h1 id="prTitle"></h1></div>
     <div class="tb-actions">
       <a class="tb-btn open-gh" id="prLink" target="_blank" rel="noopener noreferrer"><svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Open on GitHub ↗</a>
-      <button class="tb-btn rescan-btn" id="rescanBtn" hidden title="Ask the agent that built this canvas to rescan the PR and republish it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span></span></button>
+      <span class="rescan-wrap" id="rescanWrap" hidden><button class="tb-btn rescan-btn" id="rescanBtn" title="Ask the agent that built this canvas to rescan the PR and republish it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span></span></button><button class="tb-btn rescan-log-btn" id="rescanLogBtn" hidden aria-expanded="false" aria-controls="rescanLog" aria-label="Rescan log" title="What has happened so far"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="rescan-log" id="rescanLog" role="log" aria-live="polite" hidden></div></span>
       <button class="tb-btn chat-btn" id="chatBtn" aria-expanded="false" aria-controls="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A1.5 1.5 0 0 1 4 14.5z"/></svg><span>Chat</span></button>
       <div class="tb-menu-wrap">
         <button type="button" class="tb-more" id="moreBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" aria-label="More" title="More"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
@@ -860,11 +872,15 @@ $('#prNum').textContent = `${pr.repo.split('/')[1]} #${pr.number}`;
 $('#prTitle').textContent = pr.title;
 $('#prLink').href = pr.url;
 /* Rescan asks the agent that built this canvas, through a comment on the PR title, to rebuild the snapshot at
-   the PR's latest head and republish. It shows only where this page can send comments. While a request is
-   out, the icon spins, across reloads, until the page loads a version rendered after the request that isn't a
-   rescan still running; it gives up after half an hour. */
+   the PR's latest head and republish. It shows only where this page can send comments. While a rescan is out
+   the button spins and a dropdown under it logs what has happened: when it was asked for, when the agent
+   started and each step it published (D.rescan.log, written by scan.py started and progress), or that no
+   agent has started after a minute. The request survives reloads; the rescan ends, and its log goes away,
+   when the page loads a version rendered after the request that isn't still marked running. A request gives
+   up after half an hour, a running mark after an hour. */
 {
-  const btn = $('#rescanBtn'), label = $('span', btn), idle = `Rescan #${pr.number}`, idleTitle = 'Ask the agent that built this canvas to rescan the PR and republish it';
+  const wrap = $('#rescanWrap'), btn = $('#rescanBtn'), label = $('span', btn), logBtn = $('#rescanLogBtn'), logBox = $('#rescanLog');
+  const idle = `Rescan #${pr.number}`, idleTitle = 'Ask the agent that built this canvas to rescan the PR and republish it';
   const ICON_RESCAN = btn.querySelector('svg').outerHTML;
   const ICON_SPIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>';
   const pendingKey = `5k-pr-review-rescan:${pr.repo}#${pr.number}`;
@@ -872,29 +888,39 @@ $('#prLink').href = pr.url;
   const setPending = v => { try { v ? localStorage.setItem(pendingKey, JSON.stringify(v)) : localStorage.removeItem(pendingKey); } catch (e) {} };
   const say = (text, title) => { label.textContent = text; btn.title = title; };
   const busy = on => { btn.classList.toggle('busy', on); btn.querySelector('svg').outerHTML = on ? ICON_SPIN : ICON_RESCAN; btn.disabled = on; };
-  label.textContent = idle;
-  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  /* An agent that takes up a rescan first republishes this page with D.rescan = {status: 'running', startedAt},
-     so every viewer sees it has started. Until one does, a request older than a minute says nobody has
-     picked it up, rather than spinning as if work were under way. */
-  const running = D.rescan && D.rescan.status === 'running' ? D.rescan : null;
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   const WAIT = 60 * 1000;
-  const waiting = at => {
-    const late = Date.now() - at >= WAIT;
-    say(late ? 'Waiting for an agent' : 'Rescan sent…', late ? `Sent at ${clock(at)}. No agent has started on it yet. One busy with other work starts when it finishes; if none is watching this page, none will.` : `Sent at ${clock(at)}. Waiting for an agent to start.`);
-    if (!late) setTimeout(() => { if (readPending()?.at === at) waiting(at); }, at + WAIT - Date.now() + 500);
-  };
-  const pending = readPending();
-  const startedAt = Date.parse(running?.startedAt || '') || 0;
-  if (running && Date.now() - startedAt < 60 * 60 * 1000) {
-    busy(true); say(`Rescanning since ${clock(startedAt)}`, `The agent started at ${clock(startedAt)}${running.note ? `: ${running.note}` : ''}. The page reloads when the new version is published.`);
-  } else if (pending) {
-    const rendered = Date.parse(D.renderedAt || '') || 0;
-    if (rendered > pending.at) { setPending(null); say('Rescanned', `Rebuilt at ${pr.headSha}.`); setTimeout(() => say(idle, idleTitle), 4000); }
-    else if (Date.now() - pending.at < 30 * 60 * 1000) { busy(true); waiting(pending.at); }
-    else setPending(null);
+  const running = D.rescan && D.rescan.status === 'running' && Date.now() - (Date.parse(D.rescan.startedAt || '') || 0) < 60 * 60 * 1000 ? D.rescan : null;
+  let pending = readPending();
+  const rendered = Date.parse(D.renderedAt || '') || 0;
+  if (pending && !running && (rendered > pending.at || Date.now() - pending.at > 30 * 60 * 1000)) {
+    const done = rendered > pending.at; setPending(null); pending = null;
+    if (done) { say('Rescanned', `Rebuilt at ${pr.headSha}.`); setTimeout(() => say(idle, idleTitle), 4000); }
   }
-  setTimeout(() => capability('comments').then(c => { if (c) btn.hidden = false; }));
+  let ticker = 0;
+  const entries = () => {
+    const out = [];
+    if (pending) out.push({ at: pending.at, text: 'Rescan requested.' });
+    for (const e of (running && running.log) || []) out.push({ at: Date.parse(e.at) || 0, text: e.text });
+    if (running && !(running.log || []).length) out.push({ at: Date.parse(running.startedAt) || 0, text: 'The agent started.' });
+    if (pending && !running && Date.now() - pending.at >= WAIT)
+      out.push({ at: pending.at + WAIT, warn: true, text: 'No agent has started after a minute. One busy with other work starts when it finishes; if no session is watching this page, none will.' });
+    return out.sort((a, b) => a.at - b.at);
+  };
+  const draw = () => {
+    const out = !!(pending || running);
+    busy(out); logBtn.hidden = !out;
+    if (!out) { logBox.hidden = true; logBtn.setAttribute('aria-expanded', 'false'); clearInterval(ticker); ticker = 0; return; }
+    if (!label.textContent.startsWith('Rescanned')) say('Rescanning…', 'A rescan is under way; open the log beside this button to see what has happened.');
+    logBox.innerHTML = `<ol>${entries().map(e => `<li${e.warn ? ' class="warn"' : ''}><time>${esc(clock(e.at))}</time><span>${esc(e.text)}</span></li>`).join('')}</ol><p class="foot">The page reloads when the agent publishes a step or the new version.</p>`;
+    if (!ticker) ticker = setInterval(draw, 10 * 1000);
+  };
+  label.textContent = idle;
+  draw();
+  logBtn.addEventListener('click', () => { const open = logBox.hidden; logBox.hidden = !open; logBtn.setAttribute('aria-expanded', String(open)); });
+  document.addEventListener('click', e => { if (!logBox.hidden && !wrap.contains(e.target)) { logBox.hidden = true; logBtn.setAttribute('aria-expanded', 'false'); } });
+  wrap.addEventListener('keydown', e => { if (e.key === 'Escape' && !logBox.hidden) { e.stopPropagation(); logBox.hidden = true; logBtn.setAttribute('aria-expanded', 'false'); logBtn.focus(); } });
+  setTimeout(() => capability('comments').then(c => { if (c) wrap.hidden = false; }));
   btn.addEventListener('click', async () => {
     const c = await capability('comments'); if (!c || btn.disabled) return;
     let state = 'off'; try { state = await c.canSendToClaude(); } catch (e) {}
@@ -906,9 +932,8 @@ $('#prLink').href = pr.url;
     try {
       const anchor = await c.anchorFor($('#prTitle'));
       await c.sendToClaude({ anchor, text: `Rescan #${pr.number}: follow the 5k-pr-review skill's Rescan steps to rebuild this canvas at the PR's latest head, redoing only what changed since ${pr.headSha}, and republish this page.` });
-      const at = Date.now();
-      setPending({ at });
-      waiting(at);
+      pending = { at: Date.now() }; setPending(pending); draw();
+      logBox.hidden = false; logBtn.setAttribute('aria-expanded', 'true');
     } catch (e) {
       busy(false);
       say(e?.code === 'consent_required' || e?.code === 'forbidden' ? 'Sending not allowed' : "Couldn't send", 'The request was not sent.');
