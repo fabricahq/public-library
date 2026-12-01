@@ -371,14 +371,17 @@ def cmd_deadcode(o):
 
 # ---- rescan ---------------------------------------------------------------------------------------------
 
-def items(section):
-    """Every item of a canvas section, from its groups or its flat list."""
-    if not isinstance(section, dict):
-        return []
-    out = list(section.get("items") or [])
-    for g in section.get("groups") or []:
+def items(snap, section):
+    """Every item of one of the snapshot's sections, keyed by its name: a table by `name`, anything else by
+    `id`. The one place that knows how sections hold their items (a flat `items` or `tables` list, or
+    `groups` of items), so rescan and verify read them the same way."""
+    sec = snap.get(section)
+    if not isinstance(sec, dict):
+        return {}
+    out = list(sec.get("items") or []) + list(sec.get("tables") or [])
+    for g in sec.get("groups") or []:
         out += g.get("items") or []
-    return out
+    return {i.get("name") or i.get("id") if section == "database" else i.get("id"): i for i in out}
 
 
 def cmd_rescan(o):
@@ -407,7 +410,7 @@ def cmd_rescan(o):
     if redo["schema"] and o.migrations_format:
         o.format = o.migrations_format
         res = schema(o)
-        shown = {t.get("name") or t.get("id"): t for t in items(snap.get("database")) + list((snap.get("database") or {}).get("tables") or [])}
+        shown = items(snap, "database")
         tables = []
         for name, t in res["tables"].items():
             mine = shown.get(name)
@@ -429,7 +432,7 @@ def cmd_rescan(o):
     if redo["frontend"] and o.frontend:
         comps = components(o)
         (out / "components.json").write_text(json.dumps(comps, indent=1))
-        shown = {i.get("id"): i for i in items(snap.get("frontend"))}
+        shown = items(snap, "frontend")
         since = set(ch["sinceByKind"].get("component", []))
         root = o.frontend.rstrip("/") + "/"
         todo["frontend"] = {
@@ -486,8 +489,7 @@ def cmd_verify(o):
         if not str(diff.get("head", "")) or git(o.repo, "rev-parse", diff["head"]).strip() != head:
             bad.append(f"database: {o.schema_diff} was built at {diff.get('head')}, not the head; run scan.py schema --all again")
         tables = diff["tables"]
-        for t in (snap.get("database") or {}).get("tables") or []:
-            name = t.get("name") or t.get("id")
+        for name, t in items(snap, "database").items():
             d = tables.get(name)
             if d is None:
                 if t.get("status") not in ("context", "same", "removed"):
@@ -516,7 +518,7 @@ def cmd_verify(o):
         checked.append("database")
     if o.frontend:
         comps = components(o)["components"]
-        shown = {i.get("id"): i for i in items(snap.get("frontend")) if i.get("kind") == "component"}
+        shown = {n: i for n, i in items(snap, "frontend").items() if i.get("kind") == "component"}
         for n, c in comps.items():
             if n not in shown:
                 bad.append(f"frontend.{n}: {c['status']} in {c['file']}, not on the canvas")
@@ -528,7 +530,7 @@ def cmd_verify(o):
         checked.append("frontend")
     if o.props:
         props = json.loads(Path(o.props).read_text())
-        every = {i.get("id"): i for i in items(snap.get("frontend")) + items(snap.get("backend"))}
+        every = {**items(snap, "backend"), **items(snap, "frontend")}
         for n, got in props.items():
             i = every.get(n)
             if i is None or got is None:

@@ -1707,8 +1707,8 @@ async function capability(name) {
   if (!(name in caps)) caps[name] = Promise.resolve(window.claude?.use?.(name) ?? null).catch(() => null);
   return caps[name];
 }
-// Leave embedded images and the publish's file hashes out of what Claude reads: they are large and say nothing about the PR.
-function snapshotForAsk() { return JSON.stringify(D, (k, v) => ((k === 'src' || k === 'poster') && typeof v === 'string' && v.startsWith('data:')) ? '[image]' : k === 'published' ? undefined : v); }
+// Leave embedded images and the publish's file hashes (scan.published) out of what Claude reads: they are large and say nothing about the PR.
+function snapshotForAsk() { return JSON.stringify(D, function (k, v) { return ((k === 'src' || k === 'poster') && typeof v === 'string' && v.startsWith('data:')) ? '[image]' : (k === 'published' && this === D.scan) ? undefined : v; }); }
 function askSection() {
   const a = askRange?.commonAncestorContainer, el = a?.nodeType === 1 ? a : a?.parentElement, w = el?.closest('.win');
   return w ? `the "${w.getAttribute('aria-label')}" window` : `the ${currentSection()} section`;
