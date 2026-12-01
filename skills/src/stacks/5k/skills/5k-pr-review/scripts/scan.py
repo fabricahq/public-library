@@ -3,7 +3,7 @@
 writing about it. Each subcommand prints JSON; the agent turns it into the snapshot's prose.
 
   changes   What changed between base and head, by kind, and with --since the last scanned head, which
-            steps a rescan must redo. Also how recently the branch moved, to tell whether it has settled.
+            steps a rescan must redo.
   checkout  Make or move a scratch worktree to a commit, installing JavaScript dependencies only when the
             lockfile changed since the tree's last install.
   schema    Apply the migrations at base and head to fresh Postgres databases, read straight from git, dump
@@ -12,11 +12,22 @@ writing about it. Each subcommand prints JSON; the agent turns it into the snaps
   components  The frontend components the PR adds or changes, each with the PR's components it draws (by JSX
             use, its file's own helpers included), those that draw it, and its level from the bottom up.
   deadcode  Run knip (and, for Go, deadcode and staticcheck) in two checked-out trees and diff the findings.
+  rescan    Do a rescan's mechanical steps in one go: what changed since the snapshot's scan.head, then the
+            stats, schema and component steps that need redoing, and update the snapshot's head and stats.
+            Prints what still needs writing, by section; when that list is empty, render and publish.
+  verify    Check the snapshot's facts against the head, recomputed from scratch: head, stats, each shown
+            table's columns, which components are new or changed, and their properties. Run it before every
+            publish; it exits non-zero and lists each mismatch.
+  started   Mark the snapshot as being rescanned, so a page rendered from it tells viewers an agent has started.
+  snapshot  Take the snapshot back out of a page render.py wrote, such as the published one, to rescan from.
+  publish   Say which files under a folder a republish must send: the ones new or changed since the snapshot's
+            last publish, and the ones gone, recorded by hash in the snapshot's scan.published.
 
 Postgres is reached with the command in PR_REVIEW_PSQL (default `psql`) and PR_REVIEW_PG_DUMP (default `pg_dump`),
 for example `runuser -u postgres -- psql`.
 """
 import argparse, fnmatch, hashlib, json, os, re, shlex, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
@@ -51,13 +62,12 @@ def classify(files, o):
 
 
 def cmd_changes(o):
+    print(json.dumps(changes(o), indent=1))
+
+
+def changes(o):
     files = changed(o.repo, o.base, o.head)
     res = {"base": o.base, "head": git(o.repo, "rev-parse", "--short", o.head).strip(), "byKind": {k: len(v) for k, v in classify(files, o).items()}}
-    # How recently the branch moved: a head pushed minutes ago, in a run of pushes, is likely to move again.
-    now = time.time()
-    stamps = [int(t) for t in git(o.repo, "log", "--format=%ct", "-20", f"{o.base}..{o.head}").split()]
-    res["headAgeMinutes"] = round((now - stamps[0]) / 60, 1) if stamps else None
-    res["commitsInLast15Minutes"] = sum(1 for t in stamps if now - t < 900)
     if o.since:
         delta = changed(o.repo, o.since, o.head)
         kinds = classify(delta, o)
@@ -77,7 +87,9 @@ def cmd_changes(o):
             "evidence": has("test"),
             "stats": bool(delta),
         }
-    print(json.dumps(res, indent=1))
+        # Nothing moved: re-render and republish the page alone, so the Rescan button sees a newer version.
+        res["redo"]["nothing"] = not delta
+    return res
 
 
 def lock_digest(tree):
@@ -124,19 +136,52 @@ def run_psql(args, sql=None):
     return r.stdout
 
 
+def read_blobs(repo, ref, files):
+    """Every file's text at ref, read through one git process instead of one per file."""
+    if not files:
+        return {}
+    req = "".join(f"{ref}:{f}\n" for f in files).encode()
+    out = subprocess.run(["git", "-C", repo, "cat-file", "--batch"], input=req, capture_output=True, check=True).stdout
+    blobs, i = {}, 0
+    for f in files:
+        nl = out.index(b"\n", i)
+        size = int(out[i:nl].split()[2])
+        blobs[f] = out[nl + 1:nl + 1 + size].decode()
+        i = nl + 2 + size
+    return blobs
+
+
 def build_db(o, ref, name):
+    files = sorted(f for f in git(o.repo, "ls-tree", "-r", "--name-only", ref).splitlines() if fnmatch.fnmatch(f, o.migrations))
+    blobs = read_blobs(o.repo, ref, files)
+    sqls = [migration_sql(blobs[f], o.format) for f in files]
+    # A database built from the same migrations is the same database: keep it and its dump, so a rescan after
+    # the head moved rebuilds the head alone, and one whose migrations didn't change rebuilds neither.
+    digest = hashlib.sha256(json.dumps([Path(o.setup).read_text() if o.setup else "", files, sqls]).encode()).hexdigest()
+    cache = Path(o.out) / f".{name}.digest"; dump_file = Path(o.out) / f".{name}.sql"
+    exists = run_psql(["-d", "postgres", "-At", "-c", f"SELECT 1 FROM pg_database WHERE datname = '{name}'"]).strip() == "1"
+    if not o.rebuild and exists and cache.exists() and cache.read_text() == digest and dump_file.exists():
+        return files, dump_file.read_text(), True
     run_psql(["-d", "postgres", "-c", f'DROP DATABASE IF EXISTS "{name}"'])
     run_psql(["-d", "postgres", "-c", f'CREATE DATABASE "{name}"'])
     if o.setup:
         run_psql(["-d", name], Path(o.setup).read_text())
-    files = sorted(f for f in git(o.repo, "ls-tree", "-r", "--name-only", ref).splitlines() if fnmatch.fnmatch(f, o.migrations))
-    for f in files:
-        try:
-            run_psql(["-d", name], migration_sql(git(o.repo, "show", f"{ref}:{f}"), o.format))
-        except SystemExit as e:
-            raise SystemExit(f"{ref}:{f}: {e}")
+    # One psql for every migration; when one fails, find which on a fresh database, one file at a time.
+    try:
+        run_psql(["-d", name], "\n;\n".join(sqls))
+    except SystemExit:
+        run_psql(["-d", "postgres", "-c", f'DROP DATABASE IF EXISTS "{name}"'])
+        run_psql(["-d", "postgres", "-c", f'CREATE DATABASE "{name}"'])
+        if o.setup:
+            run_psql(["-d", name], Path(o.setup).read_text())
+        for f, sql in zip(files, sqls):
+            try:
+                run_psql(["-d", name], sql)
+            except SystemExit as e:
+                raise SystemExit(f"{ref}:{f}: {e}")
     dump = subprocess.run(shlex.split(os.environ.get("PR_REVIEW_PG_DUMP", "pg_dump")) + ["-s", "-O", "-x", "-d", name], capture_output=True, text=True, check=True).stdout
-    return files, dump
+    dump_file.write_text(dump); cache.write_text(digest)
+    return files, dump, False
 
 
 def parse_functions(dump):
@@ -195,11 +240,13 @@ def diff_dicts(a, b):
     return out
 
 
-def cmd_schema(o):
+def schema(o):
     tag = re.sub(r"\W", "", o.prefix)
-    bf, bd = build_db(o, o.base, f"{tag}_base")
-    hf, hd = build_db(o, o.head, f"{tag}_head")
     out = Path(o.out); out.mkdir(parents=True, exist_ok=True)
+    # Base and head build on separate databases, so build them at once.
+    with ThreadPoolExecutor(2) as ex:
+        fb, fh = ex.submit(build_db, o, o.base, f"{tag}_base"), ex.submit(build_db, o, o.head, f"{tag}_head")
+        (bf, bd, base_kept), (hf, hd, head_kept) = fb.result(), fh.result()
     (out / "schema-base.sql").write_text(bd); (out / "schema-head.sql").write_text(hd)
     a, b = parse_dump(bd), parse_dump(hd)
     tables = {}
@@ -213,18 +260,27 @@ def cmd_schema(o):
         empty = {"columns": {}, "constraints": {}, "indexes": {}, "policies": {}, "rls": False}
         ta, tb = ta or empty, tb or empty
         tables[name] = {"status": status, "rls": tb["rls"], **{k: diff_dicts(ta[k], tb[k]) for k in ("columns", "constraints", "indexes", "policies")}}
-    res = {"base": o.base, "head": o.head, "databases": {"base": f"{tag}_base", "head": f"{tag}_head"},
+    res = {"base": o.base, "head": o.head, "databases": {"base": f"{tag}_base", "head": f"{tag}_head"}, "kept": {"base": base_kept, "head": head_kept},
            "migrations": {"new": [f for f in hf if f not in bf], "removed": [f for f in bf if f not in hf],
                           "changed": [f for f in hf if f in bf and subprocess.run(["git", "-C", o.repo, "diff", "--quiet", o.base, o.head, "--", f]).returncode]},
            "tables": tables,
            "functions": {k: v for k, v in diff_dicts(parse_functions(bd), parse_functions(hd)).items() if v["status"] != "same"}}
     (out / "schema-diff.json").write_text(json.dumps(res, indent=1))
+    return res
+
+
+def cmd_schema(o):
+    res = schema(o)
     print(json.dumps({k: (v if k not in ("tables", "functions") else {t: d["status"] for t, d in v.items()}) for k, v in res.items()}, indent=1))
 
 
 # ---- stats and dead code --------------------------------------------------------------------------------
 
 def cmd_stats(o):
+    print(json.dumps(stats(o)))
+
+
+def stats(o):
     files = adds = dels = tests = gen = 0
     for line in git(o.repo, "diff", "--numstat", f"{o.base}..{o.head}").splitlines():
         a, d, f = line.split("\t", 2)
@@ -234,7 +290,7 @@ def cmd_stats(o):
         if re.search(r"(_test\.go|\.test\.[jt]sx?|\.spec\.[jt]sx?)$", f): tests += int(a)
         if re.search(o.generated, f): gen += int(a)
     commits = int(git(o.repo, "rev-list", "--count", f"{o.base}..{o.head}"))
-    print(json.dumps({"files": files, "additions": adds, "deletions": dels, "commits": commits, "tests": tests, "generated": gen}))
+    return {"files": files, "additions": adds, "deletions": dels, "commits": commits, "tests": tests, "generated": gen}
 
 
 def knip_findings(tree, config):
@@ -260,25 +316,282 @@ def go_findings(tree, go_dir, tags, goos):
     gp = subprocess.run(["go", "env", "GOPATH"], capture_output=True, text=True).stdout.strip()
     tag = ["-tags", tags] if tags else []
     run = lambda *a: subprocess.run(list(a), cwd=Path(tree, go_dir), capture_output=True, text=True, env=env).stdout.splitlines()
-    return {"deadcode": sorted(run(f"{gp}/bin/deadcode", *tag, "./...")), "deadcodeTest": sorted(run(f"{gp}/bin/deadcode", *tag, "-test", "./...")),
-            "staticcheck": sorted(re.sub(r":\d+:\d+:", ":", l) for l in run(f"{gp}/bin/staticcheck", *tag, "-checks", "U1000", "./..."))}
+    with ThreadPoolExecutor(3) as ex:
+        dc = ex.submit(run, f"{gp}/bin/deadcode", *tag, "./...")
+        dct = ex.submit(run, f"{gp}/bin/deadcode", *tag, "-test", "./...")
+        sc = ex.submit(run, f"{gp}/bin/staticcheck", *tag, "-checks", "U1000", "./...")
+        return {"deadcode": sorted(dc.result()), "deadcodeTest": sorted(dct.result()),
+                "staticcheck": sorted(re.sub(r":\d+:\d+:", ":", l) for l in sc.result())}
+
+
+def cached(cache, tree, key, fn):
+    """fn's findings for tree, kept in cache by the commit the tree is at and key, so a rescan whose base
+    didn't move skips the base's run."""
+    if not cache:
+        return fn()
+    sha = git(str(tree), "rev-parse", "HEAD").strip()
+    dirty = git(str(tree), "status", "--porcelain", "--untracked-files=no")
+    f = Path(cache) / f"{hashlib.sha256((sha + key).encode()).hexdigest()[:20]}.json"
+    if f.exists() and not dirty:
+        return json.loads(f.read_text())
+    res = fn()
+    if not dirty:
+        Path(cache).mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(res))
+    return res
 
 
 def cmd_deadcode(o):
     res = {}
+    cfg = Path(o.knip_config).read_text() if o.knip_config else ""
+    jobs = {}
+    # Base and head, and knip and the Go tools, run at once; each tree's findings come from the cache when
+    # that tree's commit was run before with the same options.
+    with ThreadPoolExecutor(4) as ex:
+        if not o.skip_knip:
+            for side, tree in (("base", o.base_dir), ("head", o.head_dir)):
+                jobs[("knip", side)] = ex.submit(cached, o.cache, tree, "knip" + cfg, lambda t=tree: knip_findings(t, o.knip_config))
+        if o.go_dir and not o.skip_go:
+            for side, tree in (("base", o.base_dir), ("head", o.head_dir)):
+                jobs[("go", side)] = ex.submit(cached, o.cache, tree, f"go|{o.go_dir}|{o.go_tags}|{o.goos}", lambda t=tree: go_findings(t, o.go_dir, o.go_tags, o.goos))
+        got = {k: v.result() for k, v in jobs.items()}
     if not o.skip_knip:
-        kb, kh = knip_findings(o.base_dir, o.knip_config), knip_findings(o.head_dir, o.knip_config)
+        kb, kh = got[("knip", "base")], got[("knip", "head")]
         key = lambda x: x if isinstance(x, str) else (x["file"], x["name"])
         res["knip"] = {}
         for k in sorted(set(kb) | set(kh)):
             b = {key(x): x for x in kb.get(k, [])}; h = {key(x): x for x in kh.get(k, [])}
             res["knip"][k] = {"base": len(b), "head": len(h), "new": [h[x] for x in h if x not in b], "gone": [b[x] for x in b if x not in h]}
     if o.go_dir and not o.skip_go:
-        gb = go_findings(o.base_dir, o.go_dir, o.go_tags, o.goos); gh = go_findings(o.head_dir, o.go_dir, o.go_tags, o.goos)
+        gb, gh = got[("go", "base")], got[("go", "head")]
         strip = lambda l: re.sub(r":\d+:\d+", "", l)
         res["go"] = {k: {"base": len(gb[k]), "head": len(gh[k]), "new": [l for l in gh[k] if strip(l) not in {strip(x) for x in gb[k]}],
                          "gone": [l for l in gb[k] if strip(l) not in {strip(x) for x in gh[k]}], "headAll": gh[k]} for k in gb}
     print(json.dumps(res, indent=1))
+
+
+# ---- rescan ---------------------------------------------------------------------------------------------
+
+def items(section):
+    """Every item of a canvas section, from its groups or its flat list."""
+    if not isinstance(section, dict):
+        return []
+    out = list(section.get("items") or [])
+    for g in section.get("groups") or []:
+        out += g.get("items") or []
+    return out
+
+
+def cmd_rescan(o):
+    """A rescan's mechanical half in one command. It moves the snapshot to the new head, refreshes what needs
+    no judgment (head, stats), runs the schema and component steps when the commits call for them, and lists
+    for each section what changed under it, so the agent writes only that. Prose stays the agent's: nothing
+    here rewrites a description."""
+    snap_path = Path(o.snapshot)
+    snap = json.loads(snap_path.read_text())
+    scan = snap.setdefault("scan", {})
+    if not scan.get("head"):
+        raise SystemExit("the snapshot has no scan.head; scan the PR in full")
+    o.head = o.head or "HEAD"
+    o.base = o.base or scan.get("base") or snap["pr"]["base"]
+    o.since = scan["head"]
+    ch = changes(o)
+    redo = ch["redo"]
+    todo = {}
+    head_full = git(o.repo, "rev-parse", o.head).strip()
+    if redo["nothing"]:
+        print(json.dumps({"head": ch["head"], "moved": False, "todo": {}, "next": "render and republish the page alone"}, indent=1))
+        return
+    snap["pr"]["headSha"] = ch["head"]
+    snap["pr"]["stats"] = {**snap["pr"].get("stats", {}), **stats(o)}
+    out = Path(o.out); out.mkdir(parents=True, exist_ok=True)
+    if redo["schema"] and o.migrations_format:
+        o.format = o.migrations_format
+        res = schema(o)
+        shown = {t.get("name") or t.get("id"): t for t in items(snap.get("database")) + list((snap.get("database") or {}).get("tables") or [])}
+        tables = []
+        for name, t in res["tables"].items():
+            mine = shown.get(name)
+            if mine is None:
+                tables.append({"table": name, "status": t["status"], "why": "not on the canvas"})
+                continue
+            have = {c["name"]: c for c in mine.get("columns", [])}
+            cols = {c: d for c, d in t["columns"].items()}
+            added = [c for c in cols if c not in have and cols[c]["status"] != "removed"]
+            gone = [c for c in have if c not in cols and have[c].get("status") != "removed"]
+            if added or gone or mine.get("status") != t["status"]:
+                tables.append({"table": name, "status": t["status"], "canvasStatus": mine.get("status"), "columnsNotOnCanvas": added, "canvasColumnsGone": gone})
+        gone_tables = [n for n, t in shown.items() if n not in res["tables"] and t.get("status") not in ("same", "context")]
+        if tables or gone_tables:
+            todo["database"] = {"tables": tables, "canvasTablesGone": gone_tables, "diff": str(out / "schema-diff.json")}
+        todo.setdefault("database", {})["migrationsChanged"] = ch["sinceByKind"].get("migration", [])
+    elif redo["schema"]:
+        todo["database"] = {"migrationsChanged": ch["sinceByKind"].get("migration", []), "note": "pass --migrations-format to diff the schema here"}
+    if redo["frontend"] and o.frontend:
+        comps = components(o)
+        (out / "components.json").write_text(json.dumps(comps, indent=1))
+        shown = {i.get("id"): i for i in items(snap.get("frontend"))}
+        since = set(ch["sinceByKind"].get("component", []))
+        root = o.frontend.rstrip("/") + "/"
+        todo["frontend"] = {
+            "notOnCanvas": sorted(n for n in comps["components"] if n not in shown),
+            "onCanvasNoLongerChanged": sorted(n for n, i in shown.items() if i.get("kind") == "component" and n not in comps["components"]),
+            "changedSinceLastScan": sorted(n for n, c in comps["components"].items() if root + c["file"] in since),
+            "readProps": redo["props"],
+            "catalog": redo["catalog"],
+        }
+    for key, kinds in (("backend", ("go",)), ("verification", ("test",)), ("deadCode", ("go", "component", "ts"))):
+        files = sorted(f for k in kinds for f in ch["sinceByKind"].get(k, []))
+        if files:
+            todo[key] = {"filesChanged": files}
+    scan["head"] = head_full
+    snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+    print(json.dumps({"head": ch["head"], "moved": True, "commits": ch["sinceCommits"],
+                      "redo": redo, "todo": todo}, indent=1))
+
+
+PG_ALIASES = [(r"\btimestamptz\b", "timestamp with time zone"), (r"\btimestamp\b(?! with)", "timestamp without time zone"),
+              (r"\btimetz\b", "time with time zone"), (r"\bint8\b|\bbigserial\b", "bigint"), (r"\bint4\b|\bint\b|\bserial\b", "integer"),
+              (r"\bint2\b", "smallint"), (r"\bbool\b", "boolean"), (r"\bvarchar\b", "character varying"), (r"\bfloat8\b", "double precision"),
+              (r"\bfloat4\b", "real"), (r"\bdecimal\b", "numeric"), (r"\bchar\b", "character")]
+
+
+def pg_type(t):
+    """A column type as pg_dump spells it, so `timestamptz` on the canvas matches `timestamp with time zone`."""
+    t = re.sub(r"\s+", " ", t).strip().lower()
+    for a, b in PG_ALIASES:
+        t = re.sub(a, b, t)
+    return t
+
+
+def cmd_verify(o):
+    """Facts the snapshot states that a script can recompute, checked at the head from scratch rather than from
+    the last scan, so an incremental rescan can't leave a stale fact on the page unnoticed. Prose is not
+    checked; the agent rereads the items rescan lists."""
+    snap = json.loads(Path(o.snapshot).read_text())
+    o.head = o.head or "HEAD"
+    scan = snap.get("scan") or {}
+    o.base = o.base or scan.get("base") or snap["pr"]["base"]
+    bad, checked = [], []
+    head = git(o.repo, "rev-parse", o.head).strip()
+    if not (head.startswith(str(snap["pr"].get("headSha") or "?")) and head.startswith(str(scan.get("head") or "?")[:7])):
+        bad.append(f"head: the snapshot shows {snap['pr'].get('headSha')} (scan.head {scan.get('head')}), the PR is at {head[:7]}")
+    checked.append("head")
+    st, want = snap["pr"].get("stats") or {}, stats(o)
+    for k, v in want.items():
+        if k in st and st[k] != v:
+            bad.append(f"stats.{k}: the snapshot says {st[k]}, the diff says {v}")
+    checked.append("stats")
+    if o.schema_diff:
+        diff = json.loads(Path(o.schema_diff).read_text())
+        if not str(diff.get("head", "")) or git(o.repo, "rev-parse", diff["head"]).strip() != head:
+            bad.append(f"database: {o.schema_diff} was built at {diff.get('head')}, not the head; run scan.py schema --all again")
+        tables = diff["tables"]
+        for t in (snap.get("database") or {}).get("tables") or []:
+            name = t.get("name") or t.get("id")
+            d = tables.get(name)
+            if d is None:
+                if t.get("status") not in ("context", "same", "removed"):
+                    bad.append(f"database.{name}: on the canvas as {t.get('status')}, but the head's schema has no such table, or the diff left it out (make it with --all)")
+                continue
+            if t.get("status") in ("new", "removed") and t["status"] != d["status"]:
+                bad.append(f"database.{name}: the canvas says {t['status']}, the schema says {d['status']}")
+            if d["status"] == "removed" and t.get("status") != "removed":
+                bad.append(f"database.{name}: the head drops this table")
+            have = {c["name"]: c for c in t.get("columns", [])}
+            for c, cd in d["columns"].items():
+                mine = have.get(c)
+                if mine is None:
+                    if not any(x.get("from") == c and x.get("status") == "renamed" for x in have.values()):
+                        bad.append(f"database.{name}.{c}: in the schema ({cd['status']}) but not on the canvas")
+                    continue
+                if cd["status"] == "removed" and mine.get("status") != "removed":
+                    bad.append(f"database.{name}.{c}: the head drops it, the canvas shows it as {mine.get('status')}")
+                if cd["status"] == "new" and mine.get("status") not in ("new", "renamed"):
+                    bad.append(f"database.{name}.{c}: new in the schema, {mine.get('status')} on the canvas")
+                if cd["status"] != "removed" and mine.get("type") and not pg_type(cd["def"]).startswith(pg_type(mine["type"])):
+                    bad.append(f"database.{name}.{c}: the canvas says {mine['type']}, the schema says {cd['def']}")
+            for c, mine in have.items():
+                if c not in d["columns"] and mine.get("status") != "removed":
+                    bad.append(f"database.{name}.{c}: on the canvas, not in the schema")
+        checked.append("database")
+    if o.frontend:
+        comps = components(o)["components"]
+        shown = {i.get("id"): i for i in items(snap.get("frontend")) if i.get("kind") == "component"}
+        for n, c in comps.items():
+            if n not in shown:
+                bad.append(f"frontend.{n}: {c['status']} in {c['file']}, not on the canvas")
+            elif shown[n].get("status") != c["status"]:
+                bad.append(f"frontend.{n}: the canvas says {shown[n].get('status')}, the source says {c['status']}")
+        for n, i in shown.items():
+            if n not in comps and i.get("status") in ("new", "changed"):
+                bad.append(f"frontend.{n}: on the canvas as {i.get('status')}, but its source doesn't change in the PR")
+        checked.append("frontend")
+    if o.props:
+        props = json.loads(Path(o.props).read_text())
+        every = {i.get("id"): i for i in items(snap.get("frontend")) + items(snap.get("backend"))}
+        for n, got in props.items():
+            i = every.get(n)
+            if i is None or got is None:
+                continue
+            listed = [x for x in i.get("properties") or [] if x.get("status") != "removed"]
+            names = {x["name"].rstrip("?") for x in listed if not x["name"].startswith("...")}
+            real = {x["name"] for x in got}
+            for x in sorted(names - real):
+                bad.append(f"props.{n}.{x}: on the canvas, not in the source")
+            if not any(x["name"].startswith("...") for x in listed):
+                for x in sorted(real - names):
+                    bad.append(f"props.{n}.{x}: in the source, not on the canvas")
+        checked.append("props")
+    print(json.dumps({"ok": not bad, "checked": checked, "mismatches": bad}, indent=1))
+    if bad:
+        sys.exit(1)
+
+
+# ---- snapshot and publish -------------------------------------------------------------------------------
+
+def cmd_snapshot(o):
+    """The snapshot a page carries, as render.py embedded it, so a rescan in a fresh session starts from the
+    published page rather than from nothing."""
+    page = Path(o.page).read_text()
+    m = re.search(r'<script type="application/json" id="pr-data">(.*?)</script>', page, re.S)
+    if not m:
+        raise SystemExit(f"{o.page} has no 5K PR review snapshot")
+    data = json.loads(m.group(1).replace("<\\/", "</"))
+    data.pop("renderedAt", None); data.pop("rescan", None)
+    Path(o.out).write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    print(json.dumps({"out": o.out, "scan": data.get("scan"), "sections": [k for k in data if isinstance(data[k], (dict, list)) and k not in ("pr", "scan", "people", "personas", "catalog", "demos")]}))
+
+
+def cmd_started(o):
+    """Mark a rescan as under way. Render and republish the page alone right after, so its Rescan button
+    shows that an agent has started; scan.py publish clears the mark for the finished page."""
+    snap = json.loads(Path(o.snapshot).read_text())
+    snap["rescan"] = {"status": "running", "startedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **({"note": o.note} if o.note else {})}
+    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+    print(json.dumps(snap["rescan"]))
+
+
+def cmd_publish(o):
+    """The files a republish sends: every file under root, at its path relative to root, whose hash differs
+    from the one recorded at the last publish, and null for each recorded file root no longer has, since a
+    publish keeps the files it leaves out. Records the new hashes in the snapshot's scan.published."""
+    root = Path(o.root)
+    snap = json.loads(Path(o.snapshot).read_text())
+    scan = snap.setdefault("scan", {})
+    before = scan.get("published") or {}
+    now = {}
+    for f in sorted(root.rglob("*")):
+        rel = f.relative_to(root).as_posix()
+        if f.is_file() and rel != "index.html" and not any(part.startswith(".") for part in f.relative_to(root).parts):
+            now[rel] = hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+    files = {p: str(root / p) for p, h in now.items() if before.get(p) != h}
+    files.update({p: None for p in before if p not in now})
+    if not o.dry_run:
+        scan["published"] = now
+        snap.pop("rescan", None)
+        Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+    print(json.dumps({"send": len([v for v in files.values() if v]), "remove": len([v for v in files.values() if v is None]),
+                      "unchanged": len(now) - len([p for p in files if p in now]), "firstPublish": not before, "files": files}, indent=1))
 
 
 # ---- components -----------------------------------------------------------------------------------------
@@ -310,6 +623,10 @@ def bodies(text):
 
 
 def cmd_components(o):
+    print(json.dumps(components(o), indent=1))
+
+
+def components(o):
     """The PR's new and changed components (each one whose own source changed, not every export of a changed
     file), which of the others each draws (JSX use, not imports), and how many levels of them sit beneath it,
     so the canvas can run bottom-up."""
@@ -345,8 +662,8 @@ def cmd_components(o):
         del comps[n]["_body"]
     removed = [f[len(root):] for f in git(o.repo, "diff", "--name-only", "--diff-filter=D", f"{o.base}..{o.head}").splitlines()
                if f.startswith(root) and f.endswith(".tsx")]
-    print(json.dumps({"components": dict(sorted(comps.items(), key=lambda kv: (kv[1]["level"], kv[1]["file"]))),
-                      "unchangedInChangedFiles": sorted(unchanged), "removedFiles": removed}, indent=1))
+    return {"components": dict(sorted(comps.items(), key=lambda kv: (kv[1]["level"], kv[1]["file"]))),
+            "unchangedInChangedFiles": sorted(unchanged), "removedFiles": removed}
 
 
 def main():
@@ -363,13 +680,26 @@ def main():
     p = sub.add_parser("schema", parents=[common]); p.add_argument("--format", choices=["goose", "plain"], default="plain")
     p.add_argument("--out", required=True); p.add_argument("--prefix", default="pr_review"); p.add_argument("--setup", help="SQL to run before the migrations, such as roles they grant to")
     p.add_argument("--all", action="store_true", help="include unchanged tables")
+    p.add_argument("--rebuild", action="store_true", help="rebuild both databases even when their migrations didn't change")
     sub.add_parser("stats", parents=[common])
     p = sub.add_parser("components", parents=[common]); p.add_argument("--frontend", default="frontend", help="the frontend's folder, which paths are given relative to")
     p = sub.add_parser("deadcode", parents=[common]); p.add_argument("--base-dir", required=True); p.add_argument("--head-dir", required=True)
     p.add_argument("--knip-config"); p.add_argument("--go-dir"); p.add_argument("--go-tags"); p.add_argument("--goos")
     p.add_argument("--skip-knip", action="store_true"); p.add_argument("--skip-go", action="store_true")
+    p.add_argument("--cache", help="a folder to keep each tree's findings in, by commit, so an unmoved base isn't run again")
+    p = sub.add_parser("rescan", parents=[common]); p.add_argument("--snapshot", required=True); p.add_argument("--out", required=True, help="a folder for the steps' outputs")
+    p.add_argument("--frontend", help="the frontend's folder, to list components"); p.add_argument("--migrations-format", choices=["goose", "plain"], help="diff the schema too, with migrations in this format")
+    p.add_argument("--prefix", default="pr_review"); p.add_argument("--setup"); p.add_argument("--all", action="store_true"); p.add_argument("--rebuild", action="store_true")
+    p = sub.add_parser("verify", parents=[common]); p.add_argument("--snapshot", required=True)
+    p.add_argument("--schema-diff", help="schema-diff.json from scan.py schema --all at the head"); p.add_argument("--frontend", help="the frontend's folder, to check components")
+    p.add_argument("--props", help="props.cjs output at the head, keyed by component")
+    p = sub.add_parser("started"); p.add_argument("--snapshot", required=True); p.add_argument("--note", help="a few words on what the rescan will do")
+    p = sub.add_parser("snapshot"); p.add_argument("--page", required=True, help="a page render.py wrote"); p.add_argument("--out", required=True)
+    p = sub.add_parser("publish"); p.add_argument("--root", required=True, help="the folder holding the page's files at their published paths")
+    p.add_argument("--snapshot", required=True); p.add_argument("--dry-run", action="store_true")
     o = ap.parse_args()
-    {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components}[o.cmd](o)
+    {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components,
+     "snapshot": cmd_snapshot, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "publish": cmd_publish}[o.cmd](o)
 
 
 if __name__ == "__main__":

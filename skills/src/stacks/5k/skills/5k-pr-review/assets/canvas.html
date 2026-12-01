@@ -836,8 +836,8 @@ $('#prTitle').textContent = pr.title;
 $('#prLink').href = pr.url;
 /* Rescan asks the agent that built this canvas, through a comment on the PR title, to rebuild the snapshot at
    the PR's latest head and republish. It shows only where this page can send comments. While a request is
-   out, the icon spins, across reloads, until the page loads a version rendered after the request; it gives
-   up after half an hour. */
+   out, the icon spins, across reloads, until the page loads a version rendered after the request that isn't a
+   rescan still running; it gives up after half an hour. */
 {
   const btn = $('#rescanBtn'), label = $('span', btn), idle = `Rescan #${pr.number}`, idleTitle = 'Ask the agent that built this canvas to rescan the PR and republish it';
   const ICON_RESCAN = btn.querySelector('svg').outerHTML;
@@ -848,11 +848,24 @@ $('#prLink').href = pr.url;
   const say = (text, title) => { label.textContent = text; btn.title = title; };
   const busy = on => { btn.classList.toggle('busy', on); btn.querySelector('svg').outerHTML = on ? ICON_SPIN : ICON_RESCAN; btn.disabled = on; };
   label.textContent = idle;
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  /* An agent that takes up a rescan first republishes this page with D.rescan = {status: 'running', startedAt},
+     so every viewer sees it has started. Until one does, a request older than three minutes says nobody has
+     picked it up, rather than spinning as if work were under way. */
+  const running = D.rescan && D.rescan.status === 'running' ? D.rescan : null;
+  const waiting = at => {
+    const late = Date.now() - at >= 3 * 60 * 1000;
+    say(late ? 'Waiting for an agent' : 'Rescan sent…', late ? `Sent at ${clock(at)}. No agent has started on it yet; it may not be watching this page.` : `Sent at ${clock(at)}. Waiting for an agent to start.`);
+    if (!late) setTimeout(() => { if (readPending()?.at === at) waiting(at); }, at + 3 * 60 * 1000 - Date.now() + 500);
+  };
   const pending = readPending();
-  if (pending) {
+  const startedAt = Date.parse(running?.startedAt || '') || 0;
+  if (running && Date.now() - startedAt < 60 * 60 * 1000) {
+    busy(true); say(`Rescanning since ${clock(startedAt)}`, `The agent started at ${clock(startedAt)}${running.note ? `: ${running.note}` : ''}. The page reloads when the new version is published.`);
+  } else if (pending) {
     const rendered = Date.parse(D.renderedAt || '') || 0;
     if (rendered > pending.at) { setPending(null); say('Rescanned', `Rebuilt at ${pr.headSha}.`); setTimeout(() => say(idle, idleTitle), 4000); }
-    else if (Date.now() - pending.at < 30 * 60 * 1000) { busy(true); say('Rescanning…', 'The agent is rebuilding this canvas. It reloads when the new version is published.'); }
+    else if (Date.now() - pending.at < 30 * 60 * 1000) { busy(true); waiting(pending.at); }
     else setPending(null);
   }
   setTimeout(() => capability('comments').then(c => { if (c) btn.hidden = false; }));
@@ -866,9 +879,10 @@ $('#prLink').href = pr.url;
     busy(true); say('Sending…', '');
     try {
       const anchor = await c.anchorFor($('#prTitle'));
-      await c.sendToClaude({ anchor, text: `Rescan #${pr.number}: fetch the PR's latest head, rebuild this canvas's snapshot at it, and republish this page. This version shows ${pr.headSha}.` });
-      setPending({ at: Date.now() });
-      say('Rescanning…', 'The agent is rebuilding this canvas. It reloads when the new version is published, and the agent replies in a comment on the PR title.');
+      await c.sendToClaude({ anchor, text: `Rescan #${pr.number}: follow the 5k-pr-review skill's Rescan steps to rebuild this canvas at the PR's latest head, redoing only what changed since ${pr.headSha}, and republish this page.` });
+      const at = Date.now();
+      setPending({ at });
+      waiting(at);
     } catch (e) {
       busy(false);
       say(e?.code === 'consent_required' || e?.code === 'forbidden' ? 'Sending not allowed' : "Couldn't send", 'The request was not sent.');
@@ -1672,7 +1686,8 @@ async function capability(name) {
   if (!(name in caps)) caps[name] = Promise.resolve(window.claude?.use?.(name) ?? null).catch(() => null);
   return caps[name];
 }
-function snapshotForAsk() { return JSON.stringify(D, (k, v) => (k === 'src' && typeof v === 'string' && v.startsWith('data:')) ? '[image]' : v); }
+// Leave embedded images and the publish's file hashes out of what Claude reads: they are large and say nothing about the PR.
+function snapshotForAsk() { return JSON.stringify(D, (k, v) => ((k === 'src' || k === 'poster') && typeof v === 'string' && v.startsWith('data:')) ? '[image]' : k === 'published' ? undefined : v); }
 function askSection() {
   const a = askRange?.commonAncestorContainer, el = a?.nodeType === 1 ? a : a?.parentElement, w = el?.closest('.win');
   return w ? `the "${w.getAttribute('aria-label')}" window` : `the ${currentSection()} section`;
