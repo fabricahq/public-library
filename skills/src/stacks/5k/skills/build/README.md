@@ -11,4 +11,4 @@ The agent:
 5. Proves the result on the running app, using the project's verification skill when it has one.
 6. Has a second agent review its decision log, then writes a summary of what it built, the evidence, and each decision the plan didn't settle.
 
-It applies five of this library's code-design and testing rules, and calls [show-me-your-work](../show-me-your-work/) and seven pstack principles, which install with it.
+It applies five of this library's code-design and testing rules, and calls [show-me-your-work](../../../../skills/show-me-your-work/) and seven pstack principles, which install with it.
