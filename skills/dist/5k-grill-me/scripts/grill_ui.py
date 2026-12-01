@@ -20,7 +20,6 @@ import time
 import threading
 import selectors
 import shlex
-import types
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SKILL = Path(__file__).resolve().parent.parent
@@ -200,17 +199,19 @@ def register_artifact(args):
     return {'status': 'registered', **item}
 
 
-def shell():
-    """The shared 5k shell: the skill's 5k-shell/ folder, or the 5k stack's shared/ folder in the library's source."""
-    for folder in (SKILL / '5k-shell', SKILL.parent.parent / 'shared' / '5k-shell'):
-        path = folder / 'shell.py'
-        if path.is_file():
-            # Run it without writing bytecode beside it, which would land in the installed skill.
-            module = types.ModuleType('k5_shell')
-            module.__file__ = str(path)
-            exec(compile(path.read_text(), path, 'exec'), module.__dict__)
-            return module
-    raise FileNotFoundError(f'{SKILL} has no 5k-shell folder; reinstall the skill')
+def with_shell(page, where):
+    """Put the shared 5k shell where page writes its 5k-shell comment.
+
+    The shell is 5k-shell.css, beside SKILL.md in the installed skill, or in the 5k stack's shared/5k-shell/ folder in
+    the library's source.
+    """
+    mark = '/* 5k-shell */'
+    if page.count(mark) != 1:
+        raise ValueError(f'{where} must mark the 5k shell with exactly one {mark}')
+    for css in (SKILL / '5k-shell.css', SKILL.parent.parent / 'shared' / '5k-shell' / '5k-shell.css'):
+        if css.is_file():
+            return page.replace(mark, css.read_text().rstrip())
+    raise FileNotFoundError(f'{SKILL} has no 5k-shell.css; reinstall the skill')
 
 
 def html(snapshot, bridge=None, app=None):
@@ -221,7 +222,7 @@ def html(snapshot, bridge=None, app=None):
     values['__GRILL_CONFIDENCE_JS__'] = (ASSET.parent / 'confidence.js').read_text()
     values['__GRILL_HELP_CSS__'] = (ASSET.parent / 'question-help.css').read_text()
     values['__GRILL_HELP_JS__'] = (ASSET.parent / 'question-help.js').read_text()
-    page = shell().inline(ASSET.read_text(), ASSET)
+    page = with_shell(ASSET.read_text(), ASSET)
     return re.sub('|'.join(values), lambda match: values[match[0]], page)
 
 

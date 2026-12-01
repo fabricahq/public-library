@@ -183,7 +183,7 @@ SOFTWARE.
 
 ## 5k skills' fonts
 
-The 5k skills' pages (`5k-pr-review`, `5k-code-review` and `5k-grill-me`) each embed [Inter](https://github.com/rsms/inter) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) under the SIL Open Font License 1.1. The 5k stack keeps the fonts and their licenses once, in its shared [5k-shell](skills/src/stacks/5k/shared/5k-shell/) folder, and each built skill ships a copy with both licenses, such as [Inter-OFL.txt](skills/dist/5k-code-review/5k-shell/Inter-OFL.txt) and [JetBrainsMono-OFL.txt](skills/dist/5k-code-review/5k-shell/JetBrainsMono-OFL.txt). The fonts keep their own license; the library's MIT license does not replace it.
+The 5k skills' pages (`5k-pr-review`, `5k-code-review` and `5k-grill-me`) each embed [Inter](https://github.com/rsms/inter) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) under the SIL Open Font License 1.1. The 5k stack keeps the fonts and their licenses once, in its shared [5k-shell](skills/src/stacks/5k/shared/5k-shell/) folder, and each built skill ships a copy with both licenses, such as [Inter-OFL.txt](skills/dist/5k-code-review/Inter-OFL.txt) and [JetBrainsMono-OFL.txt](skills/dist/5k-code-review/JetBrainsMono-OFL.txt). The fonts keep their own license; the library's MIT license does not replace it.
 
 ## 5k-grill-me
 

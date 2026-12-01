@@ -55,4 +55,4 @@ The script gives every reviewer and the synthesis [prompts/severity.md](prompts/
 
 ## Shared 5k shell
 
-The page shares the 5k skills' look, its fonts, palette, top bar, ⋯ menu, Settings modal and About dialog, from [5k-shell/](5k-shell/). The bundled script embeds it in every page it writes or serves, so change neither the page's shell nor the folder: the library updates them together. The folder also holds the licenses of the fonts the page embeds, Inter and JetBrains Mono, both under the SIL Open Font License 1.1; keep `Inter-OFL.txt` and `JetBrainsMono-OFL.txt` with the skill when you redistribute it.
+The page shares the 5k skills' look, its fonts, palette, top bar, ⋯ menu, Settings modal and About dialog, from [5k-shell.css](5k-shell.css). The bundled script puts it into every page it writes or serves, so change neither the page's shell nor that file: the library updates them together for every 5k skill. It embeds Inter and JetBrains Mono, both under the SIL Open Font License 1.1: keep [Inter-OFL.txt](Inter-OFL.txt) and [JetBrainsMono-OFL.txt](JetBrainsMono-OFL.txt) with the skill when you redistribute it.

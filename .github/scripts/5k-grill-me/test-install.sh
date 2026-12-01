@@ -14,9 +14,9 @@ trailguide project sync
 cd .agents/skills/5k-grill-me
 # The notices ship only because a file SKILL.md reaches links them; the README never ships.
 # The 5k shell, with its font licenses, comes from the 5k stack's shared folder.
-test -f 5k-shell/shell.css
-test -f 5k-shell/Inter-OFL.txt
-test -f 5k-shell/JetBrainsMono-OFL.txt
+test -f 5k-shell.css
+test -f Inter-OFL.txt
+test -f JetBrainsMono-OFL.txt
 test -f references/icon-attribution.md
 test -f references/Matt-Pocock-MIT-LICENSE.txt
 test ! -e README.md

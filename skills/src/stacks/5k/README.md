@@ -13,7 +13,7 @@ Today the stack covers grilling a design, building it, and reviewing the result.
 
 ## One shared look
 
-`5k-grill-me`, `5k-code-review`, and `5k-pr-review` each show a page, and the pages share one shell: the Inter and JetBrains Mono fonts, the palette, the top bar, the ⋯ menu, the Settings modal, and the About dialog. The stack keeps it once, in [shared/5k-shell/](shared/5k-shell/): `shell.css` with the fonts and their licenses, and `shell.py`, which embeds them where a page writes `/* 5k-shell */`. Each skill's `SKILL.md` links the folder, so `trailguide library build` copies it into every built skill as `5k-shell/`, and each installed skill still stands alone. Change the shell there, run `trailguide library build`, and every page picks it up.
+`5k-grill-me`, `5k-code-review`, and `5k-pr-review` each show a page, and the pages share one shell: the Inter and JetBrains Mono fonts, the palette, the top bar, the ⋯ menu, the Settings modal, and the About dialog. The stack keeps it once, in [shared/5k-shell/](shared/5k-shell/): `5k-shell.css`, with the fonts embedded, and the fonts' licenses. Each skill's `SKILL.md` links those files, so `trailguide library build` copies them into every built skill beside its `SKILL.md`, and each installed skill still stands alone. Each skill's script puts `5k-shell.css` where its page writes `/* 5k-shell */`. Change the shell in the shared folder, run `trailguide library build`, and every page picks it up.
 
 ## Skills the stack uses
 

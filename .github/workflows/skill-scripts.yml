@@ -56,7 +56,7 @@ jobs:
         run: |
           python3 --version
           python3 skills/src/stacks/5k/skills/5k-code-review/tests/test_code_review.py
-  # The 5k pages share one shell from skills/src/stacks/5k/shared/5k-shell/; each built skill carries a copy.
+  # The 5k pages share one shell, skills/src/stacks/5k/shared/5k-shell/5k-shell.css; each built skill carries a copy.
   shell-5k:
     name: 5k shell
     runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC).linux }}

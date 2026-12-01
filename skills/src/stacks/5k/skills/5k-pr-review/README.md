@@ -44,4 +44,4 @@ The skill reads optional settings from `5k-pr-review/settings.yaml` in the organ
 
 ## Look and feel
 
-The page shares the 5k skills' shell, the fonts, palette, top bar, ⋯ menu, Settings modal, and About dialog, from the 5k stack's [shared/5k-shell/](../../shared/5k-shell/). It embeds Inter and JetBrains Mono under the SIL Open Font License 1.1.
+The page shares the 5k skills' shell, the fonts, palette, top bar, ⋯ menu, Settings modal, and About dialog, from the 5k stack's shared [5k-shell.css](../../shared/5k-shell/5k-shell.css). It embeds Inter and JetBrains Mono under the SIL Open Font License 1.1.
