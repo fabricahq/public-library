@@ -5,19 +5,14 @@
 The skills this library publishes. Their sources are in [src/](src/), and `trailguide library build` writes
 each one, ready to install, to [dist/](dist/). A skill's README.md, and the files only it links to, stay in src/.
 
-## [Build](src/stacks/build/)
+## [5K](src/stacks/5k/)
 
 | Skill | Level | Origin |
 | --- | --- | --- |
-| [build](src/stacks/build/skills/build/) | recommended | fabrica |
-| [show-me-your-work](src/stacks/build/skills/show-me-your-work/) | available | forked from pstack:pstack/skills/show-me-your-work at commit 699e1e7488c5 |
-
-## [Verification](src/stacks/verification/)
-
-| Skill | Level | Origin |
-| --- | --- | --- |
-| [create-verification-skill](src/stacks/verification/skills/create-verification-skill/) | recommended | forked from pstack:pstack/skills/create-verification-skill at commit 699e1e7488c5 |
-| [maintain-verification-skill](src/stacks/verification/skills/maintain-verification-skill/) | recommended | forked from pstack:pstack/skills/maintain-verification-skill at commit 699e1e7488c5 |
+| [build](src/stacks/5k/skills/build/) | recommended | fabrica |
+| [create-verification-skill](src/stacks/5k/skills/create-verification-skill/) | recommended | forked from pstack:pstack/skills/create-verification-skill at commit 699e1e7488c5 |
+| [maintain-verification-skill](src/stacks/5k/skills/maintain-verification-skill/) | recommended | forked from pstack:pstack/skills/maintain-verification-skill at commit 699e1e7488c5 |
+| [show-me-your-work](src/stacks/5k/skills/show-me-your-work/) | available | forked from pstack:pstack/skills/show-me-your-work at commit 699e1e7488c5 |
 
 ## Standalone skills
 

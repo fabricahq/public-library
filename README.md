@@ -289,14 +289,13 @@ The rules live in [`rules/`](rules/) and are organized into groups. Practice gro
 
 Skills are step-by-step procedures for one kind of task, installed into the folders your agents read. The library recommends these; a project installs them by including `recommended` from this source. Their sources are in [`skills/src/`](skills/src/), and projects install the built copies in `skills/dist/`. The [skills index](skills/README.md) lists every skill with its level and origin.
 
-Skills that work together are grouped into stacks:
+Skills that work together are grouped into stacks. The library has one so far:
 
-- **[Build](skills/src/stacks/build/)**: hand an agent one planned slice of work and come back to a result you can check.
-  - [build](skills/src/stacks/build/skills/build/): build one planned slice of work while you're away. The agent settles a done condition, compares unresolved interface choices, works in small verified units, checks the resulting design, proves the result on the running app, and hands back a decision log for you to review. It follows the Build stage of [the Fabrica book](https://fabricahq.com/book).
-  - [show-me-your-work](skills/src/stacks/build/skills/show-me-your-work/): the decision log `build` keeps, adapted from pstack's so it works in any agent harness and has a Codex agent review Claude's work, or the reverse. It installs with `build`.
-- **[Verification](skills/src/stacks/verification/)**: prove a change works the way a user sees it.
-  - [create-verification-skill](skills/src/stacks/verification/skills/create-verification-skill/): generate a project-local skill that launches the real app, drives its user-facing features, records proof, and cleans up. Includes a feature-map example and requires a successful end-to-end run before it reports back.
-  - [maintain-verification-skill](skills/src/stacks/verification/skills/maintain-verification-skill/): check an existing verification skill against source and live behavior, then open one PR for proven documentation, harness, or feature-map corrections. Product regressions are reported separately.
+- **[5K](skills/src/stacks/5k/)**: work with your agents at 5,000 feet, checking each stage's result and the decisions behind it without directing every step.
+  - [build](skills/src/stacks/5k/skills/build/): build one planned slice of work while you're away. The agent settles a done condition, compares unresolved interface choices, works in small verified units, checks the resulting design, proves the result on the running app, and hands back a decision log for you to review. It follows the Build stage of [the Fabrica book](https://fabricahq.com/book).
+  - [create-verification-skill](skills/src/stacks/5k/skills/create-verification-skill/): generate a project-local skill that launches the real app, drives its user-facing features, records proof, and cleans up. Includes a feature-map example and requires a successful end-to-end run before it reports back.
+  - [maintain-verification-skill](skills/src/stacks/5k/skills/maintain-verification-skill/): check an existing verification skill against source and live behavior, then open one PR for proven documentation, harness, or feature-map corrections. Product regressions are reported separately.
+  - [show-me-your-work](skills/src/stacks/5k/skills/show-me-your-work/): the decision log `build` keeps, adapted from pstack's so it works in any agent harness and has a Codex agent review Claude's work, or the reverse. It installs with `build`.
 
 And these stand alone:
 
