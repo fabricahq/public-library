@@ -1584,17 +1584,23 @@ function fitStage(f) {
   fit(); setTimeout(fit, 400); setTimeout(fit, 1200); setTimeout(fit, 2500);
   try {
     const w = f.contentWindow;
-    new w.MutationObserver(() => { w.cancelAnimationFrame(f._fit); f._fit = w.requestAnimationFrame(fit); })
-      .observe(f.contentDocument.body, { childList: true, subtree: true, attributes: true });
+    // A menu or dialog that opens animates in for a moment, so measure again once it has settled.
+    const again = () => { w.cancelAnimationFrame(f._fit); f._fit = w.requestAnimationFrame(fit); clearTimeout(f._fitLate); f._fitLate = setTimeout(fit, 350); };
+    new w.MutationObserver(again).observe(f.contentDocument.body, { childList: true, subtree: true, attributes: true });
+    w.addEventListener('animationend', again, true); w.addEventListener('transitionend', again, true);
   } catch (e) { /* a frame on another origin keeps its first height */ }
 }
-/* Menus, lists and dialogs float outside the page's flow, so the frame grows to their full length while one is open. */
+/* Menus, lists and dialogs float outside the page's flow, so the frame grows to their full length while one is open.
+   A dialog fixed to the frame's own window sits centered in it and shrinks to fit it, so its top says nothing
+   about the room it needs: it gets its full length plus a margin above and below, whatever the frame's height now. */
 function overlayBottom(d) {
   let bottom = 0;
+  const w = d.defaultView;
   d.querySelectorAll('[data-radix-popper-content-wrapper], [role="listbox"], [role="menu"], [role="dialog"]').forEach(el => {
     const r = el.getBoundingClientRect(); if (!r.height) return;
     const full = Math.max(r.height, el.scrollHeight, ...[...el.children].map(c => c.scrollHeight));
-    bottom = Math.max(bottom, r.top + d.defaultView.scrollY + full + 12);
+    const fixed = el.getAttribute('role') === 'dialog' && w.getComputedStyle(el).position === 'fixed';
+    bottom = Math.max(bottom, fixed ? full + 48 : r.top + w.scrollY + full + 12);
   });
   return Math.ceil(bottom);
 }
