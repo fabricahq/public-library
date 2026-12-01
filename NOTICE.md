@@ -127,7 +127,7 @@ The code-design rules and related build, comment, parameter, and component guida
 
 ## Testing philosophy reference
 
-`assets/testing-philosophy.md` is based on Yevgeniy Brikman's talk [Agility Requires Safety](https://www.ybrikman.com/blog/2016/02/14/agility-requires-safety/) (2016). The asset paraphrases and extends its ideas in original wording; no text or slides from the talk are reproduced, and the talk remains his work.
+[`rules/assets/testing-philosophy.md`](rules/assets/testing-philosophy.md) is based on Yevgeniy Brikman's talk [Agility Requires Safety](https://www.ybrikman.com/blog/2016/02/14/agility-requires-safety/) (2016). The asset paraphrases and extends its ideas in original wording; no text or slides from the talk are reproduced, and the talk remains his work.
 
 ## dzhng/skills
 
@@ -183,6 +183,6 @@ SOFTWARE.
 
 ## Grill Me UI
 
-Fabrica's `grill-me-ui` skill provides a canvas and local reply transport for Matt Pocock's [grill-me](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md), [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md), and [grill-with-docs](https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md) workflow. The bundle retains [his MIT notice](skills/src/skills/grill-me-ui/references/Matt-Pocock-MIT-LICENSE.txt). Its design-tree approach also draws on Fred Brooks' *The Design of Design*.
+Fabrica's `grill-me-ui` skill provides a canvas and local reply transport for Matt Pocock's [grill-me](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md), [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md), and [grill-with-docs](https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md) workflow. The bundle retains [his MIT notice](skills/dist/grill-me-ui/references/Matt-Pocock-MIT-LICENSE.txt). Its design-tree approach also draws on Fred Brooks' *The Design of Design*.
 
-The canvas embeds JetBrains Mono under the [SIL Open Font License 1.1](skills/src/skills/grill-me-ui/references/JetBrainsMono-OFL.txt), and Font Awesome Free 7.2.0 brand icon paths under CC BY 4.0, with [source links and attribution](skills/src/skills/grill-me-ui/references/icon-attribution.md). These assets retain their own licenses; the library's MIT license does not replace them.
+The canvas embeds JetBrains Mono under the [SIL Open Font License 1.1](skills/dist/grill-me-ui/references/JetBrainsMono-OFL.txt), and Font Awesome Free 7.2.0 brand icon paths under CC BY 4.0, with [source links and attribution](skills/dist/grill-me-ui/references/icon-attribution.md). These assets retain their own licenses; the library's MIT license does not replace them.

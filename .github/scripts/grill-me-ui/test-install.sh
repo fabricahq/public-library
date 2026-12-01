@@ -12,6 +12,11 @@ trailguide project add source fabrica --non-interactive \
 trailguide project sync
 
 cd .agents/skills/grill-me-ui
+# The notices ship only because a file SKILL.md reaches links them; the README never ships.
+test -f references/JetBrainsMono-OFL.txt
+test -f references/icon-attribution.md
+test -f references/Matt-Pocock-MIT-LICENSE.txt
+test ! -e README.md
 python3 scripts/grill_ui.py render --snapshot examples/question-help.json \
   --output "$consumer/canvas.html"
 grep -qF 'Understanding a design decision' "$consumer/canvas.html"
