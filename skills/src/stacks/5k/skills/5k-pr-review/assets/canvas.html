@@ -203,6 +203,7 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .row .row-title { font-weight: 600; }
 .row .row-detail { grid-column: 2; color: var(--muted); font-size: 13px; }
 .media-card { display: grid; gap: 4px; background: var(--node); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.media-card img, .media-card video { width: 100%; border-radius: 6px; }
 .callout { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
 .pill.exp { color: var(--accent); background: var(--accent-soft); text-transform: none; letter-spacing: .02em; vertical-align: 1px; margin-left: 6px; }
 .ev-tally { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
@@ -550,7 +551,7 @@ const SECTIONS = [
   { id: 'principles', label: 'Design principles', count: () => (D.principles?.items || []).length },
   { id: 'verification', label: 'Verification', count: () => (D.verification?.runs || []).length },
   { id: 'deadCode', label: 'Dead code', count: () => deadFindings().length },
-  { id: 'media', label: 'Screenshots and demos', count: () => (D.media?.items || []).length },
+  { id: 'media', label: 'Demos', count: () => (D.media?.items || []).length },
 ];
 /* Dead code findings across their groups; the scans that produced them are not findings. */
 function deadFindings() { return (D.deadCode?.groups || []).flatMap(g => g.items || []); }
@@ -1340,14 +1341,20 @@ const views = {
 
   media() {
     const m = D.media;
-    $('#main').innerHTML = `<div class="doc"><div class="doc-inner"><h1>Screenshots and demos</h1>${m.note ? `<p class="sub">${esc(m.note)}</p>` : ''}
-      <div class="jump">${(m.items || []).map(i => i.kind === 'image' && i.src ? `<div class="media-card"><img src="${esc(i.src)}" alt="${esc(i.title)}"><b>${esc(i.title)}</b><span class="sub">${esc(i.detail || '')}</span></div>`
-        : `<div class="media-card"><b>${esc(i.title)}</b><span class="sub">${esc(i.detail || '')}</span>${i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ''}</div>`).join('')}</div></div></div>`;
+    /* The preview build first, then recordings, then screenshots, then any other link. */
+    const groups = [['preview', 'Preview'], ['video', 'Videos'], ['image', 'Screenshots'], ['link', 'Links']]
+      .map(([kind, title]) => [title, (m.items || []).filter(i => (MEDIA_KINDS.includes(i.kind) ? i.kind : 'link') === kind)]).filter(([, items]) => items.length);
+    const open = i => i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : '';
+    const card = i => `<div class="media-card">${i.kind === 'image' && i.src ? `<img src="${esc(i.src)}" alt="${esc(i.title)}">`
+      : i.kind === 'video' && i.src ? `<video src="${esc(i.src)}" controls preload="metadata"></video>` : ''}<b>${esc(i.title)}</b><span class="sub">${esc(i.detail || '')}</span>${open(i)}</div>`;
+    $('#main').innerHTML = `<div class="doc"><div class="doc-inner"><h1>Demos</h1>${m.note ? `<p class="sub">${esc(m.note)}</p>` : ''}
+      ${groups.map(([title, items]) => `<section><h2>${title}</h2><div class="jump">${items.map(card).join('')}</div></section>`).join('')}</div></div>`;
   },
 };
 
 /* A prompt the reader can copy and give to an agent working in the repository, so it acts on one principle or
    red flag. It carries the PR, the rating and evidence, and the snapshot's own ask (handoff) when it has one. */
+const MEDIA_KINDS = ['preview', 'video', 'image', 'link'];
 const handoffs = new Map();
 function handoffPrompt(it) {
   const pr = D.pr || {}, p = D.principles || {}, book = (p.source || 'the design principles').split('. ')[0];
@@ -1794,7 +1801,7 @@ function sourcesRule() {
 }
 function sourceLabel(id) {
   const [sec, item, tab] = id.split(':');
-  const name = { overview: 'Overview', database: 'Database', backend: 'Backend', frontend: 'Frontend', architecture: 'Architecture', principles: 'Design principles', verification: 'Verification', deadCode: 'Dead code', media: 'Screenshots and demos' }[sec] || sec;
+  const name = { overview: 'Overview', database: 'Database', backend: 'Backend', frontend: 'Frontend', architecture: 'Architecture', principles: 'Design principles', verification: 'Verification', deadCode: 'Dead code', media: 'Demos' }[sec] || sec;
   const itemName = sec === 'principles' && item?.startsWith('flag-') ? item.slice(5) : sec === 'principles' && item ? (D.principles.items.find(p => 'p' + p.n === item)?.title || item)
     : sec === 'deadCode' && item ? ((f => f?.label || f?.name)(deadFindings().find(f => 'dead-' + f.id === item)) || item) : item;
   return [name, itemName, tab && (TAB_WORDS[tab] || tab)].filter(Boolean).map(esc).join(' › ');
