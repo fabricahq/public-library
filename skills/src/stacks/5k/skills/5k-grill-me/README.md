@@ -1,8 +1,8 @@
-# Grill Me UI
+# 5K Grill Me
 
 Explore a design with your agent on a local canvas. Answer questions individually, inspect recommendations and examples, and review the follow-up decisions your answers reveal. Replies are saved locally and delivered to your chosen agent; the canvas does not call a model API itself.
 
-Install `skills/grill-me-ui` from this library through Trail Guide, then invoke `$grill-me-ui` in Codex or `/grill-me-ui` in Claude Code. [SKILL.md](SKILL.md) owns the interview workflow. It includes the essential grilling and domain-modeling instructions; separately installed versions of those skills are optional.
+Install `skills/5k-grill-me` from this library through Trail Guide, then invoke `$5k-grill-me` in Codex or `/5k-grill-me` in Claude Code. [SKILL.md](SKILL.md) owns the interview workflow. It includes the essential grilling and domain-modeling instructions; separately installed versions of those skills are optional.
 
 ## Install with Trail Guide
 
@@ -12,14 +12,16 @@ From a project that does not already have a `fabrica` source:
 trailguide project init --non-interactive
 trailguide project add source fabrica \
   --repository https://github.com/fabricahq/public-library.git \
-  --skills skills/grill-me-ui \
+  --skills skills/5k-grill-me \
   --non-interactive
 trailguide project sync
 ```
 
-This selects only this skill from the latest library release, including its runtime files and notices. Projects that select `recommended` also receive it when they update to a release containing it. If your project already has a `fabrica` source, add `skills/grill-me-ui` to that source's `skills.include` list and run `trailguide project update`.
+This selects only this skill from the latest library release, including its runtime files and notices. Projects that select `recommended` also receive it when they update to a release containing it. If your project already has a `fabrica` source, add `skills/5k-grill-me` to that source's `skills.include` list and run `trailguide project update`.
 
 The default source follows published library releases. To try merged changes before their release, add `--ref main` to the source command; Trail Guide warns that this uses unreleased content. A PR branch can be selected with `--ref BRANCH` in the same way. Sync keeps the fetched revision; `trailguide project update` moves it forward.
+
+Projects that installed `grill-me-ui` from release 14 or earlier get `5k-grill-me` in its place when they update, if they include `recommended`. If your project names `skills/grill-me-ui` in its configuration, change it to `skills/5k-grill-me`.
 
 ## Try the canvas
 

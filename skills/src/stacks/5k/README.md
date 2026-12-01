@@ -5,8 +5,9 @@ Work with your agents at 5,000 feet: close enough to see what's happening and ju
 | Skill | What it does |
 | --- | --- |
 | [5k-build](skills/5k-build/) | Forked from pstack's `poteto-mode`. Builds one planned slice of work while you're away: settles a done condition, works in small verified units, proves the result on the running app, and hands back a summary with a decision log. Recommended. |
+| [5k-grill-me](skills/5k-grill-me/) | Explores design decisions with you on a local canvas, one question at a time, and publishes the follow-up questions your answers reveal. Recommended. |
 
-Today the stack covers the Build stage. Skills for the other stages join it as the library publishes them.
+Today the stack covers grilling a design and building it. Skills for the other stages join it as the library publishes them.
 
 ## Skills the stack uses
 

@@ -10,13 +10,13 @@ each one, ready to install, to [dist/](dist/). A skill's README.md, and the file
 | Skill | Level | Origin |
 | --- | --- | --- |
 | [5k-build](src/stacks/5k/skills/5k-build/) | recommended | forked from pstack:pstack/skills/poteto-mode at commit 699e1e7488c5 |
+| [5k-grill-me](src/stacks/5k/skills/5k-grill-me/) | recommended | fabrica |
 
 ## Standalone skills
 
 | Skill | Level | Origin |
 | --- | --- | --- |
 | [create-verification-skill](src/skills/create-verification-skill/) | recommended | forked from pstack:pstack/skills/create-verification-skill at commit 699e1e7488c5 |
-| [grill-me-ui](src/skills/grill-me-ui/) | recommended | fabrica |
 | [maintain-verification-skill](src/skills/maintain-verification-skill/) | recommended | forked from pstack:pstack/skills/maintain-verification-skill at commit 699e1e7488c5 |
 | [ratchet-files](src/skills/ratchet-files/) | recommended | forked from dzhng:skills/engineering/ratchet-files at commit dc8f546c3ada |
 | [show-me-your-work](src/skills/show-me-your-work/) | available | forked from pstack:pstack/skills/show-me-your-work at commit 699e1e7488c5 |

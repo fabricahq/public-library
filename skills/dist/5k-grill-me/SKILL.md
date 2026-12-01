@@ -1,14 +1,14 @@
 ---
-name: grill-me-ui
+name: 5k-grill-me
 description: Run a visual grilling session on a quiet design-tree canvas. Use when the user wants to explore a plan visually, inspect answered and open questions, or answer and clarify decisions inside a UI while the agent continues the interview.
 metadata:
   trailguide-skill-type: playbook
-  display-name: Grill Me UI
+  display-name: 5K Grill Me
   short-description: Explore and answer a design tree on a quiet canvas
-  default-prompt: Use $grill-me-ui to explore this design with me on an interactive canvas.
+  default-prompt: Use $5k-grill-me to explore this design with me on an interactive canvas.
 ---
 
-# Grill Me UI
+# 5K Grill Me
 
 Use Matt Pocock's `grill-with-docs` workflow through the bundled canvas: `grilling` plus `domain-modeling`. Read those skills when available; the rules below preserve their essential behavior when they are not installed. The UI changes presentation and answer transport, not who makes decisions or when implementation is authorized. When inherited grilling instructions describe frontier rounds or withholding blocked questions, the one-answer-at-a-time workflow below takes precedence.
 

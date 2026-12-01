@@ -8,10 +8,10 @@ git init --quiet
 trailguide project init --non-interactive
 trailguide project add source fabrica --non-interactive \
   --repository "${SOURCE_REPOSITORY:?}" --ref "${SOURCE_REVISION:?}" \
-  --skills skills/grill-me-ui
+  --skills skills/5k-grill-me
 trailguide project sync
 
-cd .agents/skills/grill-me-ui
+cd .agents/skills/5k-grill-me
 # The notices ship only because a file SKILL.md reaches links them; the README never ships.
 test -f references/JetBrainsMono-OFL.txt
 test -f references/icon-attribution.md
