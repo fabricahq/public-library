@@ -12,3 +12,5 @@ The agent:
 6. Has a second agent review its decision log, then writes a summary of what it built, the evidence, and each decision the plan didn't settle.
 
 It applies five of this library's code-design and testing rules, and calls [show-me-your-work](../../../../skills/show-me-your-work/) and seven pstack principles, which install with it.
+
+5k-build is a fork of [pstack's](https://github.com/cursor/plugins/tree/main/pstack) `poteto-mode` skill by Lauren Tan. It takes poteto-mode's Feature and Autonomous run playbooks and turns them into one Build stage skill that works in any agent harness.

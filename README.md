@@ -292,7 +292,7 @@ Skills are step-by-step procedures for one kind of task, installed into the fold
 Skills that work together are grouped into stacks. The library has one so far:
 
 - **[5K](skills/src/stacks/5k/)**: work with your agents at 5,000 feet, checking each stage's result and the decisions behind it without directing every step.
-  - [5k-build](skills/src/stacks/5k/skills/5k-build/): build one planned slice of work while you're away. The agent settles a done condition, compares unresolved interface choices, works in small verified units, checks the resulting design, proves the result on the running app, and hands back a decision log for you to review. It follows the Build stage of [the Fabrica book](https://fabricahq.com/book).
+  - [5k-build](skills/src/stacks/5k/skills/5k-build/): build one planned slice of work while you're away. The agent settles a done condition, compares unresolved interface choices, works in small verified units, checks the resulting design, proves the result on the running app, and hands back a decision log for you to review. It follows the Build stage of [the Fabrica book](https://fabricahq.com/book), and forks pstack's `poteto-mode`.
 
 These stand alone. The 5K skills use the first three, and you can install any of them on its own:
 

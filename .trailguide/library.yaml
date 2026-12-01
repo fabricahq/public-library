@@ -22,6 +22,13 @@ skills:
     - skills/maintain-verification-skill
     - skills/ratchet-files
   forks:
+    skills/5k-build:
+      from: pstack:pstack/skills/poteto-mode
+      basedOn: "699e1e7488c53c05ca13409f40da83cd37682091"
+      reason: Takes the Feature and Autonomous run playbooks from poteto-mode as one Build
+        stage skill that works in any agent harness, follows this library's interface and
+        error-contract rules, proves its work with the project's verification skill,
+        and hands back a decision log reviewed by a second agent.
     skills/create-verification-skill:
       from: pstack:pstack/skills/create-verification-skill
       basedOn: "699e1e7488c53c05ca13409f40da83cd37682091"
