@@ -1,0 +1,3 @@
+summary: Adds 5k-pr-review, which renders a pull request's big picture on one self-contained canvas page, with its schema changes, entities, architecture decisions, design-principle fit, verification, and dead code.
+skills:
+  skills/5k-pr-review: new

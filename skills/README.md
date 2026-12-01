@@ -10,7 +10,9 @@ each one, ready to install, to [dist/](dist/). A skill's README.md, and the file
 | Skill | Level | Origin |
 | --- | --- | --- |
 | [5k-build](src/stacks/5k/skills/5k-build/) | recommended | forked from pstack:pstack/skills/poteto-mode at commit 699e1e7488c5 |
+| [5k-code-review](src/stacks/5k/skills/5k-code-review/) | available | fabrica |
 | [5k-grill-me](src/stacks/5k/skills/5k-grill-me/) | recommended | fabrica |
+| [5k-pr-review](src/stacks/5k/skills/5k-pr-review/) | available | fabrica |
 
 ## Standalone skills
 

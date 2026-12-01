@@ -40,6 +40,45 @@ jobs:
         run: |
           npm test
           npm run test:browser
+  # A job id must start with a letter, so the 5k-code-review skill's job names itself.
+  code-review-5k:
+    name: 5k-code-review
+    runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC).linux }}
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Fake claude and codex commands stand in for real sessions, so no model is called.
+      - name: Test the panel runner with fake sessions
+        run: |
+          python3 --version
+          python3 skills/src/stacks/5k/skills/5k-code-review/tests/test_code_review.py
+  # The 5k pages share one shell from skills/src/stacks/5k/shared/5k-shell/; each built skill carries a copy.
+  shell-5k:
+    name: 5k shell
+    runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC).linux }}
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Render each built 5k page and check it embeds the shell
+        run: |
+          out=$(mktemp -d)
+          python3 skills/dist/5k-pr-review/scripts/render.py \
+            skills/dist/5k-pr-review/examples/invoice-installments.json "$out/pr-review.html"
+          python3 skills/dist/5k-grill-me/scripts/grill_ui.py render \
+            --snapshot skills/dist/5k-grill-me/examples/question-help.json --output "$out/grill-me.html"
+          python3 -c 'import sys; sys.path.insert(0, "skills/dist/5k-code-review/scripts"); import code_review; open(sys.argv[1], "w").write(code_review.standalone_html("{}"))' "$out/code-review.html"
+          for page in "$out"/*.html; do
+            grep -qF 'font-family: "Inter"' "$page" || { echo "$page is missing the 5k shell"; exit 1; }
+            if grep -qF '/* 5k-shell */' "$page"; then echo "$page still has the 5k-shell mark"; exit 1; fi
+          done
   ratchet-files:
     runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC).linux }}
     defaults:

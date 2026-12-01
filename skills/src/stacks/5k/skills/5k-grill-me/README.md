@@ -1,4 +1,4 @@
-# 5k Grill Me
+# 5k-grill-me
 
 Explore a design with your agent on a local canvas. Answer questions individually, inspect recommendations and examples, and review the follow-up decisions your answers reveal. Replies are saved locally and delivered to your chosen agent; the canvas does not call a model API itself.
 
@@ -21,7 +21,29 @@ This selects only this skill from the latest library release, including its runt
 
 The default source follows published library releases. To try merged changes before their release, add `--ref main` to the source command; Trail Guide warns that this uses unreleased content. A PR branch can be selected with `--ref BRANCH` in the same way. Sync keeps the fetched revision; `trailguide project update` moves it forward.
 
-Projects that installed `grill-me-ui` from release 14 or earlier get `5k-grill-me` in its place when they update, if they include `recommended`. If your project names `skills/grill-me-ui` in its configuration, change it to `skills/5k-grill-me`.
+Projects that installed `grill-me-ui` from release 14 or earlier get `5k-grill-me` in its place when they update, if they include `recommended`. If your project names `skills/grill-me-ui` in its configuration, change it to `skills/5k-grill-me`. Saved answers and drafts in the browser carry over.
+
+## Settings
+
+The skill reads optional settings from two folders with the same layout, so an organization can set defaults and each repository can adjust them:
+
+- `5k-grill-me/` in the organization's settings repository, `<owner>/.fabrica`, where `<owner>` is the GitHub owner of the repository's `origin`. The script reads it from the head of the default branch with `gh` and caches it by commit; when GitHub can't be reached it uses the last cached copy and says so.
+- `.fabrica/5k-grill-me/` in the repository, read from the checkout.
+
+Each folder can hold:
+
+- `guidance.md`: interview guidance the agent follows along with SKILL.md, such as who the product serves, the vocabulary to use, or decisions that are already settled. Both files apply, the organization's first; where they conflict, the repository's wins.
+- `settings.yaml`: `key: value` lines. `sessions` is the folder, relative to the repository root, that holds interview sessions, such as `sessions: .grill-me/sessions`. A repository's value replaces the organization's. Keep that folder out of version control: sessions hold answers and local access tokens.
+
+To see what applies and where each value comes from:
+
+```sh
+python3 scripts/grill_ui.py settings
+```
+
+`--org-repo owner/name` reads organization settings from another repository, and `--org-repo ''` skips them.
+
+The canvas shows the same in Settings, from its ⋯ menu.
 
 ## Try the canvas
 
