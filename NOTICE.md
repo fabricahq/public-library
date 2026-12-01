@@ -181,8 +181,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## 5k Grill Me
+## 5k skills' fonts
+
+The 5k skills' pages (`5k-pr-review`, `5k-code-review` and `5k-grill-me`) each embed [Inter](https://github.com/rsms/inter) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) under the SIL Open Font License 1.1. The 5k stack keeps the fonts and their licenses once, in its shared [5k-shell](skills/src/stacks/5k/shared/5k-shell/) folder, and each built skill ships a copy with both licenses, such as [Inter-OFL.txt](skills/dist/5k-code-review/Inter-OFL.txt) and [JetBrainsMono-OFL.txt](skills/dist/5k-code-review/JetBrainsMono-OFL.txt). The fonts keep their own license; the library's MIT license does not replace it.
+
+## 5k-grill-me
 
 Fabrica's `5k-grill-me` skill provides a canvas and local reply transport for Matt Pocock's [grill-me](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md), [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md), and [grill-with-docs](https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md) workflow. The bundle retains [his MIT notice](skills/dist/5k-grill-me/references/Matt-Pocock-MIT-LICENSE.txt). Its design-tree approach also draws on Fred Brooks' *The Design of Design*.
 
-The canvas embeds JetBrains Mono under the [SIL Open Font License 1.1](skills/dist/5k-grill-me/references/JetBrainsMono-OFL.txt), and Font Awesome Free 7.2.0 brand icon paths under CC BY 4.0, with [source links and attribution](skills/dist/5k-grill-me/references/icon-attribution.md). These assets retain their own licenses; the library's MIT license does not replace them.
+The canvas embeds Font Awesome Free 7.2.0 brand icon paths under CC BY 4.0, with [source links and attribution](skills/dist/5k-grill-me/references/icon-attribution.md). These marks retain their own license; the library's MIT license does not replace it.
+
+## 5k-code-review
+
+Fabrica's `5k-code-review` skill embeds Font Awesome Free 7.2.0 brand icon paths for Claude and OpenAI under CC BY 4.0, with [source links and attribution](skills/dist/5k-code-review/references/icon-attribution.md). These marks keep their own license; the library's MIT license does not replace it. The architecture reviewer's focus draws on John Ousterhout's *A Philosophy of Software Design*.

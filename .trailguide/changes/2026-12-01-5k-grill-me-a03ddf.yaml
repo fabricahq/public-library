@@ -1,0 +1,3 @@
+summary: Reads interview guidance and a sessions folder from the organization's .fabrica repository and the repository's .fabrica/5k-grill-me/ folder, and moves the canvas to the shared 5k look, with Settings and About in a ⋯ menu.
+skills:
+  skills/5k-grill-me: minor
