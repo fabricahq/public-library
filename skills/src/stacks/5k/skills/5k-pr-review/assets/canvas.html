@@ -674,11 +674,18 @@ const fileCatalog = { enabled: false, path: '', url: '', about: '', ...(D.catalo
 let catalog = fileCatalog;
 try { const saved = JSON.parse(localStorage.getItem(CATALOG_KEY)); if (saved && typeof saved === 'object') catalog = { ...fileCatalog, ...saved }; } catch (e) {}
 function saveCatalog() { try { localStorage.setItem(CATALOG_KEY, JSON.stringify(catalog)); } catch (e) {} }
-const settingsEdited = () => { try { return !!(localStorage.getItem(PERSONA_KEY) || localStorage.getItem(CATALOG_KEY)); } catch (e) { return false; } };
+/* Demos: where the project's preview builds, recordings and screenshots come from, so the skill isn't tied to one repository's setup. */
+const DEMOS_KEY = '5k-pr-review-demos:' + pr.repo;
+const fileDemos = { preview: '', about: '', ...(D.demos || {}) };
+let demos = fileDemos;
+try { const saved = JSON.parse(localStorage.getItem(DEMOS_KEY)); if (saved && typeof saved === 'object') demos = { ...fileDemos, ...saved }; } catch (e) {}
+function saveDemos() { try { localStorage.setItem(DEMOS_KEY, JSON.stringify(demos)); } catch (e) {} }
+const settingsEdited = () => { try { return !!(localStorage.getItem(PERSONA_KEY) || localStorage.getItem(CATALOG_KEY) || localStorage.getItem(DEMOS_KEY)); } catch (e) { return false; } };
 function settingsYaml() {
   const q = v => JSON.stringify(v ?? '');
   return `# Settings for the 5k-pr-review skill.\n# personas: who the product serves. The canvas says which of them each change reaches.\npersonas:\n${personas.map(p => `  - id: ${q(p.id)}\n    name: ${q(p.name)}\n    group: ${q(p.group || '')}\n    about: ${q(p.about || '')}`).join('\n')}\n`
-    + `# catalog: a component catalog the project keeps. When enabled, the canvas shows its components from it, live,\n# instead of building previews of its own. url may hold {pr} and {sha}, filled in for the PR under review.\ncatalog:\n  enabled: ${catalog.enabled ? 'true' : 'false'}\n  path: ${q(catalog.path)}\n  url: ${q(catalog.url)}\n  about: ${q(catalog.about)}\n`;
+    + `# catalog: a component catalog the project keeps. When enabled, the canvas shows its components from it, live,\n# instead of building previews of its own. url may hold {pr} and {sha}, filled in for the PR under review.\ncatalog:\n  enabled: ${catalog.enabled ? 'true' : 'false'}\n  path: ${q(catalog.path)}\n  url: ${q(catalog.url)}\n  about: ${q(catalog.about)}\n`
+    + `# demos: where this project's preview builds, recordings and screenshots come from. preview may hold {pr} and {sha};\n# about says where recordings and screenshots live. Without it, the skill looks in the PR, its deployments and CI artifacts.\ndemos:\n  preview: ${q(demos.preview)}\n  about: ${q(demos.about)}\n`;
 }
 /* A prompt that sets up a catalog the skill can use, for an agent working in the repository. */
 function catalogSetupPrompt() {
@@ -696,7 +703,7 @@ function catalogSetupPrompt() {
     "Follow the repository's agent instructions (AGENTS.md or CLAUDE.md) and its engineering rules. Start with the components the open pull requests change, and say in your report which components have no states yet."].join('\n');
 }
 /* Settings window: a sidebar of sections, Personas first. A persona's small form saves on Done; Cancel discards. */
-const SETTINGS_SECTIONS = [{ id: 'personas', label: 'Personas', icon: CAP_ICONS.people }, { id: 'catalog', label: 'Catalog', icon: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>' }, { id: 'windows', label: 'Windows', icon: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17"/><path d="M8 5v4"/>' }, { id: 'appearance', label: 'Appearance', icon: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>' }];
+const SETTINGS_SECTIONS = [{ id: 'personas', label: 'Personas', icon: CAP_ICONS.people }, { id: 'catalog', label: 'Catalog', icon: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>' }, { id: 'demos', label: 'Demos', icon: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>' }, { id: 'windows', label: 'Windows', icon: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17"/><path d="M8 5v4"/>' }, { id: 'appearance', label: 'Appearance', icon: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>' }];
 const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 const MAX_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
 const MIN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M10 14l-7 7M14 10l7-7"/></svg>';
@@ -761,7 +768,20 @@ function openSettings(section = 'personas') {
       ${settingsFoot()}`;
     const f = $('[data-catalog-form]', main); if (f) f.elements.cpath.focus();
   };
-  const draw = () => sec === 'appearance' ? drawAppearance() : sec === 'windows' ? drawWindows() : sec === 'catalog' ? drawCatalog() : drawPersonas();
+  let demosEditing = false;
+  const drawDemos = () => {
+    const d = demos;
+    const fields = demosEditing ? `<form class="set-form" data-demos-form autocomplete="off">
+        <label class="wide">Preview build for a PR<input name="dpreview" value="${esc(d.preview)}" placeholder="https://pr-{pr}.preview.example.com/" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"></label>
+        <label class="wide">Where recordings and screenshots live<textarea name="dabout" rows="4" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="The e2e workflow uploads each run's recordings as the showcase artifact ...">${esc(d.about)}</textarea></label>
+        <div class="set-form-actions"><span></span><button type="button" class="tool-btn" data-demos-cancel>Cancel</button><button type="submit" class="tool-btn primary">Done</button></div></form>`
+      : `<div class="set-row"><div class="set-row-text"><b>${d.preview ? esc(d.preview) : 'No preview URL yet'}</b><span>${d.about ? esc(d.about) : 'Nothing said about recordings and screenshots yet: the skill looks in the PR, its deployments and CI artifacts.'}</span></div><button class="icon-btn" data-demos-edit aria-label="Edit where demos come from">${PENCIL}</button></div>`;
+    main.innerHTML = `<header class="set-head"><h2>Demos</h2><p>Optional. Where this project's preview builds, recordings and screenshots come from, for the Demos section. Without these, the skill looks for them in the PR's description and comments, its deployments and its CI artifacts.</p></header>
+      <section class="set-group"><h3>Where they come from</h3><div class="set-list">${fields}</div></section>
+      ${settingsFoot()}`;
+    const f = $('[data-demos-form]', main); if (f) f.elements.dpreview.focus();
+  };
+  const draw = () => sec === 'appearance' ? drawAppearance() : sec === 'windows' ? drawWindows() : sec === 'catalog' ? drawCatalog() : sec === 'demos' ? drawDemos() : drawPersonas();
   onThemeChange = () => { if (sec === 'appearance' && document.body.contains(main)) drawAppearance(); };
   const drawPersonas = () => {
     const gs = groups(); if (editing && 'group' in editing && !gs.includes(editing.group)) gs.push(editing.group);
@@ -779,6 +799,7 @@ function openSettings(section = 'personas') {
   if (!main.contains(document.activeElement)) win.focus();
   main.addEventListener('submit', e => {
     e.preventDefault();
+    if (e.target.matches('[data-demos-form]')) { const f = e.target.elements; demos = { ...demos, preview: f.dpreview.value.trim(), about: f.dabout.value.trim() }; demosEditing = false; saveDemos(); draw(); return; }
     if (e.target.matches('[data-catalog-form]')) { const f = e.target.elements; catalog = { ...catalog, path: f.cpath.value.trim(), url: f.curl.value.trim(), about: f.cabout.value.trim() }; catalogEditing = false; saveCatalog(); draw(); return; }
     const f = e.target.elements, v = { name: f.pname.value.trim(), group: f.pgroup.value.trim(), about: f.pabout.value.trim() };
     if (!v.name) { f.pname.focus(); return; }
@@ -787,11 +808,13 @@ function openSettings(section = 'personas') {
     editing = null; savePersonas(); draw();
   });
   main.addEventListener('change', e => { const sel = e.target.closest('[data-open-sec]'); if (sel) setOpenTabs({ [sel.dataset.openSec]: sel.value }); });
-  main.addEventListener('keydown', e => { if (e.key === 'Escape' && (editing || catalogEditing)) { e.stopPropagation(); e.preventDefault(); editing = null; catalogEditing = false; draw(); } });
+  main.addEventListener('keydown', e => { if (e.key === 'Escape' && (editing || catalogEditing || demosEditing)) { e.stopPropagation(); e.preventDefault(); editing = null; catalogEditing = false; demosEditing = false; draw(); } });
   main.addEventListener('click', async e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.themeValue) { setTheme(t.dataset.themeValue); return; }
     if (t.hasAttribute('data-catalog-toggle')) { catalog = { ...catalog, enabled: !catalog.enabled }; catalogEditing = catalog.enabled && !catalog.path; saveCatalog(); draw(); return; }
+    if (t.hasAttribute('data-demos-edit')) { demosEditing = true; draw(); return; }
+    if (t.hasAttribute('data-demos-cancel')) { demosEditing = false; draw(); return; }
     if (t.hasAttribute('data-catalog-edit')) { catalogEditing = true; draw(); return; }
     if (t.hasAttribute('data-catalog-cancel')) { catalogEditing = false; draw(); return; }
     if (t.hasAttribute('data-catalog-prompt')) { const ok = await copyText(catalogSetupPrompt()); const m = $('[data-prompt-msg]', main); if (m) m.textContent = ok ? 'Copied.' : "Couldn't copy."; return; }
@@ -800,7 +823,7 @@ function openSettings(section = 'personas') {
     else if (t.dataset.add !== undefined) { editing = { group: t.dataset.add }; draw(); }
     else if (t.hasAttribute('data-cancel')) { editing = null; draw(); }
     else if (t.hasAttribute('data-remove')) { personas = personas.filter((_, i) => i !== editing.i); editing = null; savePersonas(); draw(); }
-    else if (t.hasAttribute('data-reset')) { personas = filePersonas; catalog = fileCatalog; try { localStorage.removeItem(PERSONA_KEY); localStorage.removeItem(CATALOG_KEY); } catch (x) {} redrawOverview(); editing = null; catalogEditing = false; draw(); }
+    else if (t.hasAttribute('data-reset')) { personas = filePersonas; catalog = fileCatalog; demos = fileDemos; try { localStorage.removeItem(PERSONA_KEY); localStorage.removeItem(CATALOG_KEY); localStorage.removeItem(DEMOS_KEY); } catch (x) {} redrawOverview(); editing = null; catalogEditing = false; demosEditing = false; draw(); }
     else if (t.hasAttribute('data-copy-settings')) {
       const msg = $('[data-msg]', main);
       try { await navigator.clipboard.writeText(settingsYaml()); msg.innerHTML = 'Copied. Paste it into <code>.fabrica/5k-pr-review/settings.yaml</code> at the repository root and commit it.'; }

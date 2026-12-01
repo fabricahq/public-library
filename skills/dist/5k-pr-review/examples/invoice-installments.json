@@ -1238,6 +1238,10 @@
       "Every example row loads into that schema and passes its constraints."
     ]
   },
+  "demos": {
+    "preview": "https://example.com/tally/pr-{pr}",
+    "about": "The e2e workflow records each showcase run and uploads the videos as its showcase artifact."
+  },
   "media": {
     "note": "Screenshots and recordings are optional.",
     "items": [
