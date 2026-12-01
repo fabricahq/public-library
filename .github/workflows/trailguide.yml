@@ -42,3 +42,8 @@ jobs:
           SOURCE_REPOSITORY: ${{ github.server_url }}/${{ github.event.pull_request.head.repo.full_name }}.git
           SOURCE_REVISION: ${{ github.event.pull_request.head.sha }}
         run: bash .github/scripts/5k-grill-me/test-install.sh
+      - name: Install 5k-build and pstack's skills in a clean consumer project
+        env:
+          SOURCE_REPOSITORY: ${{ github.server_url }}/${{ github.event.pull_request.head.repo.full_name }}.git
+          SOURCE_REVISION: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/scripts/5k-build/test-install.sh

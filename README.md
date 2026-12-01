@@ -309,6 +309,8 @@ These stand alone. The 5k skills use the first three, and you can install any of
 
 `5k-build` calls seven principles from [pstack](https://github.com/cursor/plugins/tree/main/pstack), Lauren Tan's skill collection, and they install only with it: `principle-attack-the-premise`, `principle-build-the-lever`, `principle-fix-root-causes`, `principle-guard-the-context-window`, `principle-never-block-on-the-human`, `principle-prove-it-works`, and `principle-sequence-verifiable-units`. The library pins them, and `correct`, to a pstack commit it has reviewed, and moves the pin only in a new library release.
 
+From library release 16 on, the library takes pstack's skills from the `pstack` folder of `cursor/plugins`, so their IDs no longer repeat the folder name. If your project names `fabrica:pstack:pstack/skills/correct` in its configuration, change it to `fabrica:pstack:skills/correct`.
+
 The two verification skills are also adapted from the pinned pstack source. Both are recommended and can be selected independently. Neither calls a fixed skill: creation offers maintenance as a later task, while maintenance discovers the project's authored verification skill and suggests creation only when no target exists. These suggestions are not `trailguide-skills-used` dependencies, so installing either one alone does not install the other. Their bundled references are ordinary files, not additional skills.
 
 ## How does it relate to Trail Guide?
