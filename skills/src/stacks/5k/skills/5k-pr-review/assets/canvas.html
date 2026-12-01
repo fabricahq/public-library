@@ -850,13 +850,14 @@ $('#prLink').href = pr.url;
   label.textContent = idle;
   const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   /* An agent that takes up a rescan first republishes this page with D.rescan = {status: 'running', startedAt},
-     so every viewer sees it has started. Until one does, a request older than three minutes says nobody has
+     so every viewer sees it has started. Until one does, a request older than a minute says nobody has
      picked it up, rather than spinning as if work were under way. */
   const running = D.rescan && D.rescan.status === 'running' ? D.rescan : null;
+  const WAIT = 60 * 1000;
   const waiting = at => {
-    const late = Date.now() - at >= 3 * 60 * 1000;
-    say(late ? 'Waiting for an agent' : 'Rescan sent…', late ? `Sent at ${clock(at)}. No agent has started on it yet; it may not be watching this page.` : `Sent at ${clock(at)}. Waiting for an agent to start.`);
-    if (!late) setTimeout(() => { if (readPending()?.at === at) waiting(at); }, at + 3 * 60 * 1000 - Date.now() + 500);
+    const late = Date.now() - at >= WAIT;
+    say(late ? 'Waiting for an agent' : 'Rescan sent…', late ? `Sent at ${clock(at)}. No agent has started on it yet. One busy with other work starts when it finishes; if none is watching this page, none will.` : `Sent at ${clock(at)}. Waiting for an agent to start.`);
+    if (!late) setTimeout(() => { if (readPending()?.at === at) waiting(at); }, at + WAIT - Date.now() + 500);
   };
   const pending = readPending();
   const startedAt = Date.parse(running?.startedAt || '') || 0;
