@@ -202,8 +202,10 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .row { display: grid; grid-template-columns: 64px 1fr; gap: 4px 12px; align-items: start; background: var(--node); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
 .row .row-title { font-weight: 600; }
 .row .row-detail { grid-column: 2; color: var(--muted); font-size: 13px; }
-.media-card { display: grid; gap: 4px; background: var(--node); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.media-card { display: grid; align-content: start; gap: 4px; background: var(--node); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
 .media-card img, .media-card video { width: 100%; border-radius: 6px; }
+.media-card video { background: #000; aspect-ratio: 16 / 9; }
+.jump.media-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
 .callout { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
 .pill.exp { color: var(--accent); background: var(--accent-soft); text-transform: none; letter-spacing: .02em; vertical-align: 1px; margin-left: 6px; }
 .ev-tally { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
@@ -1346,9 +1348,9 @@ const views = {
       .map(([kind, title]) => [title, (m.items || []).filter(i => (MEDIA_KINDS.includes(i.kind) ? i.kind : 'link') === kind)]).filter(([, items]) => items.length);
     const open = i => i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : '';
     const card = i => `<div class="media-card">${i.kind === 'image' && i.src ? `<img src="${esc(i.src)}" alt="${esc(i.title)}">`
-      : i.kind === 'video' && i.src ? `<video src="${esc(i.src)}" controls preload="metadata"></video>` : ''}<b>${esc(i.title)}</b><span class="sub">${esc(i.detail || '')}</span>${open(i)}</div>`;
+      : i.kind === 'video' && (i.src || i.url) ? `<video src="${esc(i.src || i.url)}" controls playsinline preload="metadata"${i.poster ? ` poster="${esc(i.poster)}"` : ''} onerror="this.remove()"></video>` : ''}<b>${esc(i.title)}</b><span class="sub">${esc(i.detail || '')}</span>${open(i)}</div>`;
     $('#main').innerHTML = `<div class="doc"><div class="doc-inner"><h1>Demos</h1>${m.note ? `<p class="sub">${esc(m.note)}</p>` : ''}
-      ${groups.map(([title, items]) => `<section><h2>${title}</h2><div class="jump">${items.map(card).join('')}</div></section>`).join('')}</div></div>`;
+      ${groups.map(([title, items]) => `<section><h2>${title}</h2><div class="jump${title === 'Videos' ? ' media-wide' : ''}">${items.map(card).join('')}</div></section>`).join('')}</div></div>`;
   },
 };
 
