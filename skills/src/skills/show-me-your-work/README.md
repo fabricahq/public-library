@@ -4,4 +4,4 @@ Keep a decision trail you can review after long-running or unattended work. The 
 
 The log stays local by default. Commit it when a reviewer needs the trail to trust the result.
 
-This is the library's adaptation of [pstack's](https://github.com/cursor/plugins/tree/main/pstack) `show-me-your-work`. pstack's version reads Cursor's transcript folder and takes its review model settings from poteto-mode; this one works in any agent harness. [build](../../stacks/5k/skills/build/) uses it for its decision log.
+This is the library's adaptation of [pstack's](https://github.com/cursor/plugins/tree/main/pstack) `show-me-your-work`. pstack's version reads Cursor's transcript folder and takes its review model settings from poteto-mode; this one works in any agent harness. [5k-build](../../stacks/5k/skills/5k-build/) uses it for its decision log.

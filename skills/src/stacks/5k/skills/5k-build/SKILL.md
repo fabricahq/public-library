@@ -1,8 +1,9 @@
 ---
-name: build
+name: 5k-build
 description: "Build one planned slice of work while the person who planned it is away: settle the done condition, decide reversible calls yourself, work in small verified units, prove the result on the real app, and write a summary with a decision log. Use when asked to build, implement, or carry out a planned feature, improvement, or bug fix, or to work through a plan without check-ins."
 metadata:
   trailguide-skill-type: playbook
+  display-name: 5K Build
   trailguide-rules-used: |
     practices/code-design/hide-implementation-decisions
     practices/code-design/remove-unnecessary-error-cases
@@ -20,7 +21,7 @@ metadata:
     skills/show-me-your-work
 ---
 
-# Build
+# 5K Build
 
 You're building one slice of planned work, and the person who planned it isn't watching. When they come back, they'll check two things: that it works the way they wanted, and that any decision the plan didn't cover matches their judgment. Every step below serves the summary you write for them, so they shouldn't need to answer a question or read every line to trust the result.
 
