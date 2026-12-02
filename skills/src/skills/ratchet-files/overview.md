@@ -3,17 +3,17 @@ tagline: Keep every file small enough for an agent to read whole, and stop files
 summary: Split oversized files and stop them from growing back.
 gallery:
   - file: media/why.png
-    alt: "Three cards on why small files help agents: they read a file whole, spend less context, and find code by clear names."
-    caption: An agent changes safely only what it has read.
+    alt: A long file in which the agent read only the first 2,000 lines and missed a caller at line 4,612.
+    caption: Agents can't read a big file whole.
   - file: media/how.png
-    alt: Three steps. Measure every file against a token budget, split oversized files by concept, and add a pre-commit ratchet.
-    caption: ratchet-files finds the big files, splits them, and keeps them small.
-  - file: media/slide-2.png
-    alt: A terminal in which a commit is blocked because a file grew past the token budget.
-    caption: A file can't grow past the budget, and one already over it can't grow further.
+    alt: A 24,100-token file split by concept into four files under the 8,000-token budget.
+    caption: Keep every file under a token budget.
+  - file: media/ratchet.png
+    alt: A terminal in which a commit is blocked because a file grew past the budget, then passes after a split.
+    caption: A file can only get smaller.
   - file: media/forked-from.png
-    alt: Two cards. One names the original skill, ratchet-files from dzhng/skills, and the commit it was forked from; the other says why this library forked it.
-    caption: Where it was forked from, and why.
+    alt: "The fork slide: the original skill's source, repository, path, and commit, and why the original couldn't be used."
+    caption: This skill is a fork, and why.
 ---
 
 Find every file over a token budget, split the ones in your way by the concepts they already own, and add a ratchet so files only ever get smaller.

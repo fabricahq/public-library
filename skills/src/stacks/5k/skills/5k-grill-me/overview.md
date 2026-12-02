@@ -7,13 +7,13 @@ video:
   title: Answering design questions on the grill-me canvas
 gallery:
   - file: media/text-only.png
-    alt: "Two cards on Matt Pocock's grill-me: one question at a time until every assumption is settled, but no view of the whole design."
-    caption: Matt Pocock's grill-me turns design assumptions into a spec. In text.
+    alt: A column of grilling questions in a chat, fading as they scroll away.
+    caption: Grilling a design in text loses the thread.
   - file: media/canvas.png
-    alt: Three steps. The agent publishes questions to a local canvas, you answer there, and each answer reveals the decisions that follow.
-    caption: A visual canvas for the decision tree behind your design.
+    alt: "A decision tree: one question, an answer, and the questions it opened."
+    caption: See the decision tree behind your design.
   - file: media/prioritize.png
-    alt: "Two cards explaining the two ratings on every decision: context confidence and recommendation confidence."
+    alt: Decisions plotted by context confidence and recommendation confidence, with the least sure ones to ask first.
     caption: Start with the decisions the agent is least sure about.
   - file: media/question.png
     alt: The canvas showing one open design question with its options and the agent's recommendation.

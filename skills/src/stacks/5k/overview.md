@@ -2,9 +2,12 @@
 tagline: Work with your agents at 5,000 feet, from design to reviewed pull request.
 summary: Grill a design, build it while you're away, and review it from above.
 gallery:
-  - file: media/slide-1.png
-    alt: Four steps in order. 5k-grill-me settles the design, 5k-build builds the planned slice and proves it works, 5k-code-review runs eight focused reviewers, and 5k-pr-review shows the pull request's shape.
-    caption: Each skill takes one stage of shipping a change.
+  - file: media/problem.png
+    alt: Bars for lines agents write each week, growing past a flat line for the lines you can review.
+    caption: Agents write more than you can read line by line.
+  - file: media/stack.png
+    alt: "The four 5k skills in order: 5k-grill-me, 5k-build, 5k-code-review, and 5k-pr-review."
+    caption: "Work at 5,000 feet: settle, delegate, review the shape."
 ---
 
 Hand your agents whole stages of shipping a change, and check each result at a glance: settle the design, build it while you're away, and review it from above.

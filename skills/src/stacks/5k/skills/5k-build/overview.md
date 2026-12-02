@@ -2,18 +2,18 @@
 tagline: Hand off a planned slice of work and come back to a result you can check.
 summary: Build a planned slice while you're away, and prove it works.
 gallery:
-  - file: media/slide-1.png
-    alt: A comparison of agents that stop to ask or hand back untried code with 5k-build, which decides reversible calls itself and proves its work.
-    caption: Hand off a planned slice of work. Come back to a result you can check.
-  - file: media/slide-2.png
-    alt: Three cards. A done condition it can run, small verified steps, and proof on the running app.
-    caption: Small verified steps, logged decisions, proof on the running app.
-  - file: media/slide-3.png
-    alt: A summary table listing what was built, the evidence for each part, and the decisions to review.
-    caption: What it built, the evidence, and every decision the plan didn't settle.
+  - file: media/handoff.png
+    alt: An agent says it finished, with three unanswered questions about what it decided and proved.
+    caption: Hand off a build, and you come back to a mystery.
+  - file: media/build.png
+    alt: "Four steps: settle what done means, small verified steps, prove it on the app, and log every decision."
+    caption: Hand off a planned slice, and come back to proof.
+  - file: media/result.png
+    alt: A summary of what was built, what was proved, what was decided, and a question for you.
+    caption: What it built, the proof, and every call the plan didn't settle.
   - file: media/forked-from.png
-    alt: Two cards. One names the original skill, pstack's poteto-mode, and the commit it was forked from; the other says why this library forked it.
-    caption: Where it was forked from, and why.
+    alt: "The fork slide: the original skill's source, repository, path, and commit, and why the original couldn't be used."
+    caption: This skill is a fork, and why.
 ---
 
 Hand your agent one planned slice of work and step away: it settles a done condition, makes the reversible calls itself, and proves the result on your running app.

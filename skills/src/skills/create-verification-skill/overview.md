@@ -2,18 +2,21 @@
 tagline: Let your agent do more on its own by verifying its own work.
 summary: Let agents prove their changes on the running app.
 gallery:
-  - file: media/slide-1.png
-    alt: Bars comparing how long each step takes. The agent writes the change and CI runs the tests quickly; proving it works, by hand every time, takes far longer.
-    caption: Agents write code in minutes. Checking it is now the slow part.
-  - file: media/slide-2.png
-    alt: Cards describing what the generated verify skill holds, written for your app and stack.
-    caption: A verify skill written for your app, in your stack.
-  - file: media/slide-3.png
-    alt: Steps from reading the repository to proving one feature end to end before handing the skill over.
-    caption: It proves one feature end to end before it hands the skill over.
+  - file: media/slow.png
+    alt: A short bar for the agent writing a change beside a long bar for you running and checking it.
+    caption: Agents write code in minutes. Checking it is the slow part.
+  - file: media/skill.png
+    alt: "The generated verify-shop skill folder: SKILL.md, a control-shop CLI, and a features folder."
+    caption: Give your agent its own way to use your app.
+  - file: media/drive.png
+    alt: A terminal in which the agent signs in, adds an item to the cart, and reads what the page shows.
+    caption: It drives your app one step at a time.
+  - file: media/prove.png
+    alt: "Four steps: launch, doctor, drive one feature, and keep the evidence."
+    caption: It proves the skill works before it hands it over.
   - file: media/forked-from.png
-    alt: Two cards. One names the original skill, pstack's create-verification-skill, and the commit it was forked from; the other says why this library forked it.
-    caption: Where it was forked from, and why.
+    alt: "The fork slide: the original skill's source, repository, path, and commit, and why the original couldn't be used."
+    caption: This skill is a fork, and why.
 ---
 
 Generate a verify skill for your project, so any agent can launch your real app, drive a feature the way a user would, and hand back evidence that it works.

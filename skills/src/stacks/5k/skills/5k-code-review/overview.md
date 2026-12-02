@@ -3,24 +3,27 @@ tagline: Catch what one reviewer misses, with eight focused reviewers and one ve
 summary: Review a change with eight focused reviewers and one ranked list.
 cover: media/report.png
 gallery:
+  - file: media/trust.png
+    alt: An agent reviewing its own change says everything looks good, and misses a bug that charges an empty cart.
+    caption: You can't trust an agent to review its own work.
   - file: media/adversarial.png
-    alt: A friendly review that approves what it expects, beside an adversarial review that traces real inputs and reports only what it can show.
-    caption: Review the change as if you're trying to break it.
+    alt: A fresh reviewer with no stake in the change finds the empty-cart bug and the input that triggers it.
+    caption: Have a fresh agent review it, skeptically.
+  - file: media/overloaded.png
+    alt: One reviewer surrounded by eight concerns, half of them faded as skimmed.
+    caption: But one reviewer has too much to check.
   - file: media/panel.png
-    alt: "Eight expert cards: acceptance criteria, correctness, security, rules, docs, supportability, performance, and architecture."
-    caption: A panel of experts, each looking for one kind of problem.
-  - file: media/experts.png
-    alt: A table of the eight experts and what each one checks.
-    caption: What each expert checks.
+    alt: "Eight expert reviewers: acceptance criteria, correctness, security, rules, docs, supportability, performance, and architecture."
+    caption: So split the review across a panel of experts.
   - file: media/customize.png
-    alt: "Four cards: give each expert its own prompt, its own model and effort, add or remove experts, and share settings across a repository or organization."
-    caption: Customize every expert, and add or remove them.
+    alt: A reviewer's settings file with its model and effort, and reviewers added and removed.
+    caption: Make every expert yours.
   - file: media/synthesis.png
-    alt: Three steps. Experts report findings, a synthesis agent verifies each against the code, and duplicates merge into one ranked list.
-    caption: Every expert reports findings. A synthesis agent checks them all.
+    alt: 31 findings checked against the code become 22, then 8 ranked findings after duplicates merge.
+    caption: One more agent checks every finding before you see it.
   - file: media/findings.png
-    alt: "Three cards: each finding says where, why, and how to fix it."
-    caption: It changes nothing. It tells you exactly what to fix, and why.
+    alt: A finding with its severity, file and line, evidence, and fix. Reviewers run read-only.
+    caption: Findings, not fixes.
   - file: media/report.png
     alt: The review report, with findings ranked by severity, each with its file, line, and the reviewers that raised it.
     caption: One verified, ranked list of findings.

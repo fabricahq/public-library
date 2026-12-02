@@ -2,18 +2,18 @@
 tagline: Keep your agents' proof honest by checking the verify skill against the app it describes.
 summary: Keep a verify skill and its feature map in step with your app.
 gallery:
-  - file: media/slide-1.png
-    alt: A table of features in a feature map beside what the app does today, with renamed, new, and removed features marked as drift.
+  - file: media/drift.png
+    alt: The app's features today beside a three-month-old feature map with a renamed step and a missing feature.
     caption: Your app moves on. Your feature map doesn't.
-  - file: media/slide-2.png
-    alt: Three steps. Agents read the source behind each feature in parallel, one live session drives every feature, and confusing output counts as a finding.
-    caption: It drives every feature the way a user would, then fixes what it proved.
-  - file: media/slide-3.png
-    alt: Two cards. One pull request of proven documentation and harness fixes, and product regressions reported separately.
-    caption: One pull request of proven fixes, and regressions kept separate.
+  - file: media/audit.png
+    alt: "Audit results for four features: one passes, one map fixed, one added, and one regression."
+    caption: Drive every feature again, and fix the map from what you see.
+  - file: media/result.png
+    alt: A pull request of proven fixes to the verify skill beside a separate regression report.
+    caption: One pull request of proven fixes, regressions kept apart.
   - file: media/forked-from.png
-    alt: Two cards. One names the original skill, pstack's maintain-verification-skill, and the commit it was forked from; the other says why this library forked it.
-    caption: Where it was forked from, and why.
+    alt: "The fork slide: the original skill's source, repository, path, and commit, and why the original couldn't be used."
+    caption: This skill is a fork, and why.
 ---
 
 Audit your project's verify skill on a schedule, so its feature map, recipes, and harness still match the app your agents prove their work on.

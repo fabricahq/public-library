@@ -2,15 +2,18 @@
 tagline: Trust work you didn't watch, with a log of every decision and its evidence.
 summary: Review an agent's unattended work through a log of its decisions.
 gallery:
-  - file: media/slide-1.png
-    alt: A decision log table with one row per decision, giving what was decided, why, the evidence, and the result.
-    caption: Every call the agent made, with why and the proof.
-  - file: media/slide-2.png
-    alt: Steps in which the agent writes a row for each decision as it works, and a second agent reviews the log before the report.
-    caption: Before it reports back, another agent reviews the log.
+  - file: media/unwatched.png
+    alt: An agent's summary that says it's done, above three decisions it made with no reasons.
+    caption: You can't review work you didn't watch.
+  - file: media/log.png
+    alt: A decision log with columns for the decision, why, evidence, and result.
+    caption: Have the agent log every decision, with its evidence.
+  - file: media/review.png
+    alt: Claude did the work and a Codex model reviews the trail, flagging two rows.
+    caption: Before it reports back, another model reviews the log.
   - file: media/forked-from.png
-    alt: Two cards. One names the original skill, pstack's show-me-your-work, and the commit it was forked from; the other says why this library forked it.
-    caption: Where it was forked from, and why.
+    alt: "The fork slide: the original skill's source, repository, path, and commit, and why the original couldn't be used."
+    caption: This skill is a fork, and why.
 ---
 
 Have your agent keep a decision log while it works, so you can review long or unattended work in minutes instead of reading its transcript.

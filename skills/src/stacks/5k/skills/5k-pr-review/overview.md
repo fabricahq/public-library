@@ -4,11 +4,11 @@ summary: Review a pull request's big picture before its details.
 cover: media/overview.png
 gallery:
   - file: media/idea.png
-    alt: A diff, lines in file order, beside a 5K PR review, which shows the schema, entities, decisions, verification, and dead code.
-    caption: Review artifacts and insights, not code.
+    alt: A long diff, with 2,987 more lines below.
+    caption: A big diff shows every line, not what the change means.
   - file: media/views.png
-    alt: "Six cards for the views of a 5K PR review: what users can do, schema and entities, architecture decisions, design principles, verification, and dead code."
-    caption: One page, with the big picture first.
+    alt: "The six views of the page: overview, database, architecture, design principles, verification, and dead code."
+    caption: Review artifacts and insights, not code.
   - file: media/overview.png
     alt: The Overview view of a 5K PR review, listing what users can do after the pull request, with its size and commit count, beside a sidebar of views from Database to Dead code.
     caption: The big picture first, in what users can now do.
