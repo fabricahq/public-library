@@ -1,25 +1,17 @@
 # 5k
 
-Work with your agents at 5,000 feet: close enough to see what's happening and judge it, high enough that you don't have to direct every step. Each 5k skill takes one stage of shipping a change and hands back a result you can check quickly, with the decisions and evidence behind it.
+Work with your agents at 5,000 feet: close enough to see what's happening and judge it, high enough that you don't have to direct every step.
 
-| Skill | What it does |
-| --- | --- |
-| [5k-build](skills/5k-build/) | Forked from pstack's `poteto-mode`. Builds one planned slice of work while you're away: settles a done condition, works in small verified units, proves the result on the running app, and hands back a summary with a decision log. Recommended. |
-| [5k-grill-me](skills/5k-grill-me/) | Explores design decisions with you on a local canvas, one question at a time, and publishes the follow-up questions your answers reveal. Recommended. |
-| [5k-code-review](skills/5k-code-review/) | Reviews a branch or pull request with a panel of eight focused reviewer sessions, then hands back one verified, ranked list of findings, with a live local page of their progress. |
-| [5k-pr-review](skills/5k-pr-review/) | Shows a pull request's big picture on one page, its schema changes, entities, architecture decisions, verification, and dead code, so a reviewer sees its shape before its lines. |
+Each 5k skill takes one stage of shipping a change. The agent does the work, then hands back something you can check in a few minutes, with the decisions and evidence behind it, so you stay in charge without watching every step.
 
-Today the stack covers grilling a design, building it, and reviewing the result. Skills for the other stages join it as the library publishes them.
+## How a change moves through the stack
 
-## One shared look
+1. **Settle the design.** [5k-grill-me](skills/5k-grill-me/) asks you about the open decisions one at a time, on a page you can see the whole design on. Your answers become the plan.
+2. **Build it.** [5k-build](skills/5k-build/) builds one planned slice while you're away. It proves the result on the running app and hands back a summary with every decision it made.
+3. **Review it.** [5k-pr-review](skills/5k-pr-review/) shows a pull request's shape on one page, so you see the big picture first. [5k-code-review](skills/5k-code-review/) has a panel of reviewers check the change and hands back one ranked list of what to fix.
 
-`5k-grill-me`, `5k-code-review`, and `5k-pr-review` each show a page, and the pages share one shell: the Inter and JetBrains Mono fonts, the palette, the top bar, the ⋯ menu, the Settings modal, and the About dialog. The stack keeps it once, in [shared/5k-shell/](shared/5k-shell/): `5k-shell.css`, with the fonts embedded, and the fonts' licenses. Each skill's `SKILL.md` links those files, so `trailguide library build` copies them into every built skill beside its `SKILL.md`, and each installed skill still stands alone. Each skill's script puts `5k-shell.css` where its page writes `/* 5k-shell */`. Change the shell in the shared folder, run `trailguide library build`, and every page picks it up.
+More stages join the stack as the library publishes them.
 
-## Skills the stack uses
+## Before you build
 
-The 5k skills call these standalone skills, which you can also install and use on their own:
-
-- [show-me-your-work](../../skills/show-me-your-work/) keeps the decision log `5k-build` hands back, reviewed by a second agent before the summary. It installs with `5k-build`.
-- [create-verification-skill](../../skills/create-verification-skill/) generates the project-local skill `5k-build` uses to prove its work on the running app, and [maintain-verification-skill](../../skills/maintain-verification-skill/) keeps it accurate.
-
-`5k-build` also calls seven principles from [pstack](https://github.com/cursor/plugins/tree/main/pstack), Lauren Tan's skill collection, such as `principle-prove-it-works` and `principle-never-block-on-the-human`. The library pins them to a pstack commit it has reviewed, and they install only with `5k-build`.
+`5k-build` proves its work with your project's own verification skill, which shows it how to run and check your app. If your project doesn't have one yet, install [create-verification-skill](../../skills/create-verification-skill/) and ask your agent to make one.
