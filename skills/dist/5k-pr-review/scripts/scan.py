@@ -12,6 +12,9 @@ writing about it. Each subcommand prints JSON; the agent turns it into the snaps
   components  The frontend components the PR adds or changes, each with the PR's components it draws (by JSX
             use, its file's own helpers included), those that draw it, and its level from the bottom up.
   deadcode  Run knip (and, for Go, deadcode and staticcheck) in two checked-out trees and diff the findings.
+  duplicates  Definitions the PR adds that already live elsewhere: string literals repeated across files, class
+            lists that nearly match one another (copies that drifted), and, given a checked-out tree, copied
+            blocks found by jscpd. Each hit touches a line the PR adds; the agent checks it by hand.
   rescan    Do a rescan's mechanical steps in one go: what changed since the snapshot's scan.head, then the
             stats, schema and component steps that need redoing, and update the snapshot's head and stats.
             Prints what still needs writing, by section; when that list is empty, render and publish.
@@ -27,7 +30,7 @@ writing about it. Each subcommand prints JSON; the agent turns it into the snaps
 Postgres is reached with the command in PR_REVIEW_PSQL (default `psql`) and PR_REVIEW_PG_DUMP (default `pg_dump`),
 for example `runuser -u postgres -- psql`.
 """
-import argparse, fnmatch, hashlib, json, os, re, shlex, subprocess, sys, time
+import argparse, fnmatch, hashlib, json, math, os, re, shlex, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -84,6 +87,7 @@ def changes(o):
             "props": sorted(f for f in kinds.get("component", []) if ".catalog." not in f),
             "catalog": has("catalog", "component", "lockfile"),
             "knip": has("component", "ts", "lockfile"),
+            "duplicates": has("component", "ts", "go"),
             "install": has("lockfile"),
             "evidence": has("test"),
             "stats": bool(delta),
@@ -383,6 +387,147 @@ def items(snap, section):
     for g in sec.get("groups") or []:
         out += g.get("items") or []
     return {i.get("name") or i.get("id") if section == "database" else i.get("id"): i for i in out}
+
+
+SOURCE_RE = re.compile(r"\.[cm]?[jt]sx?$")
+# A quoted literal on one line: "...", '...' or a `...` with no ${}. Escaped quotes stay inside.
+LITERAL_RE = re.compile(r'"((?:[^"\\\n]|\\.){12,})"|\'((?:[^\'\\\n]|\\.){12,})\'|`([^`$\\\n]{12,})`')
+CLASS_TOKEN_RE = re.compile(r"^!?-?[a-z@\[][\w:/.\[\]%#()&>~*=,'-]*$")
+
+
+def added_lines(repo, base, head, files):
+    """The line numbers at head that the PR adds or changes, by file."""
+    out, cur = {}, None
+    for line in git(repo, "diff", "-U0", "--no-color", f"{base}..{head}", "--", *files).splitlines():
+        if line.startswith("+++ "):
+            cur = line[6:] if line.startswith("+++ b/") else None
+        elif line.startswith("@@") and cur:
+            m = re.search(r"\+(\d+)(?:,(\d+))?", line)
+            start, n = int(m.group(1)), int(m.group(2) or 1)
+            out.setdefault(cur, set()).update(range(start, start + n))
+    return out
+
+
+def literals_in(text):
+    """Each literal worth comparing, with its line: long text, never an import path or a URL."""
+    for no, line in enumerate(text.splitlines(), 1):
+        if re.match(r"\s*(import|export .* from|\} from|from )", line) or "require(" in line:
+            continue
+        for m in LITERAL_RE.finditer(line):
+            v = " ".join(next(g for g in m.groups() if g is not None).split())
+            if len(v) < 12 or re.match(r"^(\.{0,2}/|@/|https?:|[\w.-]+/[\w./-]+$)", v):
+                continue
+            yield no, v
+
+
+def class_tokens(v, least=4):
+    """The literal's tokens when it reads as a list of utility classes (`least` or more, each class-shaped and
+    most with a dash or a variant), else None."""
+    toks = v.split()
+    if len(toks) < least or not all(CLASS_TOKEN_RE.match(t) for t in toks):
+        return None
+    if sum(("-" in t or ":" in t) for t in toks) * 2 < len(toks):
+        return None
+    return frozenset(toks)
+
+
+def duplicates(o):
+    o.head = o.head or "HEAD"
+    gen = re.compile(o.generated)
+    skip = lambda f: (gen.search(f) or ".catalog." in f or re.search(r"(_test\.go|\.test\.[jt]sx?|\.spec\.[jt]sx?|\.d\.ts)$", f)
+                      or "/node_modules/" in f or f.startswith("node_modules/"))
+    files = [f for f in git(o.repo, "ls-tree", "-r", "--name-only", o.head).splitlines() if SOURCE_RE.search(f) and not skip(f)]
+    if o.within:
+        files = [f for f in files if any(f.startswith(w.rstrip("/") + "/") for w in o.within)]
+    touched = [f for f in changed(o.repo, o.base, o.head) if f in set(files)]
+    added = added_lines(o.repo, o.base, o.head, touched) if touched else {}
+    blobs = read_blobs(o.repo, o.head, files)
+    seen = {}  # literal -> [(file, line)]
+    for f, text in blobs.items():
+        for no, v in literals_in(text):
+            seen.setdefault(v, []).append((f, no))
+    place = lambda f, no: {"file": f, "line": no, "added": no in added.get(f, ())}
+
+    # The same literal in two or more files, where the PR adds at least one of them.
+    exact = []
+    for v, at in seen.items():
+        if len({f for f, _ in at}) < 2 or not any(no in added.get(f, ()) for f, no in at):
+            continue
+        toks = class_tokens(v)
+        # A short class list such as `flex items-center gap-2` is an idiom, not a definition worth sharing.
+        short_classes = toks is None and class_tokens(v, 1) is not None
+        if (toks is not None and len(toks) < o.min_classes) or short_classes or (toks is None and (len(v) < 24 or " " not in v)):
+            continue
+        exact.append({"value": v, "classes": toks is not None, "files": len({f for f, _ in at}),
+                      "places": [place(f, no) for f, no in at][:o.max_places]})
+    exact.sort(key=lambda d: (-d["classes"], -d["files"], -len(d["value"])))
+
+    # Class lists the PR adds that nearly match lists in other files: copies of one style that drifted.
+    classes = [(v, t) for v in seen if (t := class_tokens(v, o.min_classes))]
+    # How rare each class is across the files, so lists that share only common layout classes don't match.
+    df = {}
+    for v, t in classes:
+        for c in t:
+            df[c] = df.get(c, 0) + len(seen[v])
+    total = sum(len(seen[v]) for v, _ in classes) or 1
+    weight = lambda t: sum(math.log(total / df[c]) for c in t)
+    similar, used = [], set()
+    for v, toks in classes:
+        if v in used or not any(no in added.get(f, ()) for f, no in seen[v]):
+            continue
+        group = [(w, u) for w, u in classes if w != v and weight(toks & u) >= o.similarity * weight(toks | u)]
+        if not group:
+            continue
+        members = [(v, toks)] + group
+        if len({f for w, _ in members for f, _ in seen[w]}) < 2:
+            continue
+        used.update(w for w, _ in members)
+        shared = frozenset.intersection(*(u for _, u in members))
+        rows = []
+        for w, u in members:
+            for f, no in seen[w]:
+                rows.append({**place(f, no), "value": w, "extra": sorted(u - shared)})
+        if len(shared) < 3:
+            continue
+        similar.append({"shared": sorted(shared), "variants": len(members), "files": len({r["file"] for r in rows}),
+                        "places": rows[:o.max_places]})
+    similar.sort(key=lambda d: (-d["files"], -d["variants"]))
+
+    res = {"head": git(o.repo, "rev-parse", "--short", o.head).strip(), "filesScanned": len(files), "filesTouched": len(touched),
+           "exact": exact[:o.max_hits], "similar": similar[:o.max_hits],
+           "limits": "Literals on one line only; a style split across a template or built from variables isn't seen. Matches are candidates: check each by hand."}
+    if o.tree:
+        res["blocks"] = jscpd_blocks(o, added)
+    return res
+
+
+def jscpd_blocks(o, added):
+    """Copied blocks at least one of whose copies the PR adds, from jscpd run over the checked-out tree."""
+    out = Path(o.tree, ".pr-review-jscpd")
+    targets = o.within or ["."]
+    r = subprocess.run(["bunx", "jscpd@4", "--silent", "--reporters", "json", "--output", str(out), "--min-tokens", str(o.min_tokens),
+                        "--ignore", "**/node_modules/**,**/*.generated.*,**/*.gen.*,**/*.test.*,**/*.spec.*,**/*_test.go,**/*.catalog.*",
+                        "--format", "typescript,tsx,javascript,jsx,go,css", *targets], cwd=o.tree, capture_output=True, text=True)
+    report = out / "jscpd-report.json"
+    if not report.exists():
+        return {"error": (r.stderr or r.stdout).strip()[-400:]}
+    data = json.loads(report.read_text())
+    subprocess.run(["rm", "-rf", str(out)])
+    hits = []
+    for d in data.get("duplicates", []):
+        a, b = d["firstFile"], d["secondFile"]
+        side = lambda x: {"file": os.path.relpath(os.path.join(o.tree, x["name"]), o.tree), "start": x["start"], "end": x["end"]}
+        sa, sb = side(a), side(b)
+        for s_ in (sa, sb):
+            s_["added"] = any(n in added.get(s_["file"], ()) for n in range(s_["start"], s_["end"] + 1))
+        if sa["added"] or sb["added"]:
+            hits.append({"lines": d["lines"], "tokens": d.get("tokens"), "a": sa, "b": sb})
+    hits.sort(key=lambda h: -h["lines"])
+    return hits[:o.max_hits]
+
+
+def cmd_duplicates(o):
+    print(json.dumps(duplicates(o), indent=1))
 
 
 def cmd_rescan(o):
@@ -712,6 +857,11 @@ def main():
     p.add_argument("--knip-config"); p.add_argument("--go-dir"); p.add_argument("--go-tags"); p.add_argument("--goos")
     p.add_argument("--skip-knip", action="store_true"); p.add_argument("--skip-go", action="store_true")
     p.add_argument("--cache", help="a folder to keep each tree's findings in, by commit, so an unmoved base isn't run again")
+    p = sub.add_parser("duplicates", parents=[common]); p.add_argument("--within", nargs="*", help="folders to search, such as frontend")
+    p.add_argument("--tree", help="a checkout of the head, to find copied blocks with jscpd"); p.add_argument("--min-tokens", type=int, default=40)
+    p.add_argument("--similarity", type=float, default=0.6, help="how alike two class lists must be to count as copies: the weight of the classes they share over all their classes, rarer classes weighing more")
+    p.add_argument("--min-classes", type=int, default=5, help="the fewest classes a list needs to count as a style definition")
+    p.add_argument("--max-hits", type=int, default=25); p.add_argument("--max-places", type=int, default=12)
     p = sub.add_parser("rescan", parents=[common]); p.add_argument("--snapshot", required=True); p.add_argument("--out", required=True, help="a folder for the steps' outputs")
     p.add_argument("--frontend", help="the frontend's folder, to list components"); p.add_argument("--migrations-format", choices=["goose", "plain"], help="diff the schema too, with migrations in this format")
     p.add_argument("--prefix", default="pr_review"); p.add_argument("--setup"); p.add_argument("--all", action="store_true"); p.add_argument("--rebuild", action="store_true")
@@ -724,7 +874,7 @@ def main():
     p = sub.add_parser("publish"); p.add_argument("--root", required=True, help="the folder holding the page's files at their published paths")
     p.add_argument("--snapshot", required=True); p.add_argument("--dry-run", action="store_true")
     o = ap.parse_args()
-    {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components,
+    {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components, "duplicates": cmd_duplicates,
      "snapshot": cmd_snapshot, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "publish": cmd_publish}[o.cmd](o)
 
 
