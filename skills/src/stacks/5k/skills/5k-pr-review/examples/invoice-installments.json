@@ -1128,6 +1128,17 @@
     ],
     "redFlags": [
       {
+        "name": "Repetition",
+        "seen": true,
+        "summary": "One badge style is written out in three places.",
+        "where": [
+          "Status pill style: `status-pill.tsx`, `invoice-badge.tsx` and the pay page (see **Status pill style** under Duplicates)."
+        ],
+        "fix": {
+          "text": "Draw every status badge from one `badge()` helper."
+        }
+      },
+      {
         "name": "Information leakage",
         "seen": true,
         "where": "The status list is in the CHECK constraint and in `InvoiceStatus`, held together by a test.",
@@ -1204,10 +1215,18 @@
             "added": false,
             "extra": [],
             "missing": []
+          },
+          {
+            "file": "web/pay/pay-page.tsx",
+            "line": 40,
+            "end": 52,
+            "added": true,
+            "note": "The pay page draws its own pill around the status, in a copied block."
           }
         ],
         "drift": [
-          "The new pill is semibold; the badge is medium."
+          "The new pill is semibold; the badge is medium.",
+          "The pay page's copy is a whole block, not just the classes."
         ],
         "fix": {
           "text": "Draw both from one `badge()` class helper in `web/ui/badge.ts`, with the weight decided once.",
@@ -1230,7 +1249,8 @@
               }
             ]
           ]
-        }
+        },
+        "handoff": "Add `badge()` to `web/ui/badge.ts` with the weight decided once, and draw `StatusPill`, `InvoiceBadge` and the pay page's status from it."
       }
     ]
   },

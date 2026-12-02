@@ -25,7 +25,9 @@ writing about it. Each subcommand prints JSON; the agent turns it into the snaps
   progress  Add a step to that mark's log, which the page's Rescan dropdown shows.
   snapshot  Take the snapshot back out of a page render.py wrote, such as the published one, to rescan from.
   publish   Say which files under a folder a republish must send: the ones new or changed since the snapshot's
-            last publish, and the ones gone, recorded by hash in the snapshot's scan.published.
+            last publish, and the ones gone, recorded by hash in the snapshot's scan.published. It first
+            rewrites each U+FFFD in .js, .mjs, .cjs, .json and .css files as an escape, which the Artifact
+            tool needs; --dry-run writes nothing.
 
 Postgres is reached with the command in PR_REVIEW_PSQL (default `psql`) and PR_REVIEW_PG_DUMP (default `pg_dump`),
 for example `runuser -u postgres -- psql`.
@@ -649,7 +651,8 @@ def cmd_rescan(o):
         if files:
             todo[key] = {"filesChanged": files}
     if redo["duplicates"]:
-        # A copy the commits added, or one they folded into a shared home, changes the Repetition red flag.
+        # A copy the commits added, or one they folded into a shared home, changes the duplicate cards and the
+        # Repetition red flag.
         todo["principles"] = {"rerun": "scan.py duplicates", "filesChanged": sorted(f for k in ("component", "ts", "go", "css") for f in ch["sinceByKind"].get(k, []))}
     scan["head"] = head_full
     snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1))
@@ -793,18 +796,27 @@ def cmd_progress(o):
 def cmd_publish(o):
     """The files a republish sends: every file under root, at its path relative to root, whose hash differs
     from the one recorded at the last publish, and null for each recorded file root no longer has, since a
-    publish keeps the files it leaves out. Records the new hashes in the snapshot's scan.published."""
+    publish keeps the files it leaves out. Records the new hashes in the snapshot's scan.published. First it
+    rewrites each U+FFFD in a .js, .mjs, .cjs, .json or .css file as an escape (see escape_replacement_chars),
+    listed under `escaped`, and lists other files that still hold one under `unescaped`; a dry run writes
+    nothing but hashes what a real run would send."""
     root = Path(o.root)
     snap = json.loads(Path(o.snapshot).read_text())
     scan = snap.setdefault("scan", {})
     before = scan.get("published") or {}
-    now, escaped = {}, {}
+    now, escaped, unescaped = {}, {}, {}
     for f in sorted(root.rglob("*")):
         rel = f.relative_to(root).as_posix()
         if f.is_file() and rel != "index.html" and not any(part.startswith(".") for part in f.relative_to(root).parts):
-            if n := escape_replacement_chars(f, write=not o.dry_run):
+            raw = f.read_bytes()
+            data, n = escape_replacement_chars(raw, f.suffix)
+            if n:
                 escaped[rel] = n
-            now[rel] = hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+                if not o.dry_run:
+                    f.write_bytes(data)
+            elif FFFD in raw:
+                unescaped[rel] = raw.count(FFFD)
+            now[rel] = hashlib.sha256(data).hexdigest()[:16]
     files = {p: str(root / p) for p, h in now.items() if before.get(p) != h}
     files.update({p: None for p in before if p not in now})
     if not o.dry_run:
@@ -813,27 +825,28 @@ def cmd_publish(o):
         Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
     print(json.dumps({"send": len([v for v in files.values() if v]), "remove": len([v for v in files.values() if v is None]),
                       "unchanged": len(now) - len([p for p in files if p in now]), "firstPublish": not before,
-                      **({"escaped": escaped} if escaped else {}), "files": files}, indent=1))
+                      **({"escaped": escaped} if escaped else {}), **({"unescaped": unescaped} if unescaped else {}),
+                      "files": files}, indent=1))
 
 
 # How each kind of text file spells U+FFFD as an escape that means the same character.
 FFFD_ESCAPES = {".js": "\\uFFFD", ".mjs": "\\uFFFD", ".cjs": "\\uFFFD", ".json": "\\uFFFD", ".css": "\\FFFD "}
+FFFD = "\ufffd".encode()
 
 
-def escape_replacement_chars(f, write=True):
-    """Rewrite each literal U+FFFD in a built script, stylesheet or JSON file as an escape, and return how many.
+def escape_replacement_chars(data, suffix):
+    """A built script, stylesheet or JSON file's bytes with each literal U+FFFD rewritten as an escape, and how many.
     The Artifact tool refuses a file holding U+FFFD, the mark of a botched decode, but bundlers emit it
     legitimately, such as in a sanitizer's replacement string. In valid JavaScript or JSON it can sit only
-    inside a string, template, regex or comment, where the escape means the same character. With write false,
-    only counts them."""
-    esc = FFFD_ESCAPES.get(f.suffix)
-    if esc is None:
-        return 0
-    data = f.read_bytes()
-    n = data.count("\ufffd".encode())
-    if n and write:
-        f.write_bytes(data.replace("\ufffd".encode(), esc.encode()))
-    return n
+    inside a string, template, regex or comment, where the escape means the same character. The one value it
+    changes is a tagged template's raw text, such as String.raw's, which keeps the escape's spelling; bundles
+    ship such a character as text to show, not to tag. A U+FFFD right after a backslash would turn into a
+    literal backslash and text, so a file holding one is left as it is, to be reported as unescaped."""
+    esc = FFFD_ESCAPES.get(suffix)
+    n = data.count(FFFD)
+    if esc is None or not n or b"\\" + FFFD in data:
+        return data, 0
+    return data.replace(FFFD, esc.encode()), n
 
 
 # ---- components -----------------------------------------------------------------------------------------

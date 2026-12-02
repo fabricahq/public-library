@@ -1397,7 +1397,7 @@ const views = {
     handoffs.clear();
     columnBoard(p.method, groups, it => it.dup ? duplicateNode(it, p) : it.flag ? ({
       id: 'flag-' + it.name, cls: 'flag',
-      html: `<div class="node-head"><span class="node-title">${esc(it.name)}</span></div><div class="node-sum">${md(it.summary || [].concat(it.where).join(' '))}</div>`,
+      html: `<div class="node-head"><span class="node-title">${esc(it.name)}</span></div><div class="node-sum">${md(it.summary || [].concat(it.where).join('; '))}</div>`,
       onSelect: () => openWindow({ title: it.name, statusWord: 'Red flag', status: 'removed', body: (it.summary ? `<p class="lead">${md(it.summary)}</p>${bullets(it.where)}` : Array.isArray(it.where) ? bullets(it.where) : `<p class="lead">${md(it.where)}</p>`) + handoffBox('flag-' + it.name, it) + (it.issue
         ? `<div class="dg-pair">${dgPanel('The issue', it.issue)}${it.fix ? dgPanel('A simple fix', it.fix.diagram, it.fix.text) : ''}</div><p class="hint">${esc(p.source)}</p>`
         : `${it.fix ? `<section><h3>A simple fix</h3><p>${md(it.fix.text)}</p></section>` : ''}<p class="hint">${esc(p.source)}</p>`) }),
@@ -1454,16 +1454,14 @@ const views = {
   },
 };
 
-/* A prompt the reader can copy and give to an agent working in the repository, so it acts on one principle or
-   red flag. It carries the PR, the rating and evidence, and the snapshot's own ask (handoff) when it has one. */
 const MEDIA_KINDS = ['preview', 'video', 'image', 'link'];
 /* A duplicate: one definition the PR writes again where it already lives, or copies of one that drifted.
    The card says what and how many; the window lists every place and what each copy changed. */
 const placeName = x => `${x.file}${x.line ? `:${x.line}` : ''}${x.end ? `-${x.end}` : ''}`;
 function duplicateNode(it, p) {
   const places = it.places || [], ours = places.filter(x => x.added).length;
-  const files = new Set(places.map(x => x.file)).size;
-  const count = `${places.length} place${places.length === 1 ? '' : 's'}${files !== places.length ? ` in ${files} files` : ''}${ours ? ` · ${ours} in this PR` : ''}`;
+  const files = new Set(places.map(x => x.file)).size, total = Math.max(it.placesTotal || 0, places.length);
+  const count = `${total > places.length ? `${places.length} of ${total}` : places.length} place${total === 1 ? '' : 's'}${files !== places.length ? ` in ${files} files` : ''}${ours ? ` · ${ours} in this PR` : ''}`;
   const diff = x => (x.extra?.length || x.missing?.length) ? `<span class="dup-diff">${(x.extra || []).map(c => `<code class="add" title="This copy adds it">+${esc(c)}</code>`).join('')}${(x.missing || []).map(c => `<code class="drop" title="This copy drops it">${esc(c)}</code>`).join('')}</span>` : '';
   const row = x => `<li><span class="mono">${esc(placeName(x))}</span>${x.added ? pill('new', 'This PR') : ''}${diff(x)}${x.note ? `<span class="dup-note">${md(x.note)}</span>` : ''}</li>`;
   return {
@@ -1471,14 +1469,17 @@ function duplicateNode(it, p) {
     html: `<div class="node-head"><span class="node-title">${esc(it.title)}</span></div><div class="node-kind">${esc(count)}</div><div class="node-sum">${md(it.summary)}</div>`,
     onSelect: () => openWindow({ title: it.title, statusWord: 'Duplicate', status: 'changed', kind: count,
       body: `<p class="lead">${md(it.summary)}</p>${handoffBox('dup-' + it.id, it)}`
-        + (it.value ? `<section><h3>${it.places?.some(x => x.extra?.length || x.missing?.length) ? 'The first copy' : 'What is copied'}</h3><pre class="code dup-value">${esc(it.value)}</pre></section>` : '')
-        + `<section><h3>Where it lives <span class="tab-n">${places.length}</span></h3><ul class="dup-places">${places.map(row).join('')}</ul></section>`
+        + (it.value ? `<section><h3>${it.places?.some(x => x.extra?.length || x.missing?.length) ? 'The original' : 'What is copied'}</h3><pre class="code dup-value">${esc(it.value)}</pre></section>` : '')
+        + `<section><h3>Where it lives <span class="tab-n">${count.split(' ·')[0]}</span></h3><ul class="dup-places">${places.map(row).join('')}</ul></section>`
         + points('How the copies drifted', it.drift)
         + (it.fix ? (it.fix.diagram ? `<div class="dg-pair">${dgPanel('One shared home', it.fix.diagram, it.fix.text)}</div>` : `<section><h3>One shared home</h3><p>${md(it.fix.text)}</p></section>`) : '')
         + `<p class="hint">Found by scan.py duplicates and checked by hand. ${esc(p.source || '')}</p>` }),
   };
 }
 
+/* A prompt the reader can copy and give to an agent working in the repository, so it acts on one principle, red
+   flag, duplicate, evidence gap or dead code finding. It carries the PR, what the review found, and the
+   snapshot's own ask (handoff) when it has one. */
 const handoffs = new Map();
 function handoffPrompt(it) {
   const pr = D.pr || {}, p = D.principles || {}, book = (p.source || 'the design principles').split('. ')[0];
@@ -1502,7 +1503,7 @@ function handoffPrompt(it) {
     if (it.fix?.text) out.push('', `Proposed fix: ${it.fix.text}`);
     out.push('', `What to do: ${it.handoff || 'Create the shared home, move every place above onto it, and keep a copy\'s real difference, such as a width, as a parameter. Decide each drifted difference on purpose: keep it as a parameter or drop it. Then search for other copies the list missed.'}`);
   } else if (it.flag) {
-    out.push(`Goal: remove the red flag "${it.name}" from this PR. The red flags come from ${book}.`, '', `Where the review saw it: ${[].concat(it.where).join(' ')}`);
+    out.push(`Goal: remove the red flag "${it.name}" from this PR. The red flags come from ${book}.`, '', ...(Array.isArray(it.where) ? ['Where the review saw it:', ...it.where.map(w => `- ${w}`)] : [`Where the review saw it: ${it.where}`]));
     if (it.fix?.text) out.push('', `Proposed fix: ${it.fix.text}`);
     out.push('', `What to do: ${it.handoff || (it.fix?.text ? 'Apply the proposed fix, or a simpler one if you find it, then check that nothing else in the PR shows the same red flag.' : 'Remove the red flag where the review saw it, then check that nothing else in the PR shows it.')}`);
   } else {
@@ -1928,6 +1929,7 @@ function sourceCatalog() {
   (D.architecture?.decisions || []).forEach(d => out.push(`architecture:${d.id}`));
   (D.principles?.items || []).forEach(p => out.push(`principles:p${p.n}`));
   (D.principles?.redFlags || []).filter(f => f.seen).forEach(f => out.push(`principles:flag-${f.name}`));
+  (D.principles?.duplicates || []).forEach(d => out.push(`principles:dup-${d.id}`));
   deadFindings().forEach(f => out.push(`deadCode:dead-${f.id}`));
   return out;
 }
@@ -1939,7 +1941,8 @@ function sourcesRule() {
 function sourceLabel(id) {
   const [sec, item, tab] = id.split(':');
   const name = { overview: 'Overview', database: 'Database', backend: 'Backend', frontend: 'Frontend', architecture: 'Architecture', principles: 'Design principles', verification: 'Verification', deadCode: 'Dead code', media: 'Demos' }[sec] || sec;
-  const itemName = sec === 'principles' && item?.startsWith('flag-') ? item.slice(5) : sec === 'principles' && item ? (D.principles.items.find(p => 'p' + p.n === item)?.title || item)
+  const itemName = sec === 'principles' && item?.startsWith('flag-') ? item.slice(5)
+    : sec === 'principles' && item?.startsWith('dup-') ? (D.principles.duplicates?.find(d => 'dup-' + d.id === item)?.title || item.slice(4)) : sec === 'principles' && item ? (D.principles.items.find(p => 'p' + p.n === item)?.title || item)
     : sec === 'deadCode' && item ? ((f => f?.label || f?.name)(deadFindings().find(f => 'dead-' + f.id === item)) || item) : item;
   return [name, itemName, tab && (TAB_WORDS[tab] || tab)].filter(Boolean).map(esc).join(' › ');
 }

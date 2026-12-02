@@ -5,6 +5,8 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -63,12 +65,37 @@ class Publish(unittest.TestCase):
         publish(self.root, self.snapshot)
         self.assertEqual(publish(self.root, self.snapshot)['send'], 0)
 
-    def test_a_dry_run_counts_but_writes_nothing(self):
+    @unittest.skipUnless(shutil.which('node'), 'needs node')
+    def test_the_escaped_script_computes_the_same_values(self):
+        source = (f'const s = "{BAD}", t = `a{BAD}b${{1}}`, r = /[{BAD}]/.test("{BAD}"), j = JSON.parse(\'"{BAD}"\');'
+                  ' console.log(JSON.stringify([s, t, r, j]));')
+        js = self.root / 'previews/assets/index.js'
+        js.write_text(source, encoding='utf-8')
+        run = lambda: subprocess.run(['node', str(js)], capture_output=True, text=True, check=True).stdout
+        before = run()
+        publish(self.root, self.snapshot)
+        self.assertNotIn(BAD, js.read_text(encoding='utf-8'))
+        self.assertEqual(run(), before)
+
+    def test_a_dry_run_counts_but_writes_nothing_and_predicts_the_send_list(self):
         js = self.root / 'previews/assets/index.js'
         js.write_text(f'"{BAD}"', encoding='utf-8')
-        self.assertEqual(publish(self.root, self.snapshot, dry_run=True)['escaped'], {'previews/assets/index.js': 1})
+        publish(self.root, self.snapshot)
+        # A rebuild brings the character back: the escaped file is what was published, so nothing needs sending.
+        js.write_text(f'"{BAD}"', encoding='utf-8')
+        res = publish(self.root, self.snapshot, dry_run=True)
+        self.assertEqual((res['escaped'], res['send']), ({'previews/assets/index.js': 1}, 0))
         self.assertIn(BAD, js.read_text(encoding='utf-8'))
 
+    def test_a_character_it_cannot_escape_safely_is_reported(self):
+        after_backslash = self.root / 'previews/assets/odd.js'
+        after_backslash.write_text(f'const a = "\\{BAD}";', encoding='utf-8')
+        other = self.root / 'previews/assets/index.js.map'
+        other.write_text(f'{{"mappings": "{BAD}"}}', encoding='utf-8')
+        res = publish(self.root, self.snapshot)
+        self.assertNotIn('escaped', res)
+        self.assertEqual(res['unescaped'], {'previews/assets/index.js.map': 1, 'previews/assets/odd.js': 1})
+        self.assertIn(BAD, after_backslash.read_text(encoding='utf-8'))
 
 if __name__ == '__main__':
     unittest.main()
