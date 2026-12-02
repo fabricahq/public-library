@@ -11,6 +11,9 @@ gallery:
   - file: media/slide-3.png
     alt: Two cards. One pull request of proven documentation and harness fixes, and product regressions reported separately.
     caption: One pull request of proven fixes, and regressions kept separate.
+  - file: media/forked-from.png
+    alt: Two cards. One names the original skill, pstack's maintain-verification-skill, and the commit it was forked from; the other says why this library forked it.
+    caption: Where it was forked from, and why.
 ---
 
 Audit your project's verify skill on a schedule, so its feature map, recipes, and harness still match the app your agents prove their work on.

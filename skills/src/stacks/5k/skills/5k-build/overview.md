@@ -11,6 +11,9 @@ gallery:
   - file: media/slide-3.png
     alt: A summary table listing what was built, the evidence for each part, and the decisions to review.
     caption: What it built, the evidence, and every decision the plan didn't settle.
+  - file: media/forked-from.png
+    alt: Two cards. One names the original skill, pstack's poteto-mode, and the commit it was forked from; the other says why this library forked it.
+    caption: Where it was forked from, and why.
 ---
 
 Hand your agent one planned slice of work and step away: it settles a done condition, makes the reversible calls itself, and proves the result on your running app.

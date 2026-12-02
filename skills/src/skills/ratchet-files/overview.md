@@ -8,6 +8,9 @@ gallery:
   - file: media/slide-2.png
     alt: A terminal in which a commit is blocked because a file grew past the token budget.
     caption: A file can't grow past the budget, and one already over it can't grow further.
+  - file: media/forked-from.png
+    alt: Two cards. One names the original skill, ratchet-files from dzhng/skills, and the commit it was forked from; the other says why this library forked it.
+    caption: Where it was forked from, and why.
 ---
 
 Find every file over a token budget, split the ones in your way by the concepts they already own, and add a ratchet so files only ever get smaller.

@@ -11,6 +11,9 @@ gallery:
   - file: media/slide-3.png
     alt: Steps from reading the repository to proving one feature end to end before handing the skill over.
     caption: It proves one feature end to end before it hands the skill over.
+  - file: media/forked-from.png
+    alt: Two cards. One names the original skill, pstack's create-verification-skill, and the commit it was forked from; the other says why this library forked it.
+    caption: Where it was forked from, and why.
 ---
 
 Generate a verify skill for your project, so any agent can launch your real app, drive a feature the way a user would, and hand back evidence that it works.

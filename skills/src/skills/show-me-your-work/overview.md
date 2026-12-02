@@ -8,6 +8,9 @@ gallery:
   - file: media/slide-2.png
     alt: Steps in which the agent writes a row for each decision as it works, and a second agent reviews the log before the report.
     caption: Before it reports back, another agent reviews the log.
+  - file: media/forked-from.png
+    alt: Two cards. One names the original skill, pstack's show-me-your-work, and the commit it was forked from; the other says why this library forked it.
+    caption: Where it was forked from, and why.
 ---
 
 Have your agent keep a decision log while it works, so you can review long or unattended work in minutes instead of reading its transcript.
