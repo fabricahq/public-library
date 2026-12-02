@@ -56,6 +56,20 @@ jobs:
         run: |
           python3 --version
           python3 skills/src/stacks/5k/skills/5k-code-review/tests/test_code_review.py
+  pr-review-5k:
+    name: 5k-pr-review
+    runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC).linux }}
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the duplicates step in temporary Git repositories
+        run: |
+          python3 --version
+          python3 skills/src/stacks/5k/skills/5k-pr-review/tests/test_duplicates.py
   # The 5k pages share one shell, skills/src/stacks/5k/shared/5k-shell/5k-shell.css; each built skill carries a copy.
   shell-5k:
     name: 5k shell
