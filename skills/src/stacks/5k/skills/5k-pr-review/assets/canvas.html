@@ -1572,18 +1572,24 @@ function evidenceSection(ev) {
     ${ev.limits ? `<p class="hint">${esc(ev.limits)}</p>` : ''}</section>`;
 }
 
-/* Freshness. scan.history lists the PR's commits newest first (scan.py history), so a commit's place in it is
-   how many commits behind the head it is. Every screenshot, recording and preview build records the commit it
+/* Freshness. scan.history lists the PR's commits, each with how many commits behind the head it is (scan.py
+   history works that out, merges included). Every screenshot, recording and preview build records the commit it
    was made at: a component's card screenshots on preview.commit, the catalog build its live frames load on
-   scan.previews, each image and video under Demos on its own commit. */
+   scan.previews, each image, video and preview build under Demos on its own commit. behindBy gives the count,
+   'base' for the PR's base (a deliberate before), -1 for a commit that is no longer in the PR, and null when
+   none was recorded. */
 function behindBy(commit) {
   const c = String(commit || '').toLowerCase();
-  if (c.length < 7) return null;
-  const hist = D.scan?.history || [], head = String(D.scan?.head || D.pr?.headSha || '').toLowerCase();
-  const same = h => h && (h.startsWith(c) || c.startsWith(h));
-  if (!hist.length) return same(head) ? 0 : null;
-  const k = hist.findIndex(h => same(String(h).toLowerCase()));
-  return k < 0 ? -1 : k;
+  if (!/^[0-9a-f]{7,40}$/.test(c)) return null;
+  const same = h => { h = String(h || '').toLowerCase(); return h.length >= 7 && (h.startsWith(c) || c.startsWith(h)); };
+  if (same(D.scan?.base)) return 'base';
+  const hist = D.scan?.history || [];
+  if (!hist.length) return same(D.scan?.head || D.pr?.headSha) ? 0 : null;
+  for (let k = 0; k < hist.length; k++) {
+    const [h, n] = Array.isArray(hist[k]) ? hist[k] : [hist[k], k];
+    if (same(h)) return n;
+  }
+  return -1;
 }
 const FRESH_OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>';
 const FRESH_OLD = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
@@ -1591,6 +1597,7 @@ const shortSha = c => String(c || '').slice(0, 7);
 /* The words for one commit: a green check at the head, otherwise how far behind, or that it can't be told. */
 function freshWords(commit) {
   const b = behindBy(commit), head = shortSha(D.pr?.headSha || D.scan?.head);
+  if (b === 'base') return { ok: true, html: `<span class="fresh unknown" title="Made at ${esc(shortSha(commit))}, the commit this PR starts from">${FRESH_OLD}Before this PR</span>` };
   if (b === 0) return { ok: true, html: `<span class="fresh ok" title="Made at ${esc(shortSha(commit))}, the PR's latest commit">${FRESH_OK}Based on latest commit</span>` };
   if (b > 0) return { html: `<span class="fresh" title="Made at ${esc(shortSha(commit))}; the PR is now at ${esc(head)}">${FRESH_OLD}${b} commit${b === 1 ? '' : 's'} behind</span>` };
   if (b === -1) return { html: `<span class="fresh" title="Made at ${esc(shortSha(commit))}, which is no longer one of the PR's commits, as after a rebase">${FRESH_OLD}From an earlier version of the PR</span>` };
@@ -1603,13 +1610,15 @@ function freshHtml(commit, what) {
   const asked = updateAsked(what, commit);
   return f.html + `<button type="button" class="fresh-update" data-update="${esc(what)}" data-update-commit="${esc(commit || '')}"${asked ? ' disabled' : ''} title="${asked ? 'Asked for; the page reloads when the agent republishes it' : "Ask the agent that built this canvas to make it again at the PR's latest commit"}">${asked ? 'Update requested' : 'Update to latest'}</button>`;
 }
-/* An update asked for is remembered until the page shows the thing made at another commit, or for half an hour. */
+/* An update asked for is remembered until the agent republishes the page after it (a rescan's progress steps
+   don't count), until the thing shows a new commit, or for half an hour. */
 const updateKey = what => `5k-pr-review-update:${D.pr?.repo}#${D.pr?.number}:${what}`;
 function updateAsked(what, commit) {
   try {
     const got = JSON.parse(localStorage.getItem(updateKey(what)) || 'null');
     if (!got) return false;
-    if (got.commit !== String(commit || '') || Date.now() - got.at > 30 * 60 * 1000) { localStorage.removeItem(updateKey(what)); return false; }
+    const republished = (Date.parse(D.renderedAt || '') || 0) > got.at && D.rescan?.status !== 'running';
+    if (got.commit !== String(commit || '') || republished || Date.now() - got.at > 30 * 60 * 1000) { localStorage.removeItem(updateKey(what)); return false; }
     return true;
   } catch (e) { return false; }
 }
@@ -1622,12 +1631,15 @@ document.addEventListener('click', async e => {
   const what = btn.dataset.update, commit = btn.dataset.updateCommit, label = btn.textContent;
   const flash = text => { btn.textContent = text; setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 3000); };
   let state = 'off'; try { state = await c.canSendToClaude(); } catch (err) {}
-  if (state !== 'available') { btn.disabled = true; flash(state === 'no_session' ? 'No agent is watching' : 'Not available'); return; }
+  if (state !== 'available') {
+    btn.disabled = true; btn.title = state === 'no_session' ? 'No agent session is watching this page right now. Try again later.' : 'Only editors of this page can ask for an update.';
+    flash(state === 'no_session' ? 'No agent is watching' : 'Not available'); return;
+  }
   btn.disabled = true; btn.textContent = 'Sending…';
   try {
     let anchor; try { anchor = await c.anchorFor(btn.closest('.media-card, .fresh-row, .node') || $('#prTitle')); } catch (err) { anchor = await c.anchorFor($('#prTitle')); }
     const b = behindBy(commit);
-    await c.sendToClaude({ anchor, text: `Update to latest: make ${what} again at the PR's latest commit and republish this page. It was made at ${commit || 'an unrecorded commit'}${b > 0 ? `, ${b} commit${b === 1 ? '' : 's'} behind ${D.pr?.headSha}` : ''}. Follow the 5k-pr-review skill's Update to latest steps.` });
+    await c.sendToClaude({ anchor, text: `Update to latest: make ${what} again at the PR's latest commit and republish this page. It was made at ${b === null ? 'an unrecorded commit' : commit}${b > 0 ? `, ${b} commit${b === 1 ? '' : 's'} behind ${D.pr?.headSha}` : ''}. Follow the 5k-pr-review skill's Update to latest steps.` });
     try { localStorage.setItem(updateKey(what), JSON.stringify({ at: Date.now(), commit: commit || '' })); } catch (err) {}
     btn.textContent = 'Update requested'; btn.title = 'Asked for; the page reloads when the agent republishes it';
   } catch (err) { flash(err?.code === 'consent_required' || err?.code === 'forbidden' ? 'Sending not allowed' : "Couldn't send"); }
@@ -1658,7 +1670,7 @@ function statesPane(it) {
   const at = esc(shortSha(D.scan?.previews) || D.pr?.headSha || 'the scanned commit');
   const from = pv.source === 'catalog' ? `From the project's component catalog at ${at}` : `The real component at ${at}, against sample data`;
   const live = pv.live ? `<a href="${esc(pv.live)}" target="_blank" rel="noopener noreferrer">In the PR's preview ↗</a>` : '';
-  const fresh = `<div class="fresh-row"><span><b>Live preview</b>${freshHtml(D.scan?.previews, `the live preview of ${it.title}`)}</span>${pv.thumb ? `<span><b>Card screenshot</b>${freshHtml(pv.commit, `${it.title}'s card screenshot`)}</span>` : ''}</div>`;
+  const fresh = `<div class="fresh-row"><span><b>Live preview</b>${freshHtml(D.scan?.previews, 'the live preview build')}</span>${pv.thumb ? `<span><b>Card screenshot</b>${freshHtml(pv.commit, `${it.title}'s card screenshot`)}</span>` : ''}</div>`;
   return `<div class="preview-bar"><span>${from}, in ${n} state${n > 1 ? 's' : ''}. Changes stay in this preview.</span>${live}<a href="${esc(previewSrc(stateUrl(pv, st)))}" target="_blank" rel="noopener noreferrer" data-pv-open style="margin-left:${live ? '12px' : 'auto'}">Open in a new tab ↗</a></div>${fresh}
     <div class="pv-tabs" role="tablist" aria-label="States">${pv.states.map((x, i) => `<button class="pv-tab" role="tab" aria-selected="${i === 0}" data-pv-state="${i}" data-pv-item="${esc(it.id)}">${esc(x.title)}${x.status === 'new' ? '<span class="pill new">New</span>' : x.status === 'changed' ? '<span class="pill changed">Changed</span>' : ''}</button>`).join('')}</div>
     <iframe class="pv-stage" data-preview="${esc(stateUrl(pv, st, true))}" src="${esc(previewSrc(stateUrl(pv, st, true)))}" title="${esc(it.title)}, ${esc(st.title)}"></iframe>

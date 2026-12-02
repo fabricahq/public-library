@@ -16,11 +16,16 @@ writing about it. Each subcommand prints JSON; the agent turns it into the snaps
             lists that nearly match one another (copies that drifted), and, given a checked-out tree, copied
             blocks found by jscpd. Each hit touches a line the PR adds; the agent checks it by hand.
   rescan    Do a rescan's mechanical steps in one go: what changed since the snapshot's scan.head, then the
-            stats, schema and component steps that need redoing, and update the snapshot's head and stats.
+            stats, schema and component steps that need redoing, and update the snapshot's head, stats and
+            scan.history.
             Prints what still needs writing, by section; when that list is empty, render and publish.
-  verify    Check the snapshot's facts against the head, recomputed from scratch: head, stats, each shown
-            table's columns, which components are new or changed, and their properties. Run it before every
-            publish; it exits non-zero and lists each mismatch.
+  verify    Check the snapshot's facts against the head, recomputed from scratch: head, stats, scan.history,
+            each shown table's columns, which components are new or changed, and their properties, and that
+            every screenshot, recording and preview build records the commit it was made at. Run it before
+            every publish; it exits non-zero and lists each mismatch, and lists under `behind` what was made
+            before the head.
+  history   Record the PR's commits, each with how many commits behind the head it is, in scan.history, so
+            the page can say how old each screenshot, recording and preview build is.
   started   Mark the snapshot as being rescanned, so a page rendered from it tells viewers an agent has started.
   progress  Add a step to that mark's log, which the page's Rescan dropdown shows.
   snapshot  Take the snapshot back out of a page render.py wrote, such as the published one, to rescan from.
@@ -592,16 +597,21 @@ def cmd_duplicates(o):
 # ---- freshness of screenshots, recordings and previews -------------------------------------------------
 
 def history(o):
-    """The PR's commits, newest first, as 12-character shas: the head is first, so a commit's place in the list
-    is how many commits behind the head it is. The canvas reads it to say how old each screenshot, recording
+    """The PR's commits, newest first, as 12-character shas, each with how many commits behind the head it is:
+    the commits reachable from the head that aren't reachable from it (`git rev-list --count C..HEAD`), so a
+    commit a merge brought in counts right too. The canvas reads it to say how old each screenshot, recording
     and preview build is."""
-    return [c[:12] for c in git(o.repo, "rev-list", f"{o.base}..{o.head}").split()]
+    out = []
+    for c in git(o.repo, "rev-list", f"{o.base}..{o.head}").split():
+        out.append([c[:12], int(git(o.repo, "rev-list", "--count", f"{c}..{o.head}"))])
+    return out
 
 
 def captured(snap):
     """Every screenshot, recording and preview build the snapshot shows, with the commit it was made at:
     (where, commit or None). A component's card screenshots carry theirs on `preview.commit`, the catalog
-    build its live frames load on `scan.previews`, and each image and video under media on its own `commit`."""
+    build its live frames load on `scan.previews`, and each image, video and preview build under media on its own
+    `commit`."""
     out = []
     for n, i in items(snap, "frontend").items():
         pv = i.get("preview") or {}
@@ -610,18 +620,18 @@ def captured(snap):
     if any((i.get("preview") or {}).get("states") for i in items(snap, "frontend").values()):
         out.append(("scan.previews", (snap.get("scan") or {}).get("previews")))
     for k, i in enumerate((snap.get("media") or {}).get("items") or []):
-        if i.get("kind") in ("image", "video"):
+        if i.get("kind") in ("image", "video", "preview"):
             out.append((f"media.items[{k}] ({i.get('title')})", i.get("commit")))
     return out
 
 
 def behind(hist, commit):
     """How many commits behind the head `commit` is: 0 at the head, None when it isn't one of the PR's
-    commits (a rebase dropped it, or it was never recorded)."""
+    commits (a rebase dropped it, it is the base, or it was never recorded, as "unknown")."""
     c = str(commit or "").lower()
-    if len(c) < 7:
+    if not re.fullmatch(r"[0-9a-f]{7,40}", c):
         return None
-    return next((k for k, h in enumerate(hist) if h.startswith(c) or c.startswith(h)), None)
+    return next((n for h, n in hist if h.startswith(c) or c.startswith(h)), None)
 
 
 def cmd_history(o):
@@ -633,9 +643,10 @@ def cmd_history(o):
     o.base = o.base or scan.get("base") or snap["pr"]["base"]
     scan["history"] = history(o)
     Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
-    stale = [(w, c, behind(scan["history"], c)) for w, c in captured(snap)]
+    stale = [(w, c, behind(scan["history"], c)) for w, c in captured(snap) if c != "unknown"]
     print(json.dumps({"history": len(scan["history"]), "head": scan["history"][:1],
-                      "behind": [{"where": w, "commit": c, "behind": b} for w, c, b in stale if b != 0]}, indent=1))
+                      "behind": [{"where": w, "commit": c, "behind": b if b is not None else "not in the PR"}
+                                 for w, c, b in stale if b != 0]}, indent=1))
 
 
 def cmd_rescan(o):
@@ -657,6 +668,10 @@ def cmd_rescan(o):
     head_full = git(o.repo, "rev-parse", o.head).strip()
     scan["history"] = history(o)
     if redo["nothing"]:
+        # Nothing to rewrite, but the head can still have moved, as when a commit message is amended: keep the
+        # snapshot's head with its history.
+        snap["pr"]["headSha"] = ch["head"]
+        scan["head"] = head_full
         snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1))
         print(json.dumps({"head": ch["head"], "moved": False, "todo": {}, "next": "render and republish the page alone"}, indent=1))
         return
@@ -806,7 +821,10 @@ def cmd_verify(o):
         checked.append("props")
     hist = history(o)
     if scan.get("history") != hist:
-        bad.append(f"scan.history: {len(scan.get('history') or [])} commits on the snapshot, {len(hist)} in the PR; run scan.py history")
+        mine = scan.get("history") or []
+        first = next((k for k, (a, b) in enumerate(zip(mine, hist)) if a != b), min(len(mine), len(hist)))
+        bad.append(f"scan.history: differs from the PR's commits at entry {first} (the snapshot has "
+                   f"{mine[first] if first < len(mine) else 'nothing'}, the PR {hist[first] if first < len(hist) else 'nothing'}); run scan.py history")
     stale = []
     for where, commit in captured(snap):
         if not commit:

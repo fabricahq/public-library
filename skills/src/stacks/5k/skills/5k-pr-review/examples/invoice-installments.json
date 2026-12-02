@@ -46,9 +46,18 @@
     "head": "4c1d9e2",
     "base": "9a03b71",
     "history": [
-      "4c1d9e2a7b30",
-      "b81f0c45d2e9",
-      "7e2a9d13c6f0"
+      [
+        "4c1d9e2a7b30",
+        0
+      ],
+      [
+        "b81f0c45d2e9",
+        1
+      ],
+      [
+        "7e2a9d13c6f0",
+        2
+      ]
     ]
   },
   "people": {
@@ -1327,7 +1336,8 @@
         "kind": "preview",
         "title": "Preview build",
         "url": "https://example.com/tally/pr-128",
-        "detail": "Seeded with one invoice on a three-installment plan."
+        "detail": "Seeded with one invoice on a three-installment plan.",
+        "commit": "4c1d9e2a7b30"
       },
       {
         "kind": "video",
