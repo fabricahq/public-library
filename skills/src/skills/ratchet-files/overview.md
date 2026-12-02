@@ -2,9 +2,12 @@
 tagline: Keep every file small enough for an agent to read whole, and stop files from growing back.
 summary: Split oversized files and stop them from growing back.
 gallery:
-  - file: media/slide-1.png
-    alt: Bars showing file sizes in tokens against an 8,000-token budget, with the oversized files marked.
-    caption: Agents read big files in pieces, and miss the pieces they skip.
+  - file: media/why.png
+    alt: "Three cards on why small files help agents: they read a file whole, spend less context, and find code by clear names."
+    caption: An agent changes safely only what it has read.
+  - file: media/how.png
+    alt: Three steps. Measure every file against a token budget, split oversized files by concept, and add a pre-commit ratchet.
+    caption: ratchet-files finds the big files, splits them, and keeps them small.
   - file: media/slide-2.png
     alt: A terminal in which a commit is blocked because a file grew past the token budget.
     caption: A file can't grow past the budget, and one already over it can't grow further.

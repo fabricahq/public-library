@@ -6,6 +6,15 @@ video:
   poster: media/demo-poster.png
   title: Answering design questions on the grill-me canvas
 gallery:
+  - file: media/text-only.png
+    alt: "Two cards on Matt Pocock's grill-me: one question at a time until every assumption is settled, but no view of the whole design."
+    caption: Matt Pocock's grill-me turns design assumptions into a spec. In text.
+  - file: media/canvas.png
+    alt: Three steps. The agent publishes questions to a local canvas, you answer there, and each answer reveals the decisions that follow.
+    caption: A visual canvas for the decision tree behind your design.
+  - file: media/prioritize.png
+    alt: "Two cards explaining the two ratings on every decision: context confidence and recommendation confidence."
+    caption: Start with the decisions the agent is least sure about.
   - file: media/question.png
     alt: The canvas showing one open design question with its options and the agent's recommendation.
     caption: One question at a time, with a recommendation.
@@ -17,14 +26,20 @@ gallery:
     caption: Start where the agent is least sure.
 ---
 
-Explore a plan's design decisions with your agent on a local canvas: answer one question at a time, see the whole tree of decisions, and let the agent publish the follow-up questions your answers reveal.
+Explore the decision tree behind your design on a local canvas: answer one question at a time, see what's settled and what's open, and start with the decisions that matter most.
 
 ## Why it exists
 
-A plan that leaves its hard questions open turns into rework once someone builds it. A chat thread buries the answers you already gave; a canvas keeps the whole design in view while the interview goes on.
+Matt Pocock's grill-me skill is a great way to work through your design assumptions and build a spec, but it's text only. A long chat buries the answers you already gave, and you can't see how the decisions depend on each other.
 
 ## How it works
 
-1. The agent asks one design question at a time, with options and a recommendation.
-2. You answer or clarify on the canvas, and the agent keeps interviewing.
-3. Each answer adds to a quiet design tree, so you can see what's settled and what's still open.
+5k-grill-me builds on Matt's skill with a visual canvas for the decision tree behind your design.
+
+1. The agent publishes design questions to the canvas, each with options and a recommendation.
+2. You answer or clarify on the canvas while the agent keeps interviewing.
+3. Each answer reveals the decisions that follow from it, so the tree shows the whole design.
+
+## Prioritize
+
+The agent rates each decision on how clearly your context settles it and how confident it is in its recommendation. The confidence matrix puts the least certain decisions first, so you spend your time where your answer matters most.

@@ -1,7 +1,14 @@
 ---
 tagline: See a pull request's shape before its lines, on one page.
 summary: Review a pull request's big picture before its details.
+cover: media/overview.png
 gallery:
+  - file: media/idea.png
+    alt: A diff, lines in file order, beside a 5K PR review, which shows the schema, entities, decisions, verification, and dead code.
+    caption: Review artifacts and insights, not code.
+  - file: media/views.png
+    alt: "Six cards for the views of a 5K PR review: what users can do, schema and entities, architecture decisions, design principles, verification, and dead code."
+    caption: One page, with the big picture first.
   - file: media/overview.png
     alt: The Overview view of a 5K PR review, listing what users can do after the pull request, with its size and commit count, beside a sidebar of views from Database to Dead code.
     caption: The big picture first, in what users can now do.
@@ -16,12 +23,12 @@ gallery:
     caption: What was proved, what was fixed, and what wasn't verified.
 ---
 
-Build a 5,000-foot view of a pull request on one page, so you review its schema changes, entities, and architecture decisions before you read its lines.
+Review a pull request's artifacts and insights, not its code: build a 5,000-foot view of it on one page, so you judge its schema, decisions, and verification before you read a line.
 
 ## Why it exists
 
-A diff shows lines in file order, and the decisions that matter most hide among them. Reviewing a pull request's shape first tells you whether the design is right before you spend time on details that might change.
+When agents write the code, reading every line of a diff no longer scales, and the decisions that matter most hide among the lines. What a reviewer needs is the shape of the change: what it lets users do, what it decided, and how it was proved.
 
 ## What you get
 
-One page with the pull request's big picture: its schema changes and entities, the architecture decisions it makes and how they fit the design principles, how it was verified, and the dead code it leaves behind.
+One page with the pull request's big picture: what users can now do, its schema changes and entities, the architecture decisions it makes, ranked by how hard they are to reverse, how it fits the project's design principles, how it was verified, and the dead code it leaves behind.
