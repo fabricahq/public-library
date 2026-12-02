@@ -588,6 +588,56 @@ def cmd_duplicates(o):
     print(json.dumps(duplicates(o), indent=1))
 
 
+
+# ---- freshness of screenshots, recordings and previews -------------------------------------------------
+
+def history(o):
+    """The PR's commits, newest first, as 12-character shas: the head is first, so a commit's place in the list
+    is how many commits behind the head it is. The canvas reads it to say how old each screenshot, recording
+    and preview build is."""
+    return [c[:12] for c in git(o.repo, "rev-list", f"{o.base}..{o.head}").split()]
+
+
+def captured(snap):
+    """Every screenshot, recording and preview build the snapshot shows, with the commit it was made at:
+    (where, commit or None). A component's card screenshots carry theirs on `preview.commit`, the catalog
+    build its live frames load on `scan.previews`, and each image and video under media on its own `commit`."""
+    out = []
+    for n, i in items(snap, "frontend").items():
+        pv = i.get("preview") or {}
+        if pv.get("thumb"):
+            out.append((f"frontend.{n}.preview.commit", pv.get("commit")))
+    if any((i.get("preview") or {}).get("states") for i in items(snap, "frontend").values()):
+        out.append(("scan.previews", (snap.get("scan") or {}).get("previews")))
+    for k, i in enumerate((snap.get("media") or {}).get("items") or []):
+        if i.get("kind") in ("image", "video"):
+            out.append((f"media.items[{k}] ({i.get('title')})", i.get("commit")))
+    return out
+
+
+def behind(hist, commit):
+    """How many commits behind the head `commit` is: 0 at the head, None when it isn't one of the PR's
+    commits (a rebase dropped it, or it was never recorded)."""
+    c = str(commit or "").lower()
+    if len(c) < 7:
+        return None
+    return next((k for k, h in enumerate(hist) if h.startswith(c) or c.startswith(h)), None)
+
+
+def cmd_history(o):
+    """Record the PR's commits on the snapshot (`scan.history`), so the page can say how far behind the head
+    each screenshot, recording and preview build is. A scan runs it once; scan.py rescan does it itself."""
+    snap = json.loads(Path(o.snapshot).read_text())
+    scan = snap.setdefault("scan", {})
+    o.head = o.head or "HEAD"
+    o.base = o.base or scan.get("base") or snap["pr"]["base"]
+    scan["history"] = history(o)
+    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+    stale = [(w, c, behind(scan["history"], c)) for w, c in captured(snap)]
+    print(json.dumps({"history": len(scan["history"]), "head": scan["history"][:1],
+                      "behind": [{"where": w, "commit": c, "behind": b} for w, c, b in stale if b != 0]}, indent=1))
+
+
 def cmd_rescan(o):
     """A rescan's mechanical half in one command. It moves the snapshot to the new head, refreshes what needs
     no judgment (head, stats), runs the schema and component steps when the commits call for them, and lists
@@ -605,7 +655,9 @@ def cmd_rescan(o):
     redo = ch["redo"]
     todo = {}
     head_full = git(o.repo, "rev-parse", o.head).strip()
+    scan["history"] = history(o)
     if redo["nothing"]:
+        snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1))
         print(json.dumps({"head": ch["head"], "moved": False, "todo": {}, "next": "render and republish the page alone"}, indent=1))
         return
     snap["pr"]["headSha"] = ch["head"]
@@ -752,7 +804,18 @@ def cmd_verify(o):
                 for x in sorted(real - names):
                     bad.append(f"props.{n}.{x}: in the source, not on the canvas")
         checked.append("props")
-    print(json.dumps({"ok": not bad, "checked": checked, "mismatches": bad}, indent=1))
+    hist = history(o)
+    if scan.get("history") != hist:
+        bad.append(f"scan.history: {len(scan.get('history') or [])} commits on the snapshot, {len(hist)} in the PR; run scan.py history")
+    stale = []
+    for where, commit in captured(snap):
+        if not commit:
+            bad.append(f"{where}: no commit recorded; set the commit it was made at, or \"unknown\"")
+        elif commit != "unknown" and behind(hist, commit) != 0:
+            b = behind(hist, commit)
+            stale.append({"where": where, "commit": commit, "behind": b if b is not None else "not in the PR"})
+    checked.append("freshness")
+    print(json.dumps({"ok": not bad, "checked": checked, "mismatches": bad, "behind": stale}, indent=1))
     if bad:
         sys.exit(1)
 
@@ -963,6 +1026,7 @@ def main():
     p = sub.add_parser("verify", parents=[common]); p.add_argument("--snapshot", required=True)
     p.add_argument("--schema-diff", help="schema-diff.json from scan.py schema --all at the head"); p.add_argument("--frontend", help="the frontend's folder, to check components")
     p.add_argument("--props", help="props.cjs output at the head, keyed by component")
+    p = sub.add_parser("history", parents=[common]); p.add_argument("--snapshot", required=True)
     p = sub.add_parser("started"); p.add_argument("--snapshot", required=True); p.add_argument("--note", help="a few words on what the rescan will do")
     p = sub.add_parser("progress"); p.add_argument("--snapshot", required=True); p.add_argument("--step", required=True, help="what the agent is doing now, as a sentence")
     p = sub.add_parser("snapshot"); p.add_argument("--page", required=True, help="a page render.py wrote"); p.add_argument("--out", required=True)
@@ -970,7 +1034,7 @@ def main():
     p.add_argument("--snapshot", required=True); p.add_argument("--dry-run", action="store_true")
     o = ap.parse_args()
     {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components, "duplicates": cmd_duplicates,
-     "snapshot": cmd_snapshot, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "publish": cmd_publish}[o.cmd](o)
+     "snapshot": cmd_snapshot, "history": cmd_history, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "publish": cmd_publish}[o.cmd](o)
 
 
 if __name__ == "__main__":

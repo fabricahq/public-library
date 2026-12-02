@@ -44,7 +44,12 @@
   },
   "scan": {
     "head": "4c1d9e2",
-    "base": "9a03b71"
+    "base": "9a03b71",
+    "history": [
+      "4c1d9e2a7b30",
+      "b81f0c45d2e9",
+      "7e2a9d13c6f0"
+    ]
   },
   "people": {
     "b7e2c4a0-0000-4000-8000-000000000001": "Ana Ruiz",
@@ -1323,6 +1328,20 @@
         "title": "Preview build",
         "url": "https://example.com/tally/pr-128",
         "detail": "Seeded with one invoice on a three-installment plan."
+      },
+      {
+        "kind": "video",
+        "title": "Splitting an invoice",
+        "detail": "From CI's browser journey, at the head.",
+        "url": "https://example.com/ci/split-invoice.webm",
+        "commit": "4c1d9e2a7b30"
+      },
+      {
+        "kind": "image",
+        "title": "Pay page on a phone",
+        "detail": "Taken before the last commit, which moved the due dates under the amounts.",
+        "url": "https://example.com/ci/pay-page-phone.png",
+        "commit": "b81f0c45d2e9"
       }
     ]
   },

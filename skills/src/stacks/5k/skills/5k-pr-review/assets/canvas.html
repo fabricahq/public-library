@@ -98,6 +98,20 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .node-thumb-box { display: flex; justify-content: center; align-items: flex-start; margin-top: 10px; padding: 8px; max-height: 196px; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--canvas); }
 .node-thumb { display: var(--thumb-l, block); max-width: 100%; height: auto; }
 .node-thumb.dk { display: var(--thumb-d, none); }
+/* How old a screenshot, recording or preview build is: a green check at the PR's latest commit, amber when behind. */
+.fresh { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.3; color: var(--changed); }
+.fresh svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fresh.ok { color: var(--new); }
+.fresh.unknown { color: var(--muted); }
+.node-fresh { margin-top: 6px; }
+.fresh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 0 2px; }
+.fresh-row > span { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fresh-row b { font-size: 12px; font-weight: 600; color: var(--muted); }
+.fresh-update { display: none; font: inherit; font-size: 12px; color: var(--accent); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+.fresh-update:hover:not(:disabled) { border-color: var(--accent); }
+.fresh-update:disabled { cursor: default; color: var(--muted); }
+body.can-update .fresh-update { display: inline-block; }
+.media-card .fresh-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 2px; }
 .preview-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
 .preview-bar a { margin-left: auto; color: var(--accent); white-space: nowrap; }
 .pv-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
@@ -1448,7 +1462,7 @@ const views = {
       .map(([kind, title]) => [title, (m.items || []).filter(i => (MEDIA_KINDS.includes(i.kind) ? i.kind : 'link') === kind)]).filter(([, items]) => items.length);
     const open = i => i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : '';
     const card = i => `<div class="media-card">${i.kind === 'image' && i.src ? `<button type="button" class="zoom-img" data-zoom data-zoom-detail="${esc(i.detail || '')}" data-zoom-url="${esc(i.url || '')}" title="Show larger"><img src="${esc(i.src)}" alt="${esc(i.title)}"></button>`
-      : i.kind === 'video' && (i.src || i.url) ? `<video src="${esc(i.src || i.url)}" controls playsinline preload="metadata"${i.poster ? ` poster="${esc(i.poster)}"` : ''} onerror="this.remove()"></video>` : ''}<b>${esc(i.title)}</b><span class="sub">${esc(i.detail || '')}</span>${open(i)}</div>`;
+      : i.kind === 'video' && (i.src || i.url) ? `<video src="${esc(i.src || i.url)}" controls playsinline preload="metadata"${i.poster ? ` poster="${esc(i.poster)}"` : ''} onerror="this.remove()"></video>` : ''}<b>${esc(i.title)}</b><span class="sub">${esc(i.detail || '')}</span>${i.kind === 'image' || i.kind === 'video' || i.commit ? `<span class="fresh-line">${freshHtml(i.commit, `the ${i.kind === 'video' ? 'recording' : i.kind === 'image' ? 'screenshot' : 'link'} "${i.title}" under Demos`)}</span>` : ''}${open(i)}</div>`;
     $('#main').innerHTML = `<div class="doc"><div class="doc-inner"><h1>Demos</h1>${m.note ? `<p class="sub">${esc(m.note)}</p>` : ''}
       ${groups.map(([title, items]) => `<section><h2>${title}</h2><div class="jump${title === 'Videos' ? ' media-wide' : ''}">${items.map(card).join('')}</div></section>`).join('')}</div></div>`;
   },
@@ -1558,12 +1572,72 @@ function evidenceSection(ev) {
     ${ev.limits ? `<p class="hint">${esc(ev.limits)}</p>` : ''}</section>`;
 }
 
+/* Freshness. scan.history lists the PR's commits newest first (scan.py history), so a commit's place in it is
+   how many commits behind the head it is. Every screenshot, recording and preview build records the commit it
+   was made at: a component's card screenshots on preview.commit, the catalog build its live frames load on
+   scan.previews, each image and video under Demos on its own commit. */
+function behindBy(commit) {
+  const c = String(commit || '').toLowerCase();
+  if (c.length < 7) return null;
+  const hist = D.scan?.history || [], head = String(D.scan?.head || D.pr?.headSha || '').toLowerCase();
+  const same = h => h && (h.startsWith(c) || c.startsWith(h));
+  if (!hist.length) return same(head) ? 0 : null;
+  const k = hist.findIndex(h => same(String(h).toLowerCase()));
+  return k < 0 ? -1 : k;
+}
+const FRESH_OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>';
+const FRESH_OLD = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const shortSha = c => String(c || '').slice(0, 7);
+/* The words for one commit: a green check at the head, otherwise how far behind, or that it can't be told. */
+function freshWords(commit) {
+  const b = behindBy(commit), head = shortSha(D.pr?.headSha || D.scan?.head);
+  if (b === 0) return { ok: true, html: `<span class="fresh ok" title="Made at ${esc(shortSha(commit))}, the PR's latest commit">${FRESH_OK}Based on latest commit</span>` };
+  if (b > 0) return { html: `<span class="fresh" title="Made at ${esc(shortSha(commit))}; the PR is now at ${esc(head)}">${FRESH_OLD}${b} commit${b === 1 ? '' : 's'} behind</span>` };
+  if (b === -1) return { html: `<span class="fresh" title="Made at ${esc(shortSha(commit))}, which is no longer one of the PR's commits, as after a rebase">${FRESH_OLD}From an earlier version of the PR</span>` };
+  return { html: `<span class="fresh unknown" title="The scan did not record which commit this was made at">${FRESH_OLD}Commit not recorded</span>` };
+}
+/* The same, with an Update to latest button when it is behind (shown only where this page can send comments). */
+function freshHtml(commit, what) {
+  const f = freshWords(commit);
+  if (f.ok) return f.html;
+  const asked = updateAsked(what, commit);
+  return f.html + `<button type="button" class="fresh-update" data-update="${esc(what)}" data-update-commit="${esc(commit || '')}"${asked ? ' disabled' : ''} title="${asked ? 'Asked for; the page reloads when the agent republishes it' : "Ask the agent that built this canvas to make it again at the PR's latest commit"}">${asked ? 'Update requested' : 'Update to latest'}</button>`;
+}
+/* An update asked for is remembered until the page shows the thing made at another commit, or for half an hour. */
+const updateKey = what => `5k-pr-review-update:${D.pr?.repo}#${D.pr?.number}:${what}`;
+function updateAsked(what, commit) {
+  try {
+    const got = JSON.parse(localStorage.getItem(updateKey(what)) || 'null');
+    if (!got) return false;
+    if (got.commit !== String(commit || '') || Date.now() - got.at > 30 * 60 * 1000) { localStorage.removeItem(updateKey(what)); return false; }
+    return true;
+  } catch (e) { return false; }
+}
+/* Update to latest asks, through a comment sent to Claude, for one screenshot, recording or preview build to be
+   made again at the PR's latest commit. Like Rescan, the buttons show only where this page can send comments. */
+setTimeout(() => capability('comments').then(c => { if (c) document.body.classList.add('can-update'); }));
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('.fresh-update'); if (!btn || btn.disabled) return;
+  const c = await capability('comments'); if (!c) return;
+  const what = btn.dataset.update, commit = btn.dataset.updateCommit, label = btn.textContent;
+  const flash = text => { btn.textContent = text; setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 3000); };
+  let state = 'off'; try { state = await c.canSendToClaude(); } catch (err) {}
+  if (state !== 'available') { btn.disabled = true; flash(state === 'no_session' ? 'No agent is watching' : 'Not available'); return; }
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    let anchor; try { anchor = await c.anchorFor(btn.closest('.media-card, .fresh-row, .node') || $('#prTitle')); } catch (err) { anchor = await c.anchorFor($('#prTitle')); }
+    const b = behindBy(commit);
+    await c.sendToClaude({ anchor, text: `Update to latest: make ${what} again at the PR's latest commit and republish this page. It was made at ${commit || 'an unrecorded commit'}${b > 0 ? `, ${b} commit${b === 1 ? '' : 's'} behind ${D.pr?.headSha}` : ''}. Follow the 5k-pr-review skill's Update to latest steps.` });
+    try { localStorage.setItem(updateKey(what), JSON.stringify({ at: Date.now(), commit: commit || '' })); } catch (err) {}
+    btn.textContent = 'Update requested'; btn.title = 'Asked for; the page reloads when the agent republishes it';
+  } catch (err) { flash(err?.code === 'consent_required' || err?.code === 'forbidden' ? 'Sending not allowed' : "Couldn't send"); }
+});
 function thumbHtml(pv) {
   if (!pv?.thumb) return '';
   const [w, h] = pv.size || [];
   /* Drawn at a little over half its real size, so a small control stays small beside a whole panel. */
   const dims = w && h ? ` width="${w}" height="${h}" style="width:${Math.round(w * 0.55)}px"` : '';
-  return `<div class="node-thumb-box"><img class="node-thumb" src="${esc(pv.thumb)}"${dims} alt="" loading="lazy">${pv.thumbDark ? `<img class="node-thumb dk" src="${esc(pv.thumbDark)}"${dims} alt="" loading="lazy">` : ''}</div>`;
+  return `<div class="node-thumb-box"><img class="node-thumb" src="${esc(pv.thumb)}"${dims} alt="" loading="lazy">${pv.thumbDark ? `<img class="node-thumb dk" src="${esc(pv.thumbDark)}"${dims} alt="" loading="lazy">` : ''}</div><div class="node-fresh">${freshWords(pv.commit).html}</div>`;
 }
 function previewPane(it) {
   const pv = it.preview;
@@ -1581,9 +1655,11 @@ const PV_ITEMS = {};
 function statesPane(it) {
   PV_ITEMS[it.id] = it;
   const pv = it.preview, n = pv.states.length, st = pv.states[0];
-  const from = pv.source === 'catalog' ? `From the project's component catalog at ${esc(D.pr?.headSha || 'the scanned commit')}` : `The real component at ${esc(D.pr?.headSha || 'the scanned commit')}, against sample data`;
+  const at = esc(shortSha(D.scan?.previews) || D.pr?.headSha || 'the scanned commit');
+  const from = pv.source === 'catalog' ? `From the project's component catalog at ${at}` : `The real component at ${at}, against sample data`;
   const live = pv.live ? `<a href="${esc(pv.live)}" target="_blank" rel="noopener noreferrer">In the PR's preview ↗</a>` : '';
-  return `<div class="preview-bar"><span>${from}, in ${n} state${n > 1 ? 's' : ''}. Changes stay in this preview.</span>${live}<a href="${esc(previewSrc(stateUrl(pv, st)))}" target="_blank" rel="noopener noreferrer" data-pv-open style="margin-left:${live ? '12px' : 'auto'}">Open in a new tab ↗</a></div>
+  const fresh = `<div class="fresh-row"><span><b>Live preview</b>${freshHtml(D.scan?.previews, `the live preview of ${it.title}`)}</span>${pv.thumb ? `<span><b>Card screenshot</b>${freshHtml(pv.commit, `${it.title}'s card screenshot`)}</span>` : ''}</div>`;
+  return `<div class="preview-bar"><span>${from}, in ${n} state${n > 1 ? 's' : ''}. Changes stay in this preview.</span>${live}<a href="${esc(previewSrc(stateUrl(pv, st)))}" target="_blank" rel="noopener noreferrer" data-pv-open style="margin-left:${live ? '12px' : 'auto'}">Open in a new tab ↗</a></div>${fresh}
     <div class="pv-tabs" role="tablist" aria-label="States">${pv.states.map((x, i) => `<button class="pv-tab" role="tab" aria-selected="${i === 0}" data-pv-state="${i}" data-pv-item="${esc(it.id)}">${esc(x.title)}${x.status === 'new' ? '<span class="pill new">New</span>' : x.status === 'changed' ? '<span class="pill changed">Changed</span>' : ''}</button>`).join('')}</div>
     <iframe class="pv-stage" data-preview="${esc(stateUrl(pv, st, true))}" src="${esc(previewSrc(stateUrl(pv, st, true)))}" title="${esc(it.title)}, ${esc(st.title)}"></iframe>
     <div data-pv-code>${stateCodeHtml(pv, st)}</div>`;
