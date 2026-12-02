@@ -153,6 +153,20 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .rescan-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .rescan-btn:disabled { cursor: default; color: var(--muted); background: var(--node); }
 .rescan-btn.busy svg { animation: spin .9s linear infinite; }
+/* The rescan log: a dropdown under the button while a rescan is out, gone once it finishes. */
+.rescan-wrap { position: relative; display: inline-flex; align-items: stretch; }
+.rescan-wrap > .tb-btn { box-sizing: border-box; }
+.rescan-wrap .rescan-btn:not([hidden]) + .rescan-log-btn:not([hidden]) { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 4px 6px; }
+.rescan-wrap .rescan-btn:has(+ .rescan-log-btn:not([hidden])) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.rescan-log-btn { justify-content: center; }
+.rescan-log-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rescan-log-btn[aria-expanded="true"] { background: var(--hover); }
+.rescan-log { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: min(360px, calc(100vw - 32px)); background: var(--node); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px #0000001f; padding: 10px 12px; font-size: 13px; }
+.rescan-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rescan-log li { display: grid; grid-template-columns: auto 1fr; gap: 8px; line-height: 1.45; }
+.rescan-log time { font-family: var(--mono); font-size: 11.5px; color: var(--faint); padding-top: 1px; white-space: nowrap; }
+.rescan-log li.warn span { color: var(--changed); }
+.rescan-log .foot { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .rescan-btn.busy svg { animation-duration: 2.4s; } }
 .handoff { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 0 0 14px; }
@@ -204,6 +218,16 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .row .row-detail { grid-column: 2; color: var(--muted); font-size: 13px; }
 .media-card { display: grid; align-content: start; gap: 4px; background: var(--node); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
 .media-card img, .media-card video { width: 100%; border-radius: 6px; }
+/* A screenshot opens larger on click, fitted to the window. */
+.zoom-img { all: unset; display: block; cursor: zoom-in; border-radius: 6px; }
+.zoom-img:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lightbox { position: fixed; inset: 0; z-index: 10002; display: grid; place-items: center; padding: 24px 16px; background: #000000c4; cursor: zoom-out; }
+.lightbox figure { margin: 0; display: grid; gap: 10px; justify-items: center; max-width: 100%; max-height: 100%; }
+.lightbox img { max-width: min(96vw, 1600px); max-height: calc(100vh - 96px); width: auto; height: auto; object-fit: contain; border-radius: 8px; background: var(--node); box-shadow: 0 20px 60px #00000080; }
+.lightbox figcaption { color: #f2f2ee; font-size: 14px; line-height: 1.5; text-align: center; max-width: min(720px, 92vw); display: grid; gap: 2px; }
+.lightbox figcaption b { font-size: 15px; } .lightbox figcaption span { color: #d6d8d0; } .lightbox figcaption a { color: #b9c9ea; cursor: pointer; }
+.lightbox button { position: fixed; top: 14px; right: 16px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #ffffff26; color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+.lightbox button:hover { background: #ffffff40; }
 .media-card video { background: #000; aspect-ratio: 16 / 9; }
 .jump.media-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
 .callout { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
@@ -507,7 +531,7 @@ body.chat-resizing { cursor: col-resize; user-select: none; }
     <div class="tb-title"><span class="tb-chip" id="prNum"></span><h1 id="prTitle"></h1></div>
     <div class="tb-actions">
       <a class="tb-btn open-gh" id="prLink" target="_blank" rel="noopener noreferrer"><svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Open on GitHub ↗</a>
-      <button class="tb-btn rescan-btn" id="rescanBtn" hidden title="Ask the agent that built this canvas to rescan the PR and republish it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span></span></button>
+      <span class="rescan-wrap" id="rescanWrap" hidden><button class="tb-btn rescan-btn" id="rescanBtn" title="Ask the agent that built this canvas to rescan the PR and republish it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span></span></button><button class="tb-btn rescan-log-btn" id="rescanLogBtn" hidden aria-expanded="false" aria-controls="rescanLog" aria-label="Rescan log" title="What has happened so far"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="rescan-log" id="rescanLog" role="log" aria-live="polite" hidden></div></span>
       <button class="tb-btn chat-btn" id="chatBtn" aria-expanded="false" aria-controls="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A1.5 1.5 0 0 1 4 14.5z"/></svg><span>Chat</span></button>
       <div class="tb-menu-wrap">
         <button type="button" class="tb-more" id="moreBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" aria-label="More" title="More"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
@@ -663,6 +687,21 @@ function openAbout() {
   scrim.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
   $('[data-close]', scrim).focus();
 }
+/* Click a screenshot to see it larger, fitted to the window; a click anywhere or Escape closes it. */
+document.addEventListener('click', e => {
+  const btn = e.target.closest?.('[data-zoom]'); const img = btn && btn.querySelector('img'); if (!img) return;
+  const box = document.createElement('div'); box.className = 'lightbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', img.alt || 'Screenshot');
+  box.innerHTML = `<figure><img alt=""><figcaption></figcaption></figure><button type="button" aria-label="Close">×</button>`;
+  $('img', box).src = img.currentSrc || img.src; $('img', box).alt = img.alt;
+  // Everything the card says goes with the screenshot, so the reader needn't close it to read the card.
+  const cap = $('figcaption', box), url = btn.dataset.zoomUrl || '';
+  cap.innerHTML = `<b></b>${btn.dataset.zoomDetail ? '<span></span>' : ''}${/^https:\/\//.test(url) ? '<a target="_blank" rel="noopener noreferrer">Open ↗</a>' : ''}`;
+  $('b', cap).textContent = img.alt; if ($('span', cap)) $('span', cap).textContent = btn.dataset.zoomDetail; if ($('a', cap)) $('a', cap).href = url;
+  const close = () => { box.remove(); btn.focus(); };
+  box.addEventListener('click', ev => { if (!ev.target.closest('a')) close(); });
+  box.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } });
+  document.body.append(box); $('button', box).focus();
+});
 function slug(t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'persona'; }
 function currentSection() { const id = (location.hash || '').slice(1); return views[id] ? id : (D.database ? 'database' : 'overview'); }
 function redrawOverview() { if (currentSection() !== 'overview') return; const doc = $('#main .doc'); if (doc) doc.outerHTML = overviewHtml(); }
@@ -835,11 +874,15 @@ $('#prNum').textContent = `${pr.repo.split('/')[1]} #${pr.number}`;
 $('#prTitle').textContent = pr.title;
 $('#prLink').href = pr.url;
 /* Rescan asks the agent that built this canvas, through a comment on the PR title, to rebuild the snapshot at
-   the PR's latest head and republish. It shows only where this page can send comments. While a request is
-   out, the icon spins, across reloads, until the page loads a version rendered after the request; it gives
-   up after half an hour. */
+   the PR's latest head and republish. It shows only where this page can send comments. While a rescan is out
+   the button spins and a dropdown under it logs what has happened: when it was asked for, when the agent
+   started and each step it published (D.rescan.log, written by scan.py started and progress), or that no
+   agent has started after a minute. The request survives reloads; the rescan ends, and its log goes away,
+   when the page loads a version rendered after the request that isn't still marked running. A request gives
+   up after half an hour, a running mark after an hour. */
 {
-  const btn = $('#rescanBtn'), label = $('span', btn), idle = `Rescan #${pr.number}`, idleTitle = 'Ask the agent that built this canvas to rescan the PR and republish it';
+  const wrap = $('#rescanWrap'), btn = $('#rescanBtn'), label = $('span', btn), logBtn = $('#rescanLogBtn'), logBox = $('#rescanLog');
+  const idle = `Rescan #${pr.number}`, idleTitle = 'Ask the agent that built this canvas to rescan the PR and republish it';
   const ICON_RESCAN = btn.querySelector('svg').outerHTML;
   const ICON_SPIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>';
   const pendingKey = `5k-pr-review-rescan:${pr.repo}#${pr.number}`;
@@ -847,15 +890,39 @@ $('#prLink').href = pr.url;
   const setPending = v => { try { v ? localStorage.setItem(pendingKey, JSON.stringify(v)) : localStorage.removeItem(pendingKey); } catch (e) {} };
   const say = (text, title) => { label.textContent = text; btn.title = title; };
   const busy = on => { btn.classList.toggle('busy', on); btn.querySelector('svg').outerHTML = on ? ICON_SPIN : ICON_RESCAN; btn.disabled = on; };
-  label.textContent = idle;
-  const pending = readPending();
-  if (pending) {
-    const rendered = Date.parse(D.renderedAt || '') || 0;
-    if (rendered > pending.at) { setPending(null); say('Rescanned', `Rebuilt at ${pr.headSha}.`); setTimeout(() => say(idle, idleTitle), 4000); }
-    else if (Date.now() - pending.at < 30 * 60 * 1000) { busy(true); say('Rescanning…', 'The agent is rebuilding this canvas. It reloads when the new version is published.'); }
-    else setPending(null);
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  const WAIT = 60 * 1000;
+  const running = D.rescan && D.rescan.status === 'running' && Date.now() - (Date.parse(D.rescan.startedAt || '') || 0) < 60 * 60 * 1000 ? D.rescan : null;
+  let pending = readPending();
+  const rendered = Date.parse(D.renderedAt || '') || 0;
+  if (pending && !running && (rendered > pending.at || Date.now() - pending.at > 30 * 60 * 1000)) {
+    const done = rendered > pending.at; setPending(null); pending = null;
+    if (done) { say('Rescanned', `Rebuilt at ${pr.headSha}.`); setTimeout(() => say(idle, idleTitle), 4000); }
   }
-  setTimeout(() => capability('comments').then(c => { if (c) btn.hidden = false; }));
+  let ticker = 0;
+  const entries = () => {
+    const out = [];
+    if (pending) out.push({ at: pending.at, text: 'Rescan requested.' });
+    for (const e of (running && running.log) || []) out.push({ at: Date.parse(e.at) || 0, text: e.text });
+    if (running && !(running.log || []).length) out.push({ at: Date.parse(running.startedAt) || 0, text: 'The agent started.' });
+    if (pending && !running && Date.now() - pending.at >= WAIT)
+      out.push({ at: pending.at + WAIT, warn: true, text: 'No agent has started after a minute. One busy with other work starts when it finishes; if no session is watching this page, none will.' });
+    return out.sort((a, b) => a.at - b.at);
+  };
+  const draw = () => {
+    const out = !!(pending || running);
+    busy(out); logBtn.hidden = !out;
+    if (!out) { logBox.hidden = true; logBtn.setAttribute('aria-expanded', 'false'); clearInterval(ticker); ticker = 0; return; }
+    if (!label.textContent.startsWith('Rescanned')) say('Rescanning…', 'A rescan is under way; open the log beside this button to see what has happened.');
+    logBox.innerHTML = `<ol>${entries().map(e => `<li${e.warn ? ' class="warn"' : ''}><time>${esc(clock(e.at))}</time><span>${esc(e.text)}</span></li>`).join('')}</ol><p class="foot">The page reloads when the agent publishes a step or the new version.</p>`;
+    if (!ticker) ticker = setInterval(draw, 10 * 1000);
+  };
+  label.textContent = idle;
+  draw();
+  logBtn.addEventListener('click', () => { const open = logBox.hidden; logBox.hidden = !open; logBtn.setAttribute('aria-expanded', String(open)); });
+  document.addEventListener('click', e => { if (!logBox.hidden && !wrap.contains(e.target)) { logBox.hidden = true; logBtn.setAttribute('aria-expanded', 'false'); } });
+  wrap.addEventListener('keydown', e => { if (e.key === 'Escape' && !logBox.hidden) { e.stopPropagation(); logBox.hidden = true; logBtn.setAttribute('aria-expanded', 'false'); logBtn.focus(); } });
+  setTimeout(() => capability('comments').then(c => { if (c) wrap.hidden = false; }));
   btn.addEventListener('click', async () => {
     const c = await capability('comments'); if (!c || btn.disabled) return;
     let state = 'off'; try { state = await c.canSendToClaude(); } catch (e) {}
@@ -866,9 +933,9 @@ $('#prLink').href = pr.url;
     busy(true); say('Sending…', '');
     try {
       const anchor = await c.anchorFor($('#prTitle'));
-      await c.sendToClaude({ anchor, text: `Rescan #${pr.number}: fetch the PR's latest head, rebuild this canvas's snapshot at it, and republish this page. This version shows ${pr.headSha}.` });
-      setPending({ at: Date.now() });
-      say('Rescanning…', 'The agent is rebuilding this canvas. It reloads when the new version is published, and the agent replies in a comment on the PR title.');
+      await c.sendToClaude({ anchor, text: `Rescan #${pr.number}: follow the 5k-pr-review skill's Rescan steps to rebuild this canvas at the PR's latest head, redoing only what changed since ${pr.headSha}, and republish this page.` });
+      pending = { at: Date.now() }; setPending(pending); draw();
+      logBox.hidden = false; logBtn.setAttribute('aria-expanded', 'true');
     } catch (e) {
       busy(false);
       say(e?.code === 'consent_required' || e?.code === 'forbidden' ? 'Sending not allowed' : "Couldn't send", 'The request was not sent.');
@@ -1370,7 +1437,7 @@ const views = {
     const groups = [['preview', 'Preview'], ['video', 'Videos'], ['image', 'Screenshots'], ['link', 'Links']]
       .map(([kind, title]) => [title, (m.items || []).filter(i => (MEDIA_KINDS.includes(i.kind) ? i.kind : 'link') === kind)]).filter(([, items]) => items.length);
     const open = i => i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : '';
-    const card = i => `<div class="media-card">${i.kind === 'image' && i.src ? `<img src="${esc(i.src)}" alt="${esc(i.title)}">`
+    const card = i => `<div class="media-card">${i.kind === 'image' && i.src ? `<button type="button" class="zoom-img" data-zoom data-zoom-detail="${esc(i.detail || '')}" data-zoom-url="${esc(i.url || '')}" title="Show larger"><img src="${esc(i.src)}" alt="${esc(i.title)}"></button>`
       : i.kind === 'video' && (i.src || i.url) ? `<video src="${esc(i.src || i.url)}" controls playsinline preload="metadata"${i.poster ? ` poster="${esc(i.poster)}"` : ''} onerror="this.remove()"></video>` : ''}<b>${esc(i.title)}</b><span class="sub">${esc(i.detail || '')}</span>${open(i)}</div>`;
     $('#main').innerHTML = `<div class="doc"><div class="doc-inner"><h1>Demos</h1>${m.note ? `<p class="sub">${esc(m.note)}</p>` : ''}
       ${groups.map(([title, items]) => `<section><h2>${title}</h2><div class="jump${title === 'Videos' ? ' media-wide' : ''}">${items.map(card).join('')}</div></section>`).join('')}</div></div>`;
@@ -1517,17 +1584,23 @@ function fitStage(f) {
   fit(); setTimeout(fit, 400); setTimeout(fit, 1200); setTimeout(fit, 2500);
   try {
     const w = f.contentWindow;
-    new w.MutationObserver(() => { w.cancelAnimationFrame(f._fit); f._fit = w.requestAnimationFrame(fit); })
-      .observe(f.contentDocument.body, { childList: true, subtree: true, attributes: true });
+    // A menu or dialog that opens animates in for a moment, so measure again once it has settled.
+    const again = () => { w.cancelAnimationFrame(f._fit); f._fit = w.requestAnimationFrame(fit); clearTimeout(f._fitLate); f._fitLate = setTimeout(fit, 350); };
+    new w.MutationObserver(again).observe(f.contentDocument.body, { childList: true, subtree: true, attributes: true });
+    w.addEventListener('animationend', again, true); w.addEventListener('transitionend', again, true);
   } catch (e) { /* a frame on another origin keeps its first height */ }
 }
-/* Menus, lists and dialogs float outside the page's flow, so the frame grows to their full length while one is open. */
+/* Menus, lists and dialogs float outside the page's flow, so the frame grows to their full length while one is open.
+   A dialog fixed to the frame's own window sits centered in it and shrinks to fit it, so its top says nothing
+   about the room it needs: it gets its full length plus a margin above and below, whatever the frame's height now. */
 function overlayBottom(d) {
   let bottom = 0;
+  const w = d.defaultView;
   d.querySelectorAll('[data-radix-popper-content-wrapper], [role="listbox"], [role="menu"], [role="dialog"]').forEach(el => {
     const r = el.getBoundingClientRect(); if (!r.height) return;
     const full = Math.max(r.height, el.scrollHeight, ...[...el.children].map(c => c.scrollHeight));
-    bottom = Math.max(bottom, r.top + d.defaultView.scrollY + full + 12);
+    const fixed = el.getAttribute('role') === 'dialog' && w.getComputedStyle(el).position === 'fixed';
+    bottom = Math.max(bottom, fixed ? full + 48 : r.top + w.scrollY + full + 12);
   });
   return Math.ceil(bottom);
 }
@@ -1672,7 +1745,8 @@ async function capability(name) {
   if (!(name in caps)) caps[name] = Promise.resolve(window.claude?.use?.(name) ?? null).catch(() => null);
   return caps[name];
 }
-function snapshotForAsk() { return JSON.stringify(D, (k, v) => (k === 'src' && typeof v === 'string' && v.startsWith('data:')) ? '[image]' : v); }
+// Leave embedded images and the publish's file hashes (scan.published) out of what Claude reads: they are large and say nothing about the PR.
+function snapshotForAsk() { return JSON.stringify(D, function (k, v) { return ((k === 'src' || k === 'poster') && typeof v === 'string' && v.startsWith('data:')) ? '[image]' : (k === 'published' && this === D.scan) ? undefined : v; }); }
 function askSection() {
   const a = askRange?.commonAncestorContainer, el = a?.nodeType === 1 ? a : a?.parentElement, w = el?.closest('.win');
   return w ? `the "${w.getAttribute('aria-label')}" window` : `the ${currentSection()} section`;
