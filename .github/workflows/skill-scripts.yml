@@ -66,10 +66,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Test the duplicates step in temporary Git repositories
+      - name: Test scan.py in temporary folders and Git repositories
         run: |
           python3 --version
-          python3 skills/src/stacks/5k/skills/5k-pr-review/tests/test_duplicates.py
+          for test in skills/src/stacks/5k/skills/5k-pr-review/tests/test_*.py; do
+            python3 "$test"
+          done
   # The 5k pages share one shell, skills/src/stacks/5k/shared/5k-shell/5k-shell.css; each built skill carries a copy.
   shell-5k:
     name: 5k shell

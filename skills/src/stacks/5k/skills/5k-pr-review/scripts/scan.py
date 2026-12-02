@@ -798,10 +798,12 @@ def cmd_publish(o):
     snap = json.loads(Path(o.snapshot).read_text())
     scan = snap.setdefault("scan", {})
     before = scan.get("published") or {}
-    now = {}
+    now, escaped = {}, {}
     for f in sorted(root.rglob("*")):
         rel = f.relative_to(root).as_posix()
         if f.is_file() and rel != "index.html" and not any(part.startswith(".") for part in f.relative_to(root).parts):
+            if n := escape_replacement_chars(f, write=not o.dry_run):
+                escaped[rel] = n
             now[rel] = hashlib.sha256(f.read_bytes()).hexdigest()[:16]
     files = {p: str(root / p) for p, h in now.items() if before.get(p) != h}
     files.update({p: None for p in before if p not in now})
@@ -810,7 +812,28 @@ def cmd_publish(o):
         snap.pop("rescan", None)
         Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
     print(json.dumps({"send": len([v for v in files.values() if v]), "remove": len([v for v in files.values() if v is None]),
-                      "unchanged": len(now) - len([p for p in files if p in now]), "firstPublish": not before, "files": files}, indent=1))
+                      "unchanged": len(now) - len([p for p in files if p in now]), "firstPublish": not before,
+                      **({"escaped": escaped} if escaped else {}), "files": files}, indent=1))
+
+
+# How each kind of text file spells U+FFFD as an escape that means the same character.
+FFFD_ESCAPES = {".js": "\\uFFFD", ".mjs": "\\uFFFD", ".cjs": "\\uFFFD", ".json": "\\uFFFD", ".css": "\\FFFD "}
+
+
+def escape_replacement_chars(f, write=True):
+    """Rewrite each literal U+FFFD in a built script, stylesheet or JSON file as an escape, and return how many.
+    The Artifact tool refuses a file holding U+FFFD, the mark of a botched decode, but bundlers emit it
+    legitimately, such as in a sanitizer's replacement string. In valid JavaScript or JSON it can sit only
+    inside a string, template, regex or comment, where the escape means the same character. With write false,
+    only counts them."""
+    esc = FFFD_ESCAPES.get(f.suffix)
+    if esc is None:
+        return 0
+    data = f.read_bytes()
+    n = data.count("\ufffd".encode())
+    if n and write:
+        f.write_bytes(data.replace("\ufffd".encode(), esc.encode()))
+    return n
 
 
 # ---- components -----------------------------------------------------------------------------------------
