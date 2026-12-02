@@ -1,0 +1,3 @@
+summary: Design principles now flag definitions a PR repeats, such as copies of one style that drifted, from a new scan.py duplicates step.
+skills:
+  skills/5k-pr-review: minor
