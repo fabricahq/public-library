@@ -11,6 +11,8 @@ attribution:
 
 ## Use Link for navigation users can open, and redirect in the router
 
+### Overview
+
 Render navigation the user triggers directly as a `<Link>`.
 Use `useNavigate` only for navigation that follows an action, such as after a form submits, and redirect with `beforeLoad` or `<Navigate>` rather than an Effect.
 

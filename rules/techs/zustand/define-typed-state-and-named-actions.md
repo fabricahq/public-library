@@ -8,6 +8,8 @@ tags: "zustand, typescript, actions, invariants"
 
 ## Define typed state and named actions
 
+### Overview
+
 Type each store as its state plus named actions, and change state only through those actions.
 Each action should express one domain operation and keep related fields consistent.
 

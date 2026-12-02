@@ -13,6 +13,8 @@ attribution:
 
 ## Avoid unnecessary Effects
 
+### Overview
+
 Use an Effect only to synchronize with a system outside React, such as a subscription, a timer, a network connection, or an imperative widget.
 Compute derived values during render, and run logic caused by a user action in that action's event handler.
 

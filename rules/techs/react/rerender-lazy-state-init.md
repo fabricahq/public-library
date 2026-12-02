@@ -11,6 +11,8 @@ attribution:
 
 ## Initialize expensive state lazily
 
+### Overview
+
 When the initial state comes from a computation, pass a function to `useState`, such as `useState(() => buildIndex(items))`, instead of the computed value.
 
 ### Implementation

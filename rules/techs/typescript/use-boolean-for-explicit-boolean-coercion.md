@@ -8,6 +8,8 @@ tags: "typescript, booleans, readability, conventions"
 
 ## Use Boolean() for explicit boolean coercion
 
+### Overview
+
 When code intentionally converts a value to a boolean from its truthiness, write `Boolean(value)` instead of `!!value`.
 When the condition has a specific meaning, such as "present" or "non-empty", write that comparison instead of coercing.
 

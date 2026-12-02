@@ -11,6 +11,8 @@ attribution:
 
 ## Keep dynamic import and file paths statically analyzable
 
+### Overview
+
 When code chooses among modules or files at runtime, list each possible path literally, such as in a map of import functions, instead of computing the path from a variable.
 
 ### Implementation

@@ -11,6 +11,8 @@ attribution:
 
 ## Use one array type syntax
 
+### Overview
+
 Write array types with the generic syntax, `Array<T>` and `ReadonlyArray<T>`, and enforce it with a lint rule.
 
 ### Implementation

@@ -11,6 +11,8 @@ attribution:
 
 ## Pass the query's AbortSignal to the request
 
+### Overview
+
 Pass the `signal` that TanStack Query gives the query function to the underlying request, such as `fetch` or an HTTP client, so obsolete requests are aborted.
 
 ### Implementation

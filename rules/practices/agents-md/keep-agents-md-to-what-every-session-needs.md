@@ -13,6 +13,8 @@ attribution:
 
 ## Keep AGENTS.md to what almost every session needs and can't see
 
+### Overview
+
 Put an entry in an always-loaded agent instruction file only when almost every agent session in that directory needs it and the agent can't get it quickly from the code, or when breaking it would be costly.
 For anything an existing file, command, or test already states, write a pointer to that owner instead of a copy.
 

@@ -11,6 +11,8 @@ attribution:
 
 ## Generate service types from their contracts
 
+### Overview
+
 Generate TypeScript types from each external service's machine-readable contract, such as an OpenAPI document, GraphQL schema, or database schema, instead of writing them by hand.
 
 ### Implementation

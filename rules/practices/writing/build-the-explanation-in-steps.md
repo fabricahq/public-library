@@ -13,7 +13,13 @@ attribution:
 
 ## Build the explanation in steps
 
-Start from what the intended reader already knows and supply each premise before relying on it. For an unfamiliar mechanism, walk through a concrete case, explain why the result follows, and then state the broader lesson. Define a term when the reader first needs it; carry the same example forward when it helps them follow the chain.
+### Overview
+
+Start from what the intended reader already knows and supply each premise before relying on it.
+
+### Implementation
+
+For an unfamiliar mechanism, walk through a concrete case, explain why the result follows, and then state the broader lesson. Define a term when the reader first needs it; carry the same example forward when it helps them follow the chain.
 
 A roadmap tells the reader where the piece is going. This rule governs the reasoning inside that route: each conclusion must follow from something the reader has already been shown or can reasonably be expected to know.
 

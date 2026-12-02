@@ -11,13 +11,16 @@ attribution:
 
 ## Give exported TypeScript interfaces and non-obvious functions doc comments stating their intent
 
-A doc comment carries what a reader needs that the name, types, and code don't already say.
-Give every exported function, class, method, type, and component a TSDoc comment that states its intent: what it accomplishes for its caller, not how.
-Add what callers can rely on beyond the name and signature, such as ordering, case, locale, units, mutation, empty input, cancellation, atomicity, and failure modes, and document every guarantee callers depend on.
+### Overview
+
+Give every exported function, class, method, type, and component a TSDoc comment that states its intent: what it accomplishes for its caller, not how, and every guarantee callers depend on.
 Give an unexported function or method the same kind of comment when its intent or constraints aren't apparent from its name and signature.
-Inline callbacks, such as the function passed to `map` or an event handler written in place, need none.
 
 ### Implementation
+
+A doc comment carries what a reader needs that the name, types, and code don't already say.
+Add what callers can rely on beyond the name and signature, such as ordering, case, locale, units, mutation, empty input, cancellation, atomicity, and failure modes, and document every guarantee callers depend on.
+Inline callbacks, such as the function passed to `map` or an event handler written in place, need none.
 
 - **Intent, not filler:** a comment that restates the name fails, such as `/** Parses rows. */` on `parseRows`.
   Say what the caller gets that the name doesn't.

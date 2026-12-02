@@ -8,12 +8,15 @@ tags: "go, comments, structs, invariants, domain"
 
 ## Define every domain field, and comment other struct fields whose meaning the type does not show
 
-In domain types, give every field a one-sentence comment defining what the term means in this domain, including units, scope, and lifecycle when they apply.
-Fields like `Status` or `Balance` look self-describing but rarely are.
-When the field's type is a reusable domain type, such as `Money` or `InvoiceStatus`, that type's doc comment owns the shared meaning: the field's comment states only its particular role or extra constraints.
+### Overview
+
+In domain types, give every field a one-sentence comment defining what the term means in this domain, including units, scope, and lifecycle when they apply; when the field's type is a reusable domain type, the comment states only the field's role and extra constraints.
 Outside domain types, comment a field only when its meaning includes a durable fact that its name and type cannot express, and skip fields whose name and type already say everything.
 
 ### Implementation
+
+Fields like `Status` or `Balance` look self-describing but rarely are.
+When the field's type is a reusable domain type, such as `Money` or `InvoiceStatus`, that type's doc comment owns the shared meaning: the field's comment states only its particular role or extra constraints.
 
 Put a short comment after the field on the same line when it fits within the line length the project uses; otherwise put it on the line above.
 

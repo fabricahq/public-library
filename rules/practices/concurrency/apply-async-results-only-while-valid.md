@@ -8,6 +8,8 @@ tags: "concurrency, async, ordering, lifecycle, caches"
 
 ## Apply asynchronous results only while they remain valid
 
+### Overview
+
 Apply an asynchronous result only while it still belongs to the intended owner and is permitted to update the destination state under the operation's contract.
 Enforce this at every path that can publish a result, including background reads and cache updates.
 

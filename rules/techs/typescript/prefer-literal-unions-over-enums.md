@@ -11,6 +11,8 @@ attribution:
 
 ## Prefer literal unions over enums
 
+### Overview
+
 Represent a fixed set of values with a union of string literals.
 When code also needs the values at runtime, derive the union from an `as const` array or object.
 

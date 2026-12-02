@@ -11,6 +11,8 @@ attribution:
 
 ## Invalidate or update every query a mutation changes
 
+### Overview
+
 After a mutation succeeds, invalidate every cached query whose data it may have changed, or write the server's response into the cache when it contains the complete new value.
 Use the narrowest key prefix that still covers every affected query.
 

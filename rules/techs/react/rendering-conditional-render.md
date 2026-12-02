@@ -11,6 +11,8 @@ attribution:
 
 ## Use a boolean condition for conditional rendering
 
+### Overview
+
 When the left side of `&&` in JSX is not a boolean, turn it into one, such as `count > 0`, or use a ternary that returns `null`.
 
 ### Implementation

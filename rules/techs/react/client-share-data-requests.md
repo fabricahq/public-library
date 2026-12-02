@@ -11,6 +11,8 @@ attribution:
 
 ## Share client data requests through a caching data layer
 
+### Overview
+
 Fetch server data in client components through a caching data library, such as TanStack Query or SWR, keyed by the resource, instead of fetching in each component's Effect.
 
 ### Implementation

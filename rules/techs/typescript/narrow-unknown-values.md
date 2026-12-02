@@ -9,6 +9,8 @@ attribution: [{"url":"https://github.com/mkosir/typescript-style-guide/blob/86be
 
 ## Narrow unknown values before use
 
+### Overview
+
 Type data whose shape has not been established as `unknown`, then validate it at runtime before reading its properties or assigning it to a narrower type.
 
 ### Implementation

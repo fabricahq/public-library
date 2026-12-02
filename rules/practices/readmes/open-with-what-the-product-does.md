@@ -8,6 +8,8 @@ tags: "documentation, readme"
 
 ## Open with what the product does for the reader
 
+### Overview
+
 Open the README by saying, in plain words, what the reader gets from the product, what it works on, and which part of the job it takes off their hands.
 Put nothing before that description that assumes the reader already knows the product, such as install steps, notices, pointers to the documentation, or tables.
 

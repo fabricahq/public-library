@@ -9,6 +9,8 @@ attribution: [{"url":"https://github.com/mkosir/typescript-style-guide/blob/86be
 
 ## Test observable behavior
 
+### Overview
+
 Test the behavior a unit exposes to its callers or users, not the private steps that implement it.
 Arrange a controlled starting state, perform the behavior through the interface callers use, and assert the results that establish it.
 

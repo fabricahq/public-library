@@ -11,6 +11,8 @@ attribution:
 
 ## Create explicit component variants instead of boolean mode props
 
+### Overview
+
 When boolean props select different modes of a component, create a separate component for each mode that composes shared parts.
 
 ### Implementation

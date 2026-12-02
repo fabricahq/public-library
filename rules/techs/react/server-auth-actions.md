@@ -11,6 +11,8 @@ attribution:
 
 ## Authenticate and authorize inside every Server Action
 
+### Overview
+
 Treat each Server Action as a public endpoint.
 Inside the action itself, verify who the caller is, validate the input, and check that the caller may perform this operation on this data.
 

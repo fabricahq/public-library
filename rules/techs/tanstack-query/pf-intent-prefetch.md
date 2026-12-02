@@ -11,6 +11,8 @@ attribution:
 
 ## Prefetch likely next data on user intent
 
+### Overview
+
 When a user signals that they are about to open a screen, such as hovering or focusing its link, prefetch that screen's queries with `queryClient.prefetchQuery`.
 
 ### Implementation

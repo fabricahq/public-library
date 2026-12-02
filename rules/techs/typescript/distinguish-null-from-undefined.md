@@ -11,6 +11,8 @@ attribution:
 
 ## Distinguish null from undefined
 
+### Overview
+
 Use `null` for a value that is deliberately empty, and `undefined`, or an omitted property, for a value that was not provided.
 
 ### Implementation

@@ -11,6 +11,8 @@ attribution:
 
 ## Suppress only expected hydration mismatches
 
+### Overview
+
 When an element's text or attribute intentionally differs between server and client, add `suppressHydrationWarning` to that element only.
 Fix every other mismatch at its source.
 

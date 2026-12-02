@@ -11,6 +11,8 @@ attribution:
 
 ## Run focused tests while iterating, and the full suite before finishing
 
+### Overview
+
 While changing a behavior, run the smallest set of tests that exercises it, such as one test file or one named test.
 Before declaring the change complete, run the project's full checks and test suite.
 

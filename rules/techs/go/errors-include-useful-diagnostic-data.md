@@ -8,6 +8,8 @@ tags: "go, errors, diagnostics, logging"
 
 ## Add operation and identifier context to errors at boundaries
 
+### Overview
+
 When an error crosses a package, persistence, network, filesystem, or parsing boundary, wrap it with the operation that failed and the stable identifiers involved.
 
 ### Implementation

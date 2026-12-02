@@ -11,6 +11,8 @@ attribution:
 
 ## Prefetch on the server and hydrate the query cache
 
+### Overview
+
 When a page is server-rendered, prefetch its queries into a `QueryClient` created for that request, dehydrate the cache, and hydrate it on the client, so components read the same cached data with no second fetch.
 
 ### Implementation

@@ -15,7 +15,11 @@ attribution:
 
 ## Give the reader a map, then follow it
 
-Structure a long piece so the reader always knows where they are:
+### Overview
+
+Structure a long piece so the reader always knows where they are: open with the problem, preview the route, name what each section contributes in its heading, and close by resolving the opening question.
+
+### Implementation
 
 1. **Opening:** Establish the problem, question, or experience and why it matters to the intended reader. A concrete observation can do this without a dramatic claim.
 2. **Map:** For a piece with several independent points, preview them before the detailed argument, in a sentence or list. For an investigation or story, establish the question and let each section lead to the next discovery.

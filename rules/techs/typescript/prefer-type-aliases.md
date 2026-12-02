@@ -11,6 +11,8 @@ attribution:
 
 ## Prefer type aliases over interfaces
 
+### Overview
+
 Declare types with `type` by default.
 Use `interface` only when you need declaration merging, such as extending a third-party library's or a global type.
 

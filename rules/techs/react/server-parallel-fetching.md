@@ -11,6 +11,8 @@ attribution:
 
 ## Compose independent server data fetches as siblings
 
+### Overview
+
 When sections of a server-rendered page need independent data, give each section its own async Server Component and render them as siblings, instead of awaiting one section's data in a parent that renders the other.
 
 ### Implementation

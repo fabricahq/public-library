@@ -11,6 +11,8 @@ attribution:
 
 ## Organize code by feature
 
+### Overview
+
 Group files by the feature they belong to, and keep code as close as possible to where it is used.
 Move code to a shared location only when a second feature uses it.
 

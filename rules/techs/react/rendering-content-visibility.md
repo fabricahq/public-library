@@ -11,6 +11,8 @@ attribution:
 
 ## Skip off-screen rendering work in long lists
 
+### Overview
+
 For long lists whose items are mostly off screen, apply `content-visibility: auto` with a `contain-intrinsic-size` estimate to each item, so the browser skips layout and paint for items outside the viewport.
 
 ### Implementation

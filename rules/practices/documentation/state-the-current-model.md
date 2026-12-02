@@ -8,6 +8,8 @@ tags: "documentation, agents-md, comments"
 
 ## State the current model and its reasons, not how it got there
 
+### Overview
+
 Write guidance as what is true now and why it holds.
 Leave out when it was decided, what it replaced, and how the discussion went: version control, pull requests, and architecture decision records own that history.
 

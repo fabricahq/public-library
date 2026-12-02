@@ -8,6 +8,8 @@ tags: "react, testing, e2e, test-ids"
 
 ## Give repeated and persistent surfaces stable test ids
 
+### Overview
+
 Give the container element of each repeated, data-backed, or persistent surface a stable `data-testid` when you author the component.
 Tests scope to that container by test id, then find controls inside it by role and accessible name.
 

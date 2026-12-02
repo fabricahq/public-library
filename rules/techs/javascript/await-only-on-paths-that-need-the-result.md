@@ -11,6 +11,8 @@ attribution:
 
 ## Await only on paths that need the result
 
+### Overview
+
 Move an `await` into the branch that uses its result, and check cheap synchronous conditions before awaiting a remote value that is combined with them.
 
 ### Implementation

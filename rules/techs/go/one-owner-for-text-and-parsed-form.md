@@ -8,11 +8,14 @@ tags: "go, types, parsing, invariants"
 
 ## Give text and its parsed form one owner
 
+### Overview
+
 When a value is written as text, give its text and parsed form one owner that keeps them consistent.
 Don't store the text and its parsed form in two fields that every writer must keep in step.
-Prefer a value type whose only constructor parses the text; for a value used in one place, a text field with one parsing method is enough.
 
 ### Implementation
+
+Prefer a value type whose only constructor parses the text; for a value used in one place, a text field with one parsing method is enough.
 
 Use a value type when the value crosses a package boundary or several structs carry the same kind of text:
 

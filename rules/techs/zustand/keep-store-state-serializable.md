@@ -8,6 +8,8 @@ tags: "zustand, state, serialization, persistence"
 
 ## Keep store state serializable
 
+### Overview
+
 Store plain data in Zustand: strings, numbers, booleans, `null`, arrays, and plain objects.
 Keep DOM nodes, sockets, timers, promises, abort controllers, and other runtime resources in the code that owns their lifetime.
 

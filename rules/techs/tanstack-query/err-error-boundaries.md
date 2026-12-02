@@ -11,6 +11,8 @@ attribution:
 
 ## Reset query errors when an error boundary retries
 
+### Overview
+
 When query errors are shown by a React error boundary, wire the boundary's reset to TanStack Query's error reset, using `QueryErrorResetBoundary` or `useQueryErrorResetBoundary`.
 
 ### Implementation

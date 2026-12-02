@@ -11,11 +11,13 @@ attribution:
 
 ## Defer non-critical browser work to idle time
 
+### Overview
+
 Run work your code does that the user is not waiting for in idle time after the browser paints the response.
 
-This rule covers work your own code runs. It does not govern when a third-party script loads; the rule "Load measurement scripts the way their vendors document" covers analytics and monitoring scripts.
-
 ### Implementation
+
+This rule covers work your own code runs. It does not govern when a third-party script loads; the rule "Load measurement scripts the way their vendors document" covers analytics and monitoring scripts.
 
 - After an interaction, schedule the work with `requestIdleCallback`.
 - During page load, wait for the `load` event and the next animation frame before calling `requestIdleCallback`. Before the first paint, the browser can be idle while it waits for resources, so `requestIdleCallback` alone can run the work before anything is on screen. An animation frame callback runs just before that frame renders, so an idle callback or timer requested from it runs after the render.
