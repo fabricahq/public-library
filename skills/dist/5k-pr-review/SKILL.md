@@ -6,6 +6,7 @@ metadata:
   display-name: 5k-pr-review
   short-description: Review the big picture of a pull request
   default-prompt: Use $5k-pr-review to show me the big picture of this pull request.
+  trailguide-stack: "5k"
 ---
 
 # 5k-pr-review

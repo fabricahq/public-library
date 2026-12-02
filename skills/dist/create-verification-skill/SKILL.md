@@ -4,6 +4,7 @@ description: "Generate a project-local verification skill that drives your app t
 disable-model-invocation: true
 metadata:
   trailguide-skill-type: playbook
+  trailguide-forked-from: "https://github.com/cursor/plugins.git//pstack/skills/create-verification-skill@699e1e7488c53c05ca13409f40da83cd37682091"
 ---
 
 # Create a verification skill

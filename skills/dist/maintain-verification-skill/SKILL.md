@@ -4,6 +4,7 @@ description: "Periodic pass that keeps a project's verification skill and featur
 disable-model-invocation: true
 metadata:
   trailguide-skill-type: playbook
+  trailguide-forked-from: "https://github.com/cursor/plugins.git//pstack/skills/maintain-verification-skill@699e1e7488c53c05ca13409f40da83cd37682091"
 ---
 
 # Maintain a verification skill

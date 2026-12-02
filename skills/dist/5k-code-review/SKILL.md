@@ -6,6 +6,7 @@ metadata:
   display-name: 5k-code-review
   short-description: Run a panel of focused reviewers on a change and synthesize their findings
   default-prompt: Use $5k-code-review to review this branch with the expert panel.
+  trailguide-stack: "5k"
 ---
 
 # 5k-code-review

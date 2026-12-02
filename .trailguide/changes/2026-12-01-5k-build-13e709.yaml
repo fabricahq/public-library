@@ -1,0 +1,3 @@
+summary: Names the pstack principles it uses by their IDs in the pstack folder source, such as pstack:skills/principle-prove-it-works; installs the same skills, and needs Trail Guide 0.13.0 or later.
+skills:
+  skills/5k-build: patch

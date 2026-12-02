@@ -309,6 +309,8 @@ These stand alone. The 5k skills use the first three, and you can install any of
 
 `5k-build` calls seven principles from [pstack](https://github.com/cursor/plugins/tree/main/pstack), Lauren Tan's skill collection, and they install only with it: `principle-attack-the-premise`, `principle-build-the-lever`, `principle-fix-root-causes`, `principle-guard-the-context-window`, `principle-never-block-on-the-human`, `principle-prove-it-works`, and `principle-sequence-verifiable-units`. The library pins them, and `correct`, to a pstack commit it has reviewed, and moves the pin only in a new library release.
 
+From library release 16 on, the library takes pstack's skills from the `pstack` folder of `cursor/plugins`, so their IDs no longer repeat the folder name. If your project names `fabrica:pstack:pstack/skills/correct` in its configuration, change it to `fabrica:pstack:skills/correct`.
+
 The two verification skills are also adapted from the pinned pstack source. Both are recommended and can be selected independently. Neither calls a fixed skill: creation offers maintenance as a later task, while maintenance discovers the project's authored verification skill and suggests creation only when no target exists. These suggestions are not `trailguide-skills-used` dependencies, so installing either one alone does not install the other. Their bundled references are ordinary files, not additional skills.
 
 ## How does it relate to Trail Guide?
@@ -326,7 +328,7 @@ Each rule has its own semantic version, such as `1.2.0`. A major version means c
 
 ## How do I use this repo?
 
-1. [Install Trail Guide](https://trailguide.fabricahq.com/start-here/install/) 0.10.0 or later on your local computers. Library releases from release 15 on use library schema 3, which earlier versions can't read.
+1. [Install Trail Guide](https://trailguide.fabricahq.com/start-here/install/) 0.13.0 or later on your local computers. Library releases from release 16 on take pstack's skills from its folder of the `cursor/plugins` repository, which earlier versions can't do.
 2. [Set up your project](https://trailguide.fabricahq.com/start-here/set-up-project/) to use Trail Guide.
 3. Add this library as a source. Within the project directory, run the command below. It selects every group and the recommended skills; delete the `--rules` lines you don't need, or the `--skills` line. Each rule follows its newest version when you update.
 
