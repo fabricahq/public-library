@@ -1,0 +1,3 @@
+summary: Every screenshot, recording and preview build on the page says how old it is, "Based on latest commit" or how many commits behind, with an Update to latest button that asks the agent to make it again; scan.py history records the PR's commits and scan.py verify requires each one's commit.
+skills:
+  skills/5k-pr-review: minor
