@@ -11,12 +11,12 @@ tags: "go, comments, godoc"
 ### Overview
 
 Give every exported identifier a doc comment that starts with its name and states its intent: what it accomplishes for its caller, not how.
+Give an unexported function the same kind of comment when its intent or constraints aren't apparent from its name and signature.
 
 ### Implementation
 
 A doc comment carries what a reader needs that the name, types, and code don't already say.
 Add what callers can rely on beyond the name and signature, such as units, ordering, mutation, cancellation, atomicity, or failure modes, and document every guarantee callers depend on, however many sentences that takes.
-Give an unexported function the same kind of comment when its intent or constraints aren't apparent from its name and signature.
 Give each `main` package a doc comment saying what the command is for.
 
 - Start the comment with the identifier's name, as Go convention and `go doc` expect: `// parseRange turns ...`.

@@ -15,7 +15,7 @@ attribution:
 
 Hide implementation decisions so callers neither need to understand them nor depend on them.
 
-### What to hide
+### Implementation
 
 A module can be a function, class, package, or service.
 Its interface is everything a caller must know to use it correctly.
@@ -39,8 +39,6 @@ If callers need a fact to use the module correctly, such as whether a write surv
 
 Let callers ask for a result and choose the things that matter to their task, such as which document to save.
 Keep the decisions about how to produce that result inside the module.
-
-### Implementation
 
 - Draw module boundaries around knowledge, not execution order.
   Splitting code into a reader, a transformer, and a writer because they run in that order often gives two modules the same knowledge of a format.

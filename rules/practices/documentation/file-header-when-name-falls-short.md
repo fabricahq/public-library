@@ -11,11 +11,11 @@ tags: "comments, documentation, file-headers"
 ### Overview
 
 Start a hand-written file with a one-to-three-line comment only when its name and location don't tell a reader whether it's the file they need, or when it deliberately excludes something a reader would expect there.
+Prefer a more specific file name to a header.
 
 ### Implementation
 
-- Prefer a more specific file name to a header.
-  A label such as "helpers" or "component" says neither.
+- A label such as "helpers" or "component" says neither what the file is for nor what it leaves out.
 - Keep required leading directives, such as shebangs, before the header.
 - Write the header in the format's own comment syntax: `//` in Go and TypeScript, `--` in SQL, `#` in YAML and shell, `<!-- -->` in Markdown and HTML.
 - State what the file is not for when that would surprise a reader.

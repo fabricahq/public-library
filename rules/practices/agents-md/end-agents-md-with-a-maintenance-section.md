@@ -15,9 +15,9 @@ attribution:
 
 ### Overview
 
-End the hand-written part of a project's AGENTS.md with a short section on how to maintain the file.
+End the hand-written part of a project's AGENTS.md with a short section on how to maintain the file, stating four principles in the project's own words.
 
-### What the section says
+### Implementation
 
 A section a tool generates may follow it.
 The section states four principles, in the project's own words:
@@ -41,8 +41,6 @@ When updating this file, preserve this bar for all agents and keep entries conci
 ```
 
 Those four sentences do not name the costly-to-violate exception. A project adapts the wording and adds it.
-
-### Implementation
 
 - A project note, such as the size budget, can be a line in the section.
 - A nested AGENTS.md doesn't need its own copy; the root file's section covers every file in the repository.

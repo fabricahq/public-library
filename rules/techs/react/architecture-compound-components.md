@@ -15,10 +15,10 @@ attribution:
 
 When callers need different arrangements of a component's parts, expose compound components they compose as children, sharing state through context.
 Keep a complete component for a repeated standard arrangement so ordinary callers do not have to assemble it.
+Use render props only when the component must pass data back to the caller's content.
 
 ### Implementation
 
-- Use render props only when the component must pass data back to the caller's content.
 - Expose parts when callers need structural variation, such as a custom header or a different placement of actions.
   Export those parts together, such as `Composer.Frame`, `Composer.Input`, and `Composer.Submit`.
 - Provide a complete component for a repeated standard arrangement, composing the same parts internally.

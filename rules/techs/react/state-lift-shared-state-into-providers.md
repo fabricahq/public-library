@@ -13,12 +13,11 @@ attribution:
 
 ### Overview
 
-When components outside a piece of UI need its state or actions, move that state into a provider component.
+When components outside a piece of UI need its state or actions, move that state into a provider component, and expose it through a context with a stable interface, such as `state`, `actions`, and `meta`.
 
 ### Implementation
 
-- Expose the state through a context with a stable interface, such as `state`, `actions`, and `meta`, so the UI parts depend on the interface rather than on how the state is stored.
-- Define the context value as an interface: the state the UI reads, the actions it calls, and supporting references such as an input ref.
+- Define the context value as an interface, so the UI parts depend on it rather than on how the state is stored. It holds the state the UI reads, the actions it calls, and supporting references such as an input ref.
 - Write one provider per state source, such as local `useState` for an ephemeral form and a store hook for synchronized data, each implementing the same interface.
 - Have UI parts read the context, not a specific store hook.
 - Place any component that needs the state, including buttons or previews outside the main UI, inside the provider.

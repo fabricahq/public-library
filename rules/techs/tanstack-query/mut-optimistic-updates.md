@@ -14,10 +14,9 @@ attribution:
 ### Overview
 
 When a mutation updates the UI before the server responds, cancel in-flight queries for the affected keys, snapshot their data, apply the update, roll back on error, and invalidate when the mutation settles.
+Decide in `onMutate` whether the optimistic change applies, and read that decision in later callbacks instead of recomputing it.
 
 ### Implementation
-
-Decide in `onMutate` whether the optimistic change applies, and read that decision in later callbacks instead of recomputing it.
 
 - Choose the approach by where the change appears:
   - **Only in the component that triggers the mutation:** render the pending `variables` from `useMutation` while `isPending`, without touching the cache.
