@@ -11,6 +11,8 @@ attribution:
 
 ## Version and minimize data in browser storage
 
+### Overview
+
 Store only the fields the client needs under a versioned key, validate what you read back, and handle storage errors.
 
 ### Implementation

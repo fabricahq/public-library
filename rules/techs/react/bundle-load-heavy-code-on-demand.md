@@ -11,6 +11,8 @@ attribution:
 
 ## Load heavy optional code on demand
 
+### Overview
+
 Load large components, libraries, and data that the first screen does not need with a dynamic import, such as `React.lazy`, `next/dynamic`, or `import()`, when the user needs them.
 Start loading early when the user signals intent, so the wait is short.
 

@@ -11,6 +11,8 @@ attribution:
 
 ## Register the router and read route data through typed route APIs
 
+### Overview
+
 Register the router type once with the `Register` interface, and read params, search params, and loader data through route-specific APIs, such as `Route.useParams()`, `getRouteApi('/path')`, or hooks with `from`.
 
 ### Implementation

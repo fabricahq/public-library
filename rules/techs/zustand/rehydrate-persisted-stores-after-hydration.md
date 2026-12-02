@@ -8,6 +8,8 @@ tags: "zustand, persist, ssr, hydration"
 
 ## Rehydrate persisted stores after React hydration
 
+### Overview
+
 In server-rendered apps, create persisted stores with `skipHydration: true`, and call `store.persist.rehydrate()` in an Effect after the app mounts.
 Render the default state until then, so the first client render matches the server.
 

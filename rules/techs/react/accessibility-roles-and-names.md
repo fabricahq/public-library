@@ -8,6 +8,8 @@ tags: "react, accessibility, aria, testing"
 
 ## Give every interactive element a role and an accessible name
 
+### Overview
+
 Make every interactive element expose a role and an accessible name that describe it the way users perceive it.
 
 ### Implementation

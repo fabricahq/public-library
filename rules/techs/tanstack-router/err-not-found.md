@@ -11,6 +11,8 @@ attribution:
 
 ## Throw notFound for missing resources and render it with notFoundComponent
 
+### Overview
+
 When a loader finds that the resource named by the URL does not exist, throw `notFound()`, not a generic error.
 Provide a `notFoundComponent` on the route or an ancestor, and a `defaultNotFoundComponent` on the router for everything else.
 

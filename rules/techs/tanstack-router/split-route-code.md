@@ -11,6 +11,8 @@ attribution:
 
 ## Split route components out of the main bundle
 
+### Overview
+
 Load each route's components only when that route is visited.
 Prefer the router plugin's automatic code splitting; use `.lazy.tsx` files when you need manual control.
 

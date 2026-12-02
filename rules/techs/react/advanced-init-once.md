@@ -11,6 +11,8 @@ attribution:
 
 ## Run app-wide initialization once per app load
 
+### Overview
+
 Run setup that must happen once per app load in the entry module or behind a module-level guard, not in a component's mount Effect.
 
 ### Implementation

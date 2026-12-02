@@ -8,6 +8,8 @@ tags: "concurrency, resources, lifecycle"
 
 ## Keep shared resources alive until their users finish
 
+### Overview
+
 Keep a shared resource usable until every operation entitled to use it has finished. Replacing the current resource must not invalidate an earlier user's handle.
 
 ### Implementation

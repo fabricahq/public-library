@@ -8,6 +8,8 @@ tags: "zustand, testing, test-isolation"
 
 ## Reset stores between tests and test actions directly
 
+### Overview
+
 Reset every module-level store to its initial state before each test, including its actions.
 Test store logic by calling actions through `getState()`, and use component tests for how the UI uses the store.
 

@@ -11,6 +11,8 @@ attribution:
 
 ## Do not define components inside components
 
+### Overview
+
 Declare components at module level and pass them the data they need as props.
 Do not create a component function or class inside another component's render.
 

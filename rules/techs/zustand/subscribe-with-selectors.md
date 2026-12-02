@@ -8,6 +8,8 @@ tags: "zustand, selectors, useShallow, rerender"
 
 ## Subscribe with narrow, stable selectors
 
+### Overview
+
 Read only what a component uses, with a selector.
 Select a single value directly, and wrap selectors that return a new object or array in `useShallow`.
 

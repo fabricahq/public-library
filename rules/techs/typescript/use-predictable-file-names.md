@@ -8,6 +8,8 @@ tags: "typescript, file-names, kebab-case, conventions"
 
 ## Use predictable file names
 
+### Overview
+
 Name authored source files in lowercase kebab-case after the concept they contain, and add only the project's known dot suffixes before the extension.
 
 ### Implementation

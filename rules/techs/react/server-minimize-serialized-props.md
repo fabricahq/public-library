@@ -11,6 +11,8 @@ attribution:
 
 ## Pass only the data Client Components use
 
+### Overview
+
 When a Server Component renders a Client Component, pass only the fields the client uses, and avoid passing both a value and a derived copy of it.
 
 ### Implementation

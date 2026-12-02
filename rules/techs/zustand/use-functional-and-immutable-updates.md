@@ -8,6 +8,8 @@ tags: "zustand, actions, immutability, set"
 
 ## Update store state functionally and immutably
 
+### Overview
+
 When new state depends on current state, pass a function to `set`, and return new objects and arrays for anything that changed.
 Mutate state directly only inside a store wrapped in the `immer` middleware.
 

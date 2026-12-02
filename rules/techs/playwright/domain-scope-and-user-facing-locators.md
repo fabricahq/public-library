@@ -8,6 +8,8 @@ tags: "playwright, locators, accessibility, test-ids"
 
 ## Scope locators by test id, then select controls by role and name
 
+### Overview
+
 Locate elements through stable product contracts: scope to the surface you mean with its `data-testid`, then select the control inside it by accessible role and name.
 Never locate elements by CSS classes, DOM structure, or position.
 

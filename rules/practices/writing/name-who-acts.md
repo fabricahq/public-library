@@ -13,9 +13,13 @@ attribution:
 
 ## Make the actor and action clear
 
-When a sentence describes an action, make clear who or what performs it. Prefer a concrete subject and a direct verb: a team ships, a reader chooses, a tool checks. Turn a noun back into a verb when that reveals the action. Prefer active voice when naming the actor helps the reader understand what happened.
+### Overview
 
-Steve Yegge called code where nouns rule and verbs only tag along the "kingdom of nouns." Prose has the same problem. Readers can picture a team shipping a fix. They can't picture "the implementation of a remediation."
+When a sentence describes an action, make clear who or what performs it.
+
+### Implementation
+
+Prefer a concrete subject and a direct verb: a team ships, a reader chooses, a tool checks. Turn a noun back into a verb when that reveals the action. Prefer active voice when naming the actor helps the reader understand what happened.
 
 ### Exceptions
 
@@ -25,6 +29,8 @@ Steve Yegge called code where nouns rule and verbs only tag along the "kingdom o
 - Leave product names, quoted text, and established terms such as "infrastructure as code" unchanged.
 
 ### Rationale
+
+Steve Yegge called code where nouns rule and verbs only tag along the "kingdom of nouns." Prose has the same problem. Readers can picture a team shipping a fix. They can't picture "the implementation of a remediation."
 
 Noun-heavy and passive sentences hide who does what. The reader has to rebuild the actor and the action before they can follow the point, so they reread or skim past it. Active verbs also make sentences shorter, because filler verbs such as "perform," "conduct," "provide," and "enable" drop out.
 

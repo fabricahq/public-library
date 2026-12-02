@@ -11,7 +11,11 @@ attribution:
 
 ## Write to one reader as if they're across the table
 
-Write like you're explaining the idea to one person over coffee:
+### Overview
+
+Write like you're explaining the idea to one person over coffee.
+
+### Implementation
 
 - Address the reader directly when it helps them connect the idea to their situation. Use "I" for the author's experience and "we" for a team's shared experience.
 - Use familiar words and natural contractions. Explain technical terms the intended reader may not know.

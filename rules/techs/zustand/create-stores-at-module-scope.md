@@ -8,6 +8,8 @@ tags: "zustand, store-creation, ssr, context"
 
 ## Create stores once, outside render
 
+### Overview
+
 Create client-side Zustand stores once, at module scope, in a dedicated store module.
 When each component instance or server request needs its own store, create a vanilla store once per instance and provide it through React context.
 

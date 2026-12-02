@@ -11,6 +11,8 @@ attribution:
 
 ## Annotate types at module boundaries and where they narrow
 
+### Overview
+
 Annotate the types of exported functions and values, and annotate anywhere inference would produce a wider type than you mean.
 Let TypeScript infer everything else.
 

@@ -11,6 +11,8 @@ attribution:
 
 ## Hint critical resources with React DOM resource APIs
 
+### Overview
+
 When a page will need a resource that the browser would discover late, call the matching React DOM resource API during render so the browser starts fetching it early.
 
 ### Implementation

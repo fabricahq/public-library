@@ -8,6 +8,8 @@ tags: "react, naming, components"
 
 ## Name generic components by capability, not by first caller
 
+### Overview
+
 Name a generic component for the capability it provides, such as `InlineDisclosure`, not for the feature that first needed it, such as `BillingDisclosure`.
 Keep domain names for components that are genuinely specific to that domain.
 

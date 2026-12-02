@@ -11,6 +11,8 @@ attribution:
 
 ## Keep components and Hooks pure
 
+### Overview
+
 Make component and Hook render logic pure: given the same props, state, and context, return the same result without observable side effects.
 Put side effects in event handlers, Effects, or framework data-loading APIs.
 

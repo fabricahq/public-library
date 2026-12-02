@@ -11,6 +11,8 @@ attribution:
 
 ## Make optimistic updates reversible, and decide them once
 
+### Overview
+
 When a mutation updates the UI before the server responds, cancel in-flight queries for the affected keys, snapshot their data, apply the update, roll back on error, and invalidate when the mutation settles.
 Decide in `onMutate` whether the optimistic change applies, and read that decision in later callbacks instead of recomputing it.
 

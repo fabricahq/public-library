@@ -11,6 +11,8 @@ attribution:
 
 ## Key each query by every input it uses
 
+### Overview
+
 Put every value the query function reads into the query key, as plain serializable values.
 The key must change whenever the request would change.
 

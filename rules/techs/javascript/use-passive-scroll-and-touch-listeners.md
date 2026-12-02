@@ -11,6 +11,8 @@ attribution:
 
 ## Mark scroll-related listeners passive when they never cancel scrolling
 
+### Overview
+
 When a `touchstart`, `touchmove`, `wheel`, or `mousewheel` listener never calls `preventDefault()`, register it with `{ passive: true }`.
 
 ### Implementation

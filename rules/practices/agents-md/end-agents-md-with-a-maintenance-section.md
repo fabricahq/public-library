@@ -13,9 +13,14 @@ attribution:
 
 ## End AGENTS.md with a section on maintaining it
 
-End the hand-written part of a project's AGENTS.md with a short section on how to maintain the file.
-A section a tool generates may follow it.
-The section states four principles, in the project's own words:
+### Overview
+
+End the hand-written part of a project's AGENTS.md with a short section on how to maintain the file: keep only entries almost every session needs or that are costly to violate, point to owners instead of repeating them, rewrite instead of appending, and keep entries concise.
+
+### Implementation
+
+A section a tool generates may follow the maintenance section.
+State its four principles in the project's own words:
 
 - Keep an entry only when it is useful to almost every session, or when violating it is costly.
 - Point to the authoritative file, command, or test instead of repeating what the codebase shows.
@@ -36,8 +41,6 @@ When updating this file, preserve this bar for all agents and keep entries conci
 ```
 
 Those four sentences do not name the costly-to-violate exception. A project adapts the wording and adds it.
-
-### Implementation
 
 - A project note, such as the size budget, can be a line in the section.
 - A nested AGENTS.md doesn't need its own copy; the root file's section covers every file in the repository.

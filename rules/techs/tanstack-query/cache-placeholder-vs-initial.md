@@ -11,6 +11,8 @@ attribution:
 
 ## Use initialData only for complete data
 
+### Overview
+
 Pass `initialData` only when you have the complete, authoritative value for a query.
 Use `placeholderData` for anything partial or temporary, such as a preview from a list or the previous page while the next one loads.
 

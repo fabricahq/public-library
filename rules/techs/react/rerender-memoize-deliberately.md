@@ -11,6 +11,8 @@ attribution:
 
 ## Memoize deliberately
 
+### Overview
+
 Use `useMemo`, `useCallback`, and `memo` where measurement shows expensive work or wasted re-renders, and structure the code so that memoization actually takes effect.
 
 ### Implementation

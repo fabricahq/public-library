@@ -11,6 +11,8 @@ attribution:
 
 ## Avoid layout thrashing
 
+### Overview
+
 Do not interleave DOM style writes with layout reads.
 Read all the layout values you need first, then make all the style changes, or change styles through a CSS class.
 

@@ -11,6 +11,8 @@ attribution:
 
 ## Avoid loading large barrel files
 
+### Overview
+
 When a package's entry file re-exports many modules, make sure only the modules you use are loaded.
 Use the framework's import optimization when available, or import from the specific module path.
 

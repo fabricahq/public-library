@@ -11,6 +11,8 @@ attribution:
 
 ## Derive infinite query page params from the server's response
 
+### Overview
+
 Have `getNextPageParam` return the next cursor or page from what the server says, and return `undefined` or `null` when the server says there are no more pages.
 
 ### Implementation

@@ -11,6 +11,8 @@ attribution:
 
 ## Deduplicate per-request server work with cache
 
+### Overview
+
 Wrap server data functions that several components call during one request in React's `cache`, so each distinct call runs once per request.
 
 ### Implementation

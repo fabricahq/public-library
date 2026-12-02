@@ -11,7 +11,11 @@ attribution:
 
 ## Take a side and earn it
 
-When a piece argues, recommends, or compares, commit to a position and back it:
+### Overview
+
+When a piece argues, recommends, or compares, commit to a position and back it.
+
+### Implementation
 
 1. **State the position plainly.** Make the recommendation clear before asking the reader to accept it. Remove hedges that add no information; retain uncertainty that changes how the reader should interpret the claim.
 2. **Address the strongest relevant objection.** Present it fairly, then answer with evidence or explicit reasoning. If the objection stands, narrow or revise the recommendation.

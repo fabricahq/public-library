@@ -8,11 +8,10 @@ tags: "code-design, state, events, data-modeling, migrations"
 
 ## Record facts when they happen
 
+### Overview
+
 When your code needs to know something that happened earlier, write it down at the moment it happens, and read it back later.
 Don't work it out afterwards from clues such as timestamps, the order of records, or which records exist.
-
-The moment something happens is the only moment the code knows for certain what happened.
-Later, all it has are clues, and clues can be read more than one way.
 
 ### Implementation
 
@@ -33,6 +32,9 @@ These comply:
 - Using patterns in history for estimates that drive no behavior, such as a trend on a dashboard.
 
 ### Rationale
+
+The moment something happens is the only moment the code knows for certain what happened.
+Later, all it has are clues, and clues can be read more than one way.
 
 A guess about the past holds only for the histories its author pictured.
 Retries, failures, duplicates, edits, and new features produce histories nobody pictured, and the guess then gives a wrong answer without raising an error.

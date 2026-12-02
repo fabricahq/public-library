@@ -8,6 +8,8 @@ tags: "zustand, store-design, slices, modularity"
 
 ## Keep each store focused on one domain
 
+### Overview
+
 Create one store per feature or client-state domain, such as workspace UI or editor selection, instead of one app-wide store.
 Use slices only when several state areas genuinely need to share actions or middleware in one store.
 

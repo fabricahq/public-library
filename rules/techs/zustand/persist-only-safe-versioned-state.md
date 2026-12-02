@@ -8,6 +8,8 @@ tags: "zustand, persist, security, migrations"
 
 ## Persist only safe, versioned state
 
+### Overview
+
 Persist only the fields that must survive a reload, under a unique storage key, with a version and migration for shapes that may change.
 Never persist secrets or credentials.
 

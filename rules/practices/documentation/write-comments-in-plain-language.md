@@ -8,6 +8,8 @@ tags: "comments, documentation, writing"
 
 ## Write comments in plain, direct language
 
+### Overview
+
 Write comments so the reader gets their meaning without decoding the prose.
 Make the relevant actor, action, condition, and consequence clear.
 Keep related words close together, and split sentences when their structure obscures the meaning.

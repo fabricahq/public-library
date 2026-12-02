@@ -9,6 +9,8 @@ attribution: [{"url":"https://github.com/mkosir/typescript-style-guide/blob/86be
 
 ## Preserve caller-owned data
 
+### Overview
+
 When transforming data owned by a caller or shared state, return a new value instead of mutating the input.
 Declare such inputs as readonly so that the compiler rejects accidental mutation.
 

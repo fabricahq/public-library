@@ -8,6 +8,8 @@ tags: "documentation, readme"
 
 ## Match the README's presentation to the product's tier
 
+### Overview
+
 Present a primary product's README as a landing page, and a secondary product's README as plain information.
 The product's owner decides its tier; the README follows that decision.
 

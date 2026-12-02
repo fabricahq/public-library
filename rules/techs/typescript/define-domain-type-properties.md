@@ -8,11 +8,14 @@ tags: "typescript, comments, tsdoc, domain, types"
 
 ## Define every property of a domain type
 
-In a domain type or interface, give every property a one-sentence TSDoc comment defining what the term means in this domain, including units, scope, and lifecycle when they apply.
-When the property's type is a reusable domain type, such as `Money` or `InvoiceStatus`, that type's doc comment owns the shared meaning: the property's comment states only its particular role or extra constraints.
+### Overview
+
+In a domain type or interface, give every property a one-sentence TSDoc comment defining what the term means in this domain, including units, scope, and lifecycle when they apply; when the property's type is a reusable domain type, the comment states only the property's role and extra constraints.
 Outside domain types, comment a property only for what its name and type can't show: what an optional or null value means, an invariant it takes part in, or a reference to something another module owns.
 
 ### Implementation
+
+When the property's type is a reusable domain type, such as `Money` or `InvoiceStatus`, that type's doc comment owns the shared meaning: the property's comment states only its particular role or extra constraints.
 
 - A domain type represents a business concept rather than plumbing or transport, such as the types in a `domain/` or `model/` module.
   An API request or response shape, a form's state, a component's props, or a configuration object is not a domain type.
