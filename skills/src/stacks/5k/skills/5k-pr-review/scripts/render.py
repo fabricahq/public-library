@@ -48,8 +48,9 @@ def main() -> int:
     data["renderedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     pr = data["pr"]
     title = f"{pr['repo'].split('/')[-1].capitalize()} PR {pr['number']}"
-    # Keep the embedded JSON from closing its script element early.
-    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    # Keep the embedded JSON from closing its script element early, and escape U+FFFD, which the Artifact
+    # tool refuses in a page, the way JSON allows inside a string.
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/").replace("\ufffd", "\\ufffd")
     page = template.replace("__PR_TITLE__", html.escape(title)).replace("__PR_DATA__", payload)
     out_path.write_text(page)
     print(f"wrote {out_path} ({out_path.stat().st_size:,} bytes)")

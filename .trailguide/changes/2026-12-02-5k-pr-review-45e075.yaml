@@ -1,3 +1,3 @@
-summary: Design principles now flag definitions a PR repeats, such as copies of one style that drifted, from a new scan.py duplicates step.
+summary: Design principles now flag definitions a PR repeats, such as copies of one style that drifted, from a new scan.py duplicates step, and show each as a card listing every place and how it drifted; scan.py publish escapes the U+FFFD characters the Artifact tool refuses.
 skills:
   skills/5k-pr-review: minor
