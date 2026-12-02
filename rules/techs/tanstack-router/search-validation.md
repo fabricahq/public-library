@@ -11,6 +11,8 @@ attribution:
 
 ## Validate search params with defaults at the route
 
+### Overview
+
 Give every route that reads search params a `validateSearch` that parses them, rejects or replaces invalid values, and supplies defaults.
 Read them only through the route's typed APIs, such as `Route.useSearch()`.
 

@@ -11,7 +11,11 @@ attribution:
 
 ## Hide implementation decisions behind meaningful interfaces
 
+### Overview
+
 Hide implementation decisions so callers neither need to understand them nor depend on them.
+
+### What to hide
 
 A module can be a function, class, package, or service.
 Its interface is everything a caller must know to use it correctly.

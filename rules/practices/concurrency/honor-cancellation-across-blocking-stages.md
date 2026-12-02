@@ -8,6 +8,8 @@ tags: "concurrency, cancellation, deadlines, blocking"
 
 ## Honor cancellation and deadlines across every blocking stage
 
+### Overview
+
 Respect the caller's cancellation and deadline throughout the operation, including every blocking wait. Each stage must respond to cancellation and stay within the time remaining before the original deadline.
 
 ### Implementation

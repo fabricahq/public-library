@@ -11,6 +11,8 @@ attribution:
 
 ## Avoid silencing the type checker
 
+### Overview
+
 Prove types to the compiler with checks instead of asserting them.
 Use a type assertion, a non-null assertion, or `@ts-expect-error` only as a last resort, and never use `@ts-ignore`.
 

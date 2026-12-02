@@ -11,6 +11,8 @@ attribution:
 
 ## Use Activity to hide UI that should keep its state
 
+### Overview
+
 When UI toggles between visible and hidden and should keep its state while hidden, wrap it in `<Activity mode={visible ? 'visible' : 'hidden'}>` instead of unmounting it.
 
 ### Implementation

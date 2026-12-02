@@ -8,6 +8,8 @@ tags: "code-design"
 
 ## Express operations as meaningful steps
 
+### Overview
+
 Express an operation as a sequence of meaningful steps at a consistent level of abstraction.
 Put detailed parsing, validation, and normalization behind named helpers when their contracts let readers understand the caller without opening the helpers.
 

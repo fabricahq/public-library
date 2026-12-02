@@ -11,6 +11,8 @@ attribution:
 
 ## Load route data in loaders, in parallel
 
+### Overview
+
 Fetch the data a route needs in its `loader`, start independent requests together, and keep `beforeLoad` for checks and context that must come first, such as authentication and redirects.
 
 ### Implementation

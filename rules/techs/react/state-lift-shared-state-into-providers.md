@@ -11,11 +11,13 @@ attribution:
 
 ## Lift shared component state into a provider behind an interface
 
+### Overview
+
 When components outside a piece of UI need its state or actions, move that state into a provider component.
-Expose it through a context with a stable interface, such as `state`, `actions`, and `meta`, so the UI parts depend on the interface rather than on how the state is stored.
 
 ### Implementation
 
+- Expose the state through a context with a stable interface, such as `state`, `actions`, and `meta`, so the UI parts depend on the interface rather than on how the state is stored.
 - Define the context value as an interface: the state the UI reads, the actions it calls, and supporting references such as an input ref.
 - Write one provider per state source, such as local `useState` for an ephemeral form and a store hook for synchronized data, each implementing the same interface.
 - Have UI parts read the context, not a specific store hook.

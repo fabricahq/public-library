@@ -11,6 +11,8 @@ attribution:
 
 ## Import types with import type
 
+### Overview
+
 Import anything used only as a type with `import type`, or with an inline `type` modifier, so the import is removed from the emitted JavaScript.
 
 ### Implementation

@@ -8,15 +8,17 @@ tags: "react, hooks, naming, readability"
 
 ## Name Effect and non-trivial Hook callbacks
 
+### Overview
+
 Pass a named function expression to every `useEffect` call, and to other Hooks such as `useMemo` and `useCallback` when the callback does non-trivial work.
 Name it for the job it does, starting with a verb.
-When the logic grows its own state or cleanup, move it into a custom Hook named for that behavior.
 
 ### Implementation
 
 - Name Effects for what they synchronize, such as `syncEditorReadOnlyState` or `subscribeToResize`, not for what triggers them, such as `onReadOnlyChange`.
 - Name derivations for what they produce, such as `deriveVisibleRows`.
 - A one-expression callback to `useMemo` or `useCallback` can stay anonymous.
+- When the logic grows its own state or cleanup, move it into a custom Hook named for that behavior.
 - Extract a custom Hook when the logic gains companion refs or state, non-trivial cleanup, a second caller, or when a component has so many Effects it is hard to scan.
   Name the Hook for the behavior, such as `useEditorReadOnlySync`, and keep the inner callback named.
 - Do not extract a Hook just to shorten a component; the Hook should own a coherent behavior.

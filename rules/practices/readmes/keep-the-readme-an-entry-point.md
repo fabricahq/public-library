@@ -8,6 +8,8 @@ tags: "documentation, readme"
 
 ## Keep the README an entry point, and link to the full documentation
 
+### Overview
+
 Keep in the README only what a reader needs to decide whether to use the product and to get a first result.
 Put complete reference material in the documentation, and maintainer instructions in `CONTRIBUTING.md`, then link to both.
 

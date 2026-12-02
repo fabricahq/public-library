@@ -15,7 +15,13 @@ attribution:
 
 ## Make important abstractions concrete
 
-Give the reader something they can picture or inspect for each important unfamiliar idea. Choose a form that suits the explanation:
+### Overview
+
+Give the reader something they can picture or inspect for each important unfamiliar idea.
+
+### Implementation
+
+Choose a form that suits the explanation:
 
 - **A specific number:** "loads in 300 ms," not "loads fast."
 - **A real example:** a named case, a story, or a sample the reader can inspect.

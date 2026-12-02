@@ -13,7 +13,12 @@ attribution:
 
 ## End AGENTS.md with a section on maintaining it
 
+### Overview
+
 End the hand-written part of a project's AGENTS.md with a short section on how to maintain the file.
+
+### What the section says
+
 A section a tool generates may follow it.
 The section states four principles, in the project's own words:
 

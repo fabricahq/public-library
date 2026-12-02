@@ -8,6 +8,8 @@ tags: "testing"
 
 ## Test at the lowest layer that proves the behavior
 
+### Overview
+
 Prove each behavior with the cheapest kind of test that actually exercises it.
 Use a higher layer only for behavior that lower layers cannot prove.
 

@@ -11,6 +11,8 @@ attribution:
 
 ## Stream slow data behind Suspense boundaries
 
+### Overview
+
 Await data in the component that needs it, and wrap that component in a `Suspense` boundary with a fallback, so the rest of the page can render and stream first.
 
 ### Implementation

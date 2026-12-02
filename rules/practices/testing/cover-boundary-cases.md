@@ -8,6 +8,8 @@ tags: "testing"
 
 ## Cover empty inputs and boundaries
 
+### Overview
+
 Test each input the contract treats differently, and assert the intended result for each one.
 These inputs include empty and single-item collections, first and last positions, exact thresholds, and an item related to itself.
 

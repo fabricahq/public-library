@@ -11,6 +11,8 @@ attribution:
 
 ## Keep non-critical scripts off the critical path
 
+### Overview
+
 Load scripts and libraries that the first render does not need, such as analytics and error tracking, without blocking parsing and outside the initial bundle.
 
 ### Implementation

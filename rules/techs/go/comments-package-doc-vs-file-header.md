@@ -8,6 +8,8 @@ tags: "go, comments, package-docs, godoc"
 
 ## Separate package documentation from file headers
 
+### Overview
+
 Attach a comment directly to the `package` clause only when it documents the whole package, and start it with `Package <name>`.
 Separate a comment about one file from the `package` clause with a blank line.
 

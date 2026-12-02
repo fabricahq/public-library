@@ -11,6 +11,8 @@ attribution:
 
 ## Use functional updates when new state depends on old state
 
+### Overview
+
 When the next state is computed from the current state, pass an updater function to the state setter, such as `setItems((current) => [...current, item])`.
 
 ### Implementation

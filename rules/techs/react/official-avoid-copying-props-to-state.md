@@ -13,6 +13,8 @@ attribution:
 
 ## Avoid copying props to state
 
+### Overview
+
 Do not copy a prop into state to mirror it.
 Read the prop directly, lift the state to the parent, or reset local state with a `key` when the prop identifies a different item.
 

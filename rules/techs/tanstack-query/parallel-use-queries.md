@@ -11,6 +11,8 @@ attribution:
 
 ## Fetch a dynamic set of queries with useQueries
 
+### Overview
+
 When the number of queries depends on data, such as one query per ID, use `useQueries`, or `useSuspenseQueries` with Suspense, instead of calling `useQuery` in a loop or fetching sequentially in an Effect.
 
 ### Implementation

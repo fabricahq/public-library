@@ -8,6 +8,8 @@ tags: "testing"
 
 ## Keep tests independent
 
+### Overview
+
 Make each test's outcome depend only on the state it arranges itself.
 A test should pass when run alone, in any order, and alongside the rest of the suite.
 

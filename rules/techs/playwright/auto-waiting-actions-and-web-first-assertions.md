@@ -8,6 +8,8 @@ tags: "playwright, e2e, assertions, flakiness"
 
 ## Synchronize with auto-waiting actions and web-first assertions
 
+### Overview
+
 Let Playwright's actions wait for elements to be ready, and assert outcomes with web-first assertions that retry until they pass.
 Do not synchronize with sleeps, manual pre-waits, or values read once from the page.
 

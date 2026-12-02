@@ -8,11 +8,13 @@ tags: "javascript, browser, analytics, real user monitoring, third-party scripts
 
 ## Load measurement scripts the way their vendors document
 
+### Overview
+
 Load page-view analytics and real user monitoring scripts in the non-blocking form their vendor documents, such as an `async`, `defer`, or `type="module"` script tag. Do not delay them further with idle callbacks, timers, `load` listeners, or interaction triggers.
 
-This rule covers scripts whose job is to measure visits or page performance. Other third-party scripts, such as chat widgets, ads, and embeds, are outside it.
-
 ### Implementation
+
+This rule covers scripts whose job is to measure visits or page performance. Other third-party scripts, such as chat widgets, ads, and embeds, are outside it.
 
 - Use the vendor's snippet. When code must insert the script, such as to load it only on the production host, insert it as soon as that code runs during page load.
 - When the visitor's consent is required, load the script as soon as consent is given.

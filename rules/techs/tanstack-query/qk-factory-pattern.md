@@ -11,6 +11,8 @@ attribution:
 
 ## Define hierarchical query keys and options in factories
 
+### Overview
+
 Build each entity's query keys from general to specific, such as entity, then kind, then ID or filters, and define them, together with their query functions, in one factory per entity.
 Use the factory everywhere the query is read, prefetched, updated, or invalidated.
 

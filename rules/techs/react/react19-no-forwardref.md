@@ -11,6 +11,8 @@ attribution:
 
 ## Accept ref as a prop in React 19
 
+### Overview
+
 In React 19 and newer, accept `ref` as an ordinary prop in function components instead of wrapping them in `forwardRef`.
 
 ### Implementation

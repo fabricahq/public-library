@@ -11,6 +11,8 @@ attribution:
 
 ## Make offline behavior explicit
 
+### Overview
+
 When an app must keep working offline or restore data after a reload, choose each query's network mode from where its data comes from, show users when work is paused, and persist only versioned, non-sensitive cache entries.
 
 ### Implementation

@@ -11,6 +11,8 @@ attribution:
 
 ## Follow consistent naming conventions
 
+### Overview
+
 Name identifiers by their kind, using one convention per kind across the codebase.
 
 ### Implementation

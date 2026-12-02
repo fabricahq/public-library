@@ -11,6 +11,8 @@ attribution:
 
 ## Derive component views of query data with a stable select
 
+### Overview
+
 When a component needs only part of a query's data, or a value derived from it, compute it with the query's `select` option, and keep the selector's reference stable.
 
 ### Implementation

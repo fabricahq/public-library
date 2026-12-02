@@ -8,6 +8,8 @@ tags: "comments, linting, type-checking, suppressions"
 
 ## Give every lint or type-checker suppression a reason
 
+### Overview
+
 Every comment that disables a lint or type-checker check names the specific check it disables and says why the code is right despite it.
 
 ### Implementation

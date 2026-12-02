@@ -11,6 +11,8 @@ attribution:
 
 ## Use template literal types for patterned strings
 
+### Overview
+
 When a string must follow a known pattern built from a fixed set of parts, type it with a template literal type instead of `string`.
 
 ### Implementation

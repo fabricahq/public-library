@@ -8,6 +8,8 @@ tags: "goose, migrations, sql, project-structure"
 
 ## Keep the SQL migration directory for migration files only
 
+### Overview
+
 When a project uses a SQL-only directory for goose migrations, keep only numbered `.sql` migration files in it.
 Put documentation, helper programs, and Go migrations elsewhere.
 

@@ -9,6 +9,8 @@ attribution: [{"url":"https://github.com/mkosir/typescript-style-guide/blob/86be
 
 ## Model distinct states as discriminated unions
 
+### Overview
+
 Represent mutually exclusive states as a union of object types that share a literal discriminator property.
 Keep each state's required data in its own variant instead of making every field optional on one type.
 

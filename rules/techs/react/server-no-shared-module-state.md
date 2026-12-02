@@ -11,6 +11,8 @@ attribution:
 
 ## Keep request data out of shared module state
 
+### Overview
+
 Do not store request- or user-specific data in mutable module-level variables on the server.
 Pass it through props, function arguments, or a request-scoped API such as `React.cache`.
 

@@ -11,6 +11,8 @@ attribution:
 
 ## Hold a size budget for always-loaded agent instructions
 
+### Overview
+
 Choose a size budget for what agents load in every session, and keep within it: when an addition would exceed it, prune or move an existing entry to pay for it.
 When an entry changes, rewrite or remove it instead of appending a correction.
 

@@ -8,12 +8,14 @@ tags: "comments, documentation"
 
 ## Comment intent, and point at the owner instead of describing it
 
+### Overview
+
 Document purpose, observable contracts, and constraints where readers need them: why this file or block exists, what callers can rely on, and any constraint a reader can't see in the code.
 Don't duplicate implementation details or conventions that an authoritative owner already states, whether that owner is the code right below the comment or another file, tool, or document.
-When a reader needs the owner, name it in one clause.
 
 ### Implementation
 
+- When a reader needs the owner, name it in one clause.
 - Before writing a comment inside a function body, or one explaining why our own code is surprising, try to make it unnecessary with a clearer name, a narrower type, a test, or a lint rule.
   Comment only what remains.
   Doc comments on exported interfaces and definitions of domain fields are written even when the code is clear.
