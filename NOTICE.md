@@ -194,3 +194,7 @@ The canvas embeds Font Awesome Free 7.2.0 brand icon paths under CC BY 4.0, with
 ## 5k-code-review
 
 Fabrica's `5k-code-review` skill embeds Font Awesome Free 7.2.0 brand icon paths for Claude and OpenAI under CC BY 4.0, with [source links and attribution](skills/dist/5k-code-review/references/icon-attribution.md). These marks keep their own license; the library's MIT license does not replace it. The architecture reviewer's focus draws on John Ousterhout's *A Philosophy of Software Design*.
+
+## Overview page slides
+
+The slides in skills' and stacks' `media/` folders draw icons from [Lucide](https://lucide.dev) 0.460.0, under the ISC License, Copyright (c) Lucide Contributors 2022, with portions Copyright (c) Cole Bemis 2013-2022 as part of Feather (MIT). Overview pages never ship in built skills.
