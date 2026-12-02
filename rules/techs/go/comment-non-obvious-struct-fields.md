@@ -10,7 +10,7 @@ tags: "go, comments, structs, invariants, domain"
 
 ### Overview
 
-In domain types, give every field a one-sentence comment defining what the term means in this domain, including units, scope, and lifecycle when they apply.
+In domain types, give every field a one-sentence comment defining what the term means in this domain, including units, scope, and lifecycle when they apply; when the field's type is a reusable domain type, the comment states only the field's role and extra constraints.
 Outside domain types, comment a field only when its meaning includes a durable fact that its name and type cannot express, and skip fields whose name and type already say everything.
 
 ### Implementation

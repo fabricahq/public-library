@@ -13,7 +13,7 @@ attribution:
 
 ### Overview
 
-Give every exported function, class, method, type, and component a TSDoc comment that states its intent: what it accomplishes for its caller, not how.
+Give every exported function, class, method, type, and component a TSDoc comment that states its intent: what it accomplishes for its caller, not how, and every guarantee callers depend on.
 Give an unexported function or method the same kind of comment when its intent or constraints aren't apparent from its name and signature.
 
 ### Implementation

@@ -17,7 +17,7 @@ attribution:
 
 ### Overview
 
-Structure a long piece so the reader always knows where they are.
+Structure a long piece so the reader always knows where they are: open with the problem, preview the route, name what each section contributes in its heading, and close by resolving the opening question.
 
 ### Implementation
 

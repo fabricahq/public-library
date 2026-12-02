@@ -10,7 +10,7 @@ tags: "go, comments, godoc"
 
 ### Overview
 
-Give every exported identifier a doc comment that starts with its name and states its intent: what it accomplishes for its caller, not how.
+Give every exported identifier a doc comment that starts with its name and states its intent: what it accomplishes for its caller, not how, and every guarantee callers depend on.
 Give an unexported function the same kind of comment when its intent or constraints aren't apparent from its name and signature.
 
 ### Implementation

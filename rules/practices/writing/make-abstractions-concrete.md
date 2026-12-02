@@ -17,7 +17,7 @@ attribution:
 
 ### Overview
 
-Give the reader something they can picture or inspect for each important unfamiliar idea.
+Give the reader something they can picture or inspect for each important unfamiliar idea, and back factual claims with evidence.
 
 ### Implementation
 

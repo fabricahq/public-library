@@ -15,12 +15,12 @@ attribution:
 
 ### Overview
 
-End the hand-written part of a project's AGENTS.md with a short section on how to maintain the file, stating four principles in the project's own words.
+End the hand-written part of a project's AGENTS.md with a short section on how to maintain the file: keep only entries almost every session needs or that are costly to violate, point to owners instead of repeating them, rewrite instead of appending, and keep entries concise.
 
 ### Implementation
 
-A section a tool generates may follow it.
-The section states four principles, in the project's own words:
+A section a tool generates may follow the maintenance section.
+State its four principles in the project's own words:
 
 - Keep an entry only when it is useful to almost every session, or when violating it is costly.
 - Point to the authoritative file, command, or test instead of repeating what the codebase shows.

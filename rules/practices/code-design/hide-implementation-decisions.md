@@ -14,6 +14,7 @@ attribution:
 ### Overview
 
 Hide implementation decisions so callers neither need to understand them nor depend on them.
+Give each decision one owning module, and keep in the interface any fact callers need to use the module correctly.
 
 ### Implementation
 
