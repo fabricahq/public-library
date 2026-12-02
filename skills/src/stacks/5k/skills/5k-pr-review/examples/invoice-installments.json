@@ -1179,6 +1179,59 @@
         "seen": false,
         "where": ""
       }
+    ],
+    "duplicates": [
+      {
+        "id": "status-pill",
+        "title": "Status pill style",
+        "summary": "`StatusPill` writes out the badge classes that `InvoiceBadge` already uses, and the two copies already differ in weight.",
+        "value": "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
+        "places": [
+          {
+            "file": "web/invoices/status-pill.tsx",
+            "line": 12,
+            "added": true,
+            "extra": [
+              "font-semibold"
+            ],
+            "missing": [
+              "font-medium"
+            ]
+          },
+          {
+            "file": "web/invoices/invoice-badge.tsx",
+            "line": 8,
+            "added": false,
+            "extra": [],
+            "missing": []
+          }
+        ],
+        "drift": [
+          "The new pill is semibold; the badge is medium."
+        ],
+        "fix": {
+          "text": "Draw both from one `badge()` class helper in `web/ui/badge.ts`, with the weight decided once.",
+          "diagram": [
+            [
+              {
+                "label": "web/ui/badge.ts",
+                "tone": "new"
+              },
+              "→ used by",
+              {
+                "stack": [
+                  {
+                    "label": "StatusPill"
+                  },
+                  {
+                    "label": "InvoiceBadge"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      }
     ]
   },
   "verification": {

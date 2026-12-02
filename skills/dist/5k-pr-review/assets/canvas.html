@@ -141,7 +141,7 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .colrow-top .copy-col { align-self: center; }
 .node-foot { border-top: 1px solid var(--line); padding: 7px 14px; font-size: 11px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
 .node.rating-strong { border-left: 3px solid var(--strong); } .node.rating-mixed { border-left: 3px solid var(--mixed); } .node.rating-weak { border-left: 3px solid var(--weak); }
-.node.flag { border-left: 3px solid var(--removed); }
+.node.flag { border-left: 3px solid var(--removed); } .node.dup { border-left: 3px solid var(--changed); }
 
 .zoom { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
 .zoom button { border: 0; background: none; border-radius: 6px; padding: 3px 9px; cursor: pointer; font-size: 13px; }
@@ -250,6 +250,15 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .ev-list code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .ev-list .ev-where, .ev-gap { overflow-wrap: anywhere; }
 .ev-gap { border-left: 3px solid var(--changed); padding: 2px 0 2px 10px; }
+/* A duplicate's places: one row each, with the classes that copy adds to or drops from the first. */
+pre.code.dup-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dup-places { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dup-places li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.dup-places .mono { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
+.dup-places .dup-note { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+.dup-diff { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.dup-diff code { font-family: var(--mono); font-size: 11px; border-radius: 4px; padding: 0 5px; line-height: 18px; overflow-wrap: anywhere; }
+.dup-diff .add { color: var(--new); background: var(--new-bg); } .dup-diff .drop { color: var(--removed); background: var(--removed-bg); text-decoration: line-through; }
 .ev-body .handoff { margin: 0; }
 @media (max-width: 640px) { .ev-item > summary { grid-template-columns: 1fr; } .ev-item > summary .hint { grid-column: 1; } }
 
@@ -1380,15 +1389,16 @@ const views = {
     const p = D.principles;
     const groups = [
       { title: 'Red flags seen', items: (p.redFlags || []).filter(f => f.seen).map(f => ({ ...f, flag: true })) },
+      { title: 'Duplicates', note: 'Definitions this PR repeats', items: (p.duplicates || []).map(d => ({ ...d, dup: true })) },
       { title: 'Weak', items: p.items.filter(i => i.rating === 'weak') },
       { title: 'Mixed', items: p.items.filter(i => i.rating === 'mixed') },
       { title: 'Applied well', items: p.items.filter(i => i.rating === 'strong') },
     ].filter(g => g.items.length);
     handoffs.clear();
-    columnBoard(p.method, groups, it => it.flag ? ({
+    columnBoard(p.method, groups, it => it.dup ? duplicateNode(it, p) : it.flag ? ({
       id: 'flag-' + it.name, cls: 'flag',
-      html: `<div class="node-head"><span class="node-title">${esc(it.name)}</span></div><div class="node-sum">${esc(it.where)}</div>`,
-      onSelect: () => openWindow({ title: it.name, statusWord: 'Red flag', status: 'removed', body: `<p class="lead">${md(it.where)}</p>` + handoffBox('flag-' + it.name, it) + (it.issue
+      html: `<div class="node-head"><span class="node-title">${esc(it.name)}</span></div><div class="node-sum">${md(it.summary || [].concat(it.where).join(' '))}</div>`,
+      onSelect: () => openWindow({ title: it.name, statusWord: 'Red flag', status: 'removed', body: (it.summary ? `<p class="lead">${md(it.summary)}</p>${bullets(it.where)}` : Array.isArray(it.where) ? bullets(it.where) : `<p class="lead">${md(it.where)}</p>`) + handoffBox('flag-' + it.name, it) + (it.issue
         ? `<div class="dg-pair">${dgPanel('The issue', it.issue)}${it.fix ? dgPanel('A simple fix', it.fix.diagram, it.fix.text) : ''}</div><p class="hint">${esc(p.source)}</p>`
         : `${it.fix ? `<section><h3>A simple fix</h3><p>${md(it.fix.text)}</p></section>` : ''}<p class="hint">${esc(p.source)}</p>`) }),
     }) : ({
@@ -1447,6 +1457,28 @@ const views = {
 /* A prompt the reader can copy and give to an agent working in the repository, so it acts on one principle or
    red flag. It carries the PR, the rating and evidence, and the snapshot's own ask (handoff) when it has one. */
 const MEDIA_KINDS = ['preview', 'video', 'image', 'link'];
+/* A duplicate: one definition the PR writes again where it already lives, or copies of one that drifted.
+   The card says what and how many; the window lists every place and what each copy changed. */
+const placeName = x => `${x.file}${x.line ? `:${x.line}` : ''}${x.end ? `-${x.end}` : ''}`;
+function duplicateNode(it, p) {
+  const places = it.places || [], ours = places.filter(x => x.added).length;
+  const files = new Set(places.map(x => x.file)).size;
+  const count = `${places.length} place${places.length === 1 ? '' : 's'}${files !== places.length ? ` in ${files} files` : ''}${ours ? ` · ${ours} in this PR` : ''}`;
+  const diff = x => (x.extra?.length || x.missing?.length) ? `<span class="dup-diff">${(x.extra || []).map(c => `<code class="add" title="This copy adds it">+${esc(c)}</code>`).join('')}${(x.missing || []).map(c => `<code class="drop" title="This copy drops it">${esc(c)}</code>`).join('')}</span>` : '';
+  const row = x => `<li><span class="mono">${esc(placeName(x))}</span>${x.added ? pill('new', 'This PR') : ''}${diff(x)}${x.note ? `<span class="dup-note">${md(x.note)}</span>` : ''}</li>`;
+  return {
+    id: 'dup-' + it.id, cls: 'dup',
+    html: `<div class="node-head"><span class="node-title">${esc(it.title)}</span></div><div class="node-kind">${esc(count)}</div><div class="node-sum">${md(it.summary)}</div>`,
+    onSelect: () => openWindow({ title: it.title, statusWord: 'Duplicate', status: 'changed', kind: count,
+      body: `<p class="lead">${md(it.summary)}</p>${handoffBox('dup-' + it.id, it)}`
+        + (it.value ? `<section><h3>${it.places?.some(x => x.extra?.length || x.missing?.length) ? 'The first copy' : 'What is copied'}</h3><pre class="code dup-value">${esc(it.value)}</pre></section>` : '')
+        + `<section><h3>Where it lives <span class="tab-n">${places.length}</span></h3><ul class="dup-places">${places.map(row).join('')}</ul></section>`
+        + points('How the copies drifted', it.drift)
+        + (it.fix ? (it.fix.diagram ? `<div class="dg-pair">${dgPanel('One shared home', it.fix.diagram, it.fix.text)}</div>` : `<section><h3>One shared home</h3><p>${md(it.fix.text)}</p></section>`) : '')
+        + `<p class="hint">Found by scan.py duplicates and checked by hand. ${esc(p.source || '')}</p>` }),
+  };
+}
+
 const handoffs = new Map();
 function handoffPrompt(it) {
   const pr = D.pr || {}, p = D.principles || {}, book = (p.source || 'the design principles').split('. ')[0];
@@ -1463,8 +1495,14 @@ function handoffPrompt(it) {
     if (it.why) out.push(`Why it is unused: ${it.why}`);
     if (it.entries?.length) out.push('Entries:', ...it.entries.map(e => `- ${e.name} (${e.where})`));
     out.push('', `What to do: ${it.handoff || it.fix || 'Delete it, then build and run the tests for the packages it was in.'} Before deleting, search the whole repository, including generated code, tests and anything that calls it by name through reflection or bindings, to confirm nothing uses it.`);
+  } else if (it.dup) {
+    out.push(`Goal: give "${it.title}" one shared home that every copy uses. ${it.summary}`, '', 'Where it lives:',
+      ...(it.places || []).map(x => `- ${placeName(x)}${x.added ? ' (added by this PR)' : ''}${x.extra?.length ? `, adds ${x.extra.join(' ')}` : ''}${x.missing?.length ? `, drops ${x.missing.join(' ')}` : ''}`));
+    if (it.drift?.length) out.push('', 'How the copies drifted:', ...[].concat(it.drift).map(d => `- ${d}`));
+    if (it.fix?.text) out.push('', `Proposed fix: ${it.fix.text}`);
+    out.push('', `What to do: ${it.handoff || 'Create the shared home, move every place above onto it, and keep a copy\'s real difference, such as a width, as a parameter. Decide each drifted difference on purpose: keep it as a parameter or drop it. Then search for other copies the list missed.'}`);
   } else if (it.flag) {
-    out.push(`Goal: remove the red flag "${it.name}" from this PR. The red flags come from ${book}.`, '', `Where the review saw it: ${it.where}`);
+    out.push(`Goal: remove the red flag "${it.name}" from this PR. The red flags come from ${book}.`, '', `Where the review saw it: ${[].concat(it.where).join(' ')}`);
     if (it.fix?.text) out.push('', `Proposed fix: ${it.fix.text}`);
     out.push('', `What to do: ${it.handoff || (it.fix?.text ? 'Apply the proposed fix, or a simpler one if you find it, then check that nothing else in the PR shows the same red flag.' : 'Remove the red flag where the review saw it, then check that nothing else in the PR shows it.')}`);
   } else {
@@ -1480,7 +1518,7 @@ function handoffPrompt(it) {
 }
 function handoffBox(id, it) {
   const text = handoffPrompt(it); handoffs.set(id, text);
-  return `<section class="handoff"><div class="handoff-bar"><b>Handoff prompt</b><span class="hint">Give it to an agent to act on this ${it.evidenceGap ? 'gap' : it.dead ? 'finding' : it.flag ? 'red flag' : 'principle'}.</span><button type="button" class="tool-btn" data-handoff="${esc(id)}">Copy prompt</button></div><details><summary>Show prompt</summary><pre>${esc(text)}</pre></details></section>`;
+  return `<section class="handoff"><div class="handoff-bar"><b>Handoff prompt</b><span class="hint">Give it to an agent to act on this ${it.evidenceGap ? 'gap' : it.dead ? 'finding' : it.dup ? 'duplicate' : it.flag ? 'red flag' : 'principle'}.</span><button type="button" class="tool-btn" data-handoff="${esc(id)}">Copy prompt</button></div><details><summary>Show prompt</summary><pre>${esc(text)}</pre></details></section>`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-handoff]'); if (!b) return;
