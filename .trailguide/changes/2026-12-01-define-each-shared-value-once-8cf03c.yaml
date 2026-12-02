@@ -1,0 +1,3 @@
+summary: 'New rule: give every value several places must agree on (styles, tokens, constants, enum values, schemas, shared copy) one home that each user imports, so a search for its literal finds one file; cross language boundaries with generation or a contract test.'
+rules:
+  practices/code-design/define-each-shared-value-once: new

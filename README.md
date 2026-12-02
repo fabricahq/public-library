@@ -3,7 +3,7 @@
 <p>
   <a href="LICENSE.md"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <a href="https://github.com/fabricahq/trailguide"><img alt="A Trail Guide library" src="https://img.shields.io/badge/Trail%20Guide-library-6f42c1"></a>
-  <img alt="17 groups, 149 rules" src="https://img.shields.io/badge/rules-149-brightgreen">
+  <img alt="17 groups, 150 rules" src="https://img.shields.io/badge/rules-150-brightgreen">
 </p>
 
 Fabrica Public Library is a collection of engineering rules and skills that tell coding agents how to write and review production-grade code. Each rule covers one practice, such as reproducing a bug with a test before fixing it, or narrowing unknown values in TypeScript, with examples of what to do, what to avoid, and what a reviewer should check.
@@ -15,7 +15,7 @@ The rules live in [`rules/`](rules/) and are organized into groups. Practice gro
 | Group | Rules | Description |
 | --- | --: | --- |
 | [Testing](rules/practices/testing/) | 8 | Where to spend testing effort, and how to write tests that stay reliable |
-| [Code design](rules/practices/code-design/) | 6 | Designing interfaces, functions, modules, folders, and recorded state so code stays readable and correct |
+| [Code design](rules/practices/code-design/) | 7 | Designing interfaces, functions, modules, folders, and recorded state so code stays readable and correct |
 | [Concurrency](rules/practices/concurrency/) | 3 | Keeping shared resources usable, rejecting obsolete results, and honoring cancellation throughout blocking operations |
 | [Performance](rules/practices/performance/) | 1 | Making code faster where measurement shows it matters |
 | [READMEs](rules/practices/readmes/) | 5 | Writing READMEs that say what a product does for the reader, get them to a first result, and fit the product's tier |
@@ -32,7 +32,7 @@ The rules live in [`rules/`](rules/) and are organized into groups. Practice gro
 | [Go](rules/techs/go/) | 6 | Writing clear, maintainable Go |
 | [Goose](rules/techs/goose/) | 1 | Organizing SQL migrations managed by goose |
 
-### Browse all 149 rules
+### Browse all 150 rules
 
 <details>
 <summary><strong>Testing</strong> · 8 rules</summary>
@@ -49,8 +49,9 @@ The rules live in [`rules/`](rules/) and are organized into groups. Practice gro
 </details>
 
 <details>
-<summary><strong>Code design</strong> · 6 rules</summary>
+<summary><strong>Code design</strong> · 7 rules</summary>
 
+- [Define each shared value once](rules/practices/code-design/define-each-shared-value-once.md)
 - [Express operations as meaningful steps](rules/practices/code-design/express-operations-as-meaningful-steps.md)
 - [Hide implementation decisions behind meaningful interfaces](rules/practices/code-design/hide-implementation-decisions.md)
 - [Organize code by feature](rules/practices/code-design/organize-code-by-feature.md)
