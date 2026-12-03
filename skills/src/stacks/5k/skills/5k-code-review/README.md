@@ -1,6 +1,6 @@
 # 5k-code-review
 
-Review a change with a panel of eight focused reviewers instead of one generalist. Each reviewer is a separate, read-only Claude Code or Codex session that checks one thing in depth. A synthesis session then reads the code behind every finding, merges the duplicates, drops the false positives, and hands you one ranked list plus the questions only you can answer. A local page shows each reviewer's status, what it's reading, its findings, and the synthesis as it lands.
+Review a change with a panel of nine focused reviewers instead of one generalist. Each reviewer is a separate, read-only Claude Code or Codex session that checks one thing in depth. A synthesis session then reads the code behind every finding, merges the duplicates, drops the false positives, and hands you one ranked list plus the questions only you can answer. A local page shows each reviewer's status, what it's reading, its findings, and the synthesis as it lands.
 
 | Reviewer | Checks | Runs on |
 | --- | --- | --- |
@@ -12,6 +12,7 @@ Review a change with a panel of eight focused reviewers instead of one generalis
 | check-supportability | Checks that failures surface, can be traced, and can be recovered | Codex, GPT-6.2 Sol, high effort |
 | check-performance | Flags only bottlenecks too large for the change's real workload | Codex, GPT-6.2 Sol, high effort |
 | check-architecture | Judges whether the design is as simple as it could be, and proposes a simpler one | Claude Opus, high effort |
+| check-conventions | Compares the change with the closest existing examples in the repository and flags what they do that it doesn't | Claude Opus, high effort |
 
 Edit `panel.json` to change a reviewer's model or effort, and `focus/` to change what it looks for.
 
@@ -42,7 +43,7 @@ To run the panel yourself, from the repository you want reviewed:
 python3 PATH_TO_SKILL/scripts/code_review.py run
 ```
 
-This reviews the current branch, including uncommitted changes, against `origin/HEAD`, and opens the live page. `--pr 123` reviews a GitHub pull request in a temporary worktree instead; `--context spec.md` gives reviewers acceptance criteria to judge against; `--only check-correctness,check-security` runs part of the panel. Run it with `--help` for every option.
+This reviews the current branch, including uncommitted changes, against `origin/HEAD`, and opens the live page. `--pr 123` reviews a GitHub pull request in a temporary worktree instead; `--context spec.md` gives reviewers acceptance criteria to judge against; `--generated DIR` points them at output you generated from the change, for repositories where the diff is only a generator's input; `--only check-correctness,check-security` runs part of the panel. Run it with `--help` for every option.
 
 ## Customize the panel for a repository
 
@@ -111,7 +112,7 @@ Runs, videos included, live in `.git/5k-code-review/` and are never committed or
 - Codex, signed in, for the four Codex reviewers. Without it, or when a Codex session fails, those reviewers run on Claude and the page says so.
 - The GitHub CLI, signed in, for `--pr`.
 
-A full run starts nine sessions (eight reviewers and the synthesis), each limited to 20 minutes; a run of the whole panel on a small pull request took about eight minutes. Reviewers read a snapshot of your branch, including uncommitted and new files, so you can keep working meanwhile. Claude reviewers can only read and search files (no shell, project settings, hooks, or MCP servers), and Codex reviewers run in Codex's read-only sandbox. Results stay in `.git/5k-code-review/` in the reviewed repository until the review is over; nothing is posted anywhere.
+A full run starts ten sessions (nine reviewers and the synthesis), each limited to 20 minutes; a run of the whole panel on a small pull request took about eight minutes. Reviewers read a snapshot of your branch, including uncommitted and new files, so you can keep working meanwhile. Claude reviewers can only read and search files (no shell, project settings, hooks, or MCP servers), and Codex reviewers run in Codex's read-only sandbox. Results stay in `.git/5k-code-review/` in the reviewed repository until the review is over; nothing is posted anywhere.
 
 The cost button at the top of the page estimates what the run's sessions would cost at API prices, for comparing runs, models, and reviewers; subscription sessions draw on the plan's limits instead. Claude Code reports each session's cost itself. Codex reports only tokens, which the panel prices with the `price` of each model in `panel.json` (US dollars per million tokens); a model without one is left out of the total. Each finished session also offers the command that reopens it in its CLI, `claude --resume` or `codex resume`, to read the whole conversation or ask it more.
 

@@ -79,6 +79,16 @@
       },
       "focus": "focus/check-architecture.md",
       "icon": "blocks"
+    },
+    "check-conventions": {
+      "summary": "Compares the change with the closest existing examples in the repository and flags what they do that it doesn't",
+      "agent": {
+        "harness": "claude-code",
+        "model": "opus",
+        "effort": "high"
+      },
+      "focus": "focus/check-conventions.md",
+      "icon": "git-compare"
     }
   },
   "codex_fallback": {

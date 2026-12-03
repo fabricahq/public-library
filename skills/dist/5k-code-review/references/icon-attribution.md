@@ -11,4 +11,4 @@
 
 ## Reviewer icons
 
-Each reviewer's icon embeds path data, unmodified, from [Lucide](https://lucide.dev) 0.460.0 (the `lucide-static` package): `list-checks`, `bug`, `shield`, `scale`, `book-open`, `life-buoy`, `gauge`, `blocks`, `git-merge`, and `eye` for reviewers a repository adds. Lucide is licensed under the [ISC License](https://lucide.dev/license); portions derive from Feather (MIT).
+Each reviewer's icon embeds path data, unmodified, from [Lucide](https://lucide.dev) 0.460.0 (the `lucide-static` package): `list-checks`, `bug`, `shield`, `scale`, `book-open`, `life-buoy`, `gauge`, `blocks`, `git-compare`, `git-merge`, and `eye` for reviewers a repository adds. Lucide is licensed under the [ISC License](https://lucide.dev/license); portions derive from Feather (MIT).
