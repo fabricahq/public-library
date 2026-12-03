@@ -1699,18 +1699,29 @@ function highlightCode(code) {
 }
 /* A frame on the canvas's own origin grows to its content; one elsewhere keeps a height that fits most states.
    It is measured at no height at all, since a page that fills its viewport would otherwise read as tall as
-   the frame already is and the frame would creep taller each time it is measured. */
+   the frame already is and the frame would creep taller each time it is measured. While it is measured, its
+   parent holds its height and both windows keep their scroll, since a box that collapses for an instant would
+   pull the window it sits in back to the top: a hover's transition would then move the component away from
+   the pointer, and the click would miss it. */
 function fitStage(f) {
   const fit = () => {
+    const hold = f.parentElement;
     try {
       const d = f.contentDocument; if (!d?.body) return;
-      const cur = f.offsetHeight;
+      const w = d.defaultView, cur = f.offsetHeight;
       const over = overlayBottom(d);
+      const scrollers = [];
+      for (let e = hold; e; e = e.parentElement) if (e.scrollTop || e.scrollLeft) scrollers.push([e, e.scrollTop, e.scrollLeft]);
+      const inner = [w.scrollX, w.scrollY];
+      if (hold) hold.style.minHeight = hold.offsetHeight + 'px';
       f.style.height = '0px';
       const h = Math.max(d.documentElement.scrollHeight, d.body.scrollHeight, over);
       const next = h ? Math.min(h + 2, 1400) : cur;
       f.style.height = (Math.abs(next - cur) > 1 ? next : cur) + 'px';
-    } catch (e) { f.style.height = '420px'; }
+      if (hold) hold.style.minHeight = '';
+      for (const [e, top, left] of scrollers) { e.scrollTop = top; e.scrollLeft = left; }
+      w.scrollTo(inner[0], inner[1]);
+    } catch (e) { if (hold) hold.style.minHeight = ''; f.style.height = '420px'; }
   };
   fit(); setTimeout(fit, 400); setTimeout(fit, 1200); setTimeout(fit, 2500);
   try {

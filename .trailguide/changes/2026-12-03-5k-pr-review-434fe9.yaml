@@ -1,0 +1,3 @@
+summary: Fixes previews that jumped the window back to the top when hovered, so their controls could not be clicked.
+skills:
+  skills/5k-pr-review: patch
