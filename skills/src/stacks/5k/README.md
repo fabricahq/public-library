@@ -9,6 +9,7 @@ Each 5k skill takes one stage of shipping a change. The agent does the work, the
 1. **Settle the design.** [5k-grill-me](skills/5k-grill-me/) asks you about the open decisions one at a time, on a page you can see the whole design on. Your answers become the plan.
 2. **Build it.** [5k-build](skills/5k-build/) builds one planned slice while you're away. It proves the result on the running app and hands back a summary with every decision it made.
 3. **Review it.** [5k-pr-review](skills/5k-pr-review/) shows a pull request's shape on one page, so you see the big picture first. [5k-code-review](skills/5k-code-review/) has a panel of reviewers check the change and hands back one ranked list of what to fix.
+4. **Look back.** [5k-retro](skills/5k-retro/) reads the sessions where you worked with agents since the last retro and finds the stage that slowed the work most, which of your corrections should have been unnecessary, and the fix that makes each repeated mistake impossible.
 
 More stages join the stack as the library publishes them.
 
