@@ -1,6 +1,6 @@
 ---
 name: 5k-setup
-description: "Configure this repo for 5k-to-spec and 5k-to-issues: set up its issue tracker, triage label vocabulary, and domain doc layout. Run once before first use of those skills."
+description: "Set this repo up for the 5k skills: its issue tracker, triage label vocabulary, and domain doc layout for 5k-to-spec and 5k-to-issues, and the tools and verification skill the other 5k skills need. Run once before first use of those skills."
 disable-model-invocation: true
 metadata:
   trailguide-forked-from: "https://github.com/mattpocock/skills.git//skills/engineering/setup-matt-pocock-skills@fe3b143d813e0d9f0b22531e4e4c5f239745d643"
@@ -118,6 +118,10 @@ Then write the docs files using the seed templates in this skill folder as a sta
 
 For "other" issue trackers, write `docs/agents/issue-tracker.md` from scratch using the user's description.
 
-### 5. Done
+### 5. Check the 5k stack's tools
 
-Tell the user the setup is complete and which engineering skills will now read from these files. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.
+Follow [5k-tools.md](./5k-tools.md): check what the other installed 5k skills need, install the missing runtimes with mise when the user agrees, and look for a verification skill for `5k-build`.
+
+### 6. Done
+
+Tell the user the setup is complete, which engineering skills will now read from these files, and anything from step 5 still left for them to do. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.

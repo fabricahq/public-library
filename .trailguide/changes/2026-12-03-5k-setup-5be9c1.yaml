@@ -1,3 +1,3 @@
-summary: 'Adds 5k-setup, Matt Pocock''s setup-matt-pocock-skills under a 5k name: set a repository''s issue tracker, triage labels, and domain docs once for 5k-to-spec and 5k-to-issues.'
+summary: "Adds 5k-setup, from Matt Pocock's setup-matt-pocock-skills: set a repository's issue tracker, triage labels, and domain docs once for 5k-to-spec and 5k-to-issues, check the tools the other 5k skills need, installing missing runtimes with mise, and look for a verification skill for 5k-build."
 skills:
   skills/5k-setup: new

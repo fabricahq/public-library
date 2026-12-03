@@ -74,4 +74,6 @@ skills:
       from: mattpocock:skills/engineering/setup-matt-pocock-skills
       basedOn: "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
       reason: Matt Pocock's setup skill under a 5k name, so 5k-to-spec and 5k-to-issues
-        install it with them and name it in their own text.
+        install it with them and name it in their own text. It also checks the tools
+        the other 5k skills need, installs missing runtimes with mise, and looks for
+        a verification skill for 5k-build.
