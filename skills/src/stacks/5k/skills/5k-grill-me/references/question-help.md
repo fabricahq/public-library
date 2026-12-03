@@ -1,6 +1,6 @@
 # Question help
 
-Re-pitch the decision for someone with little prior context, following the user's Wait, What approach. Use short sentences, concrete actions, and established terms from CONTEXT.md. Explain necessary terms before using them. Keep the original question and recommendation unchanged. Do not quietly drop exceptions, promise unverified behavior, or turn an explanation into persuasion.
+Re-pitch the decision for someone with little prior context, following the user's Wait, What approach. Use short sentences, concrete actions, and established terms from GLOSSARY.md. Explain necessary terms before using them. Keep the original question and recommendation unchanged. Do not quietly drop exceptions, promise unverified behavior, or turn an explanation into persuasion.
 
 Prepare help for every question before its first publication, even when the question seems simple. Include both explanation levels and a concrete walkthrough in the same snapshot. Keep simple questions brief. For research-dependent questions, explain the choice and what is unknown without inventing facts or a recommendation. Both levels must preserve the same decision:
 

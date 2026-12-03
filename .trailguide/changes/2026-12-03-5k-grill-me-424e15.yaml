@@ -1,0 +1,3 @@
+summary: Keeps the glossary in GLOSSARY.md (or GLOSSARY-MAP.md), as Matt Pocock's current domain-modeling does, offers to rename an older CONTEXT.md, and bundles his glossary and ADR formats, including retiring an ADR when the code moves on.
+skills:
+  skills/5k-grill-me: minor

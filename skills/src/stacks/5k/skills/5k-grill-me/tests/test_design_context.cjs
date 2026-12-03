@@ -21,7 +21,7 @@ const unlinked=c.decisionContext({precedents:[{title:'Project example',insight:'
 assert(unlinked.includes('Project example') && unlinked.includes('An &lt;important&gt; lesson'));
 assert(!unlinked.includes('<a '), 'A precedent without a URL remains readable without a broken link');
 assert.equal(c.decisionContext({assumptions:[],alternatives:[],precedents:[]}), '');
-const docs=c.designArtifacts(fixture,[{id:'official',path:'/project/CONTEXT.md'}]);
+const docs=c.designArtifacts(fixture,[{id:'official',path:'/project/GLOSSARY.md'}]);
 assert.equal(docs.length,2);assert.equal(docs[0].id,'design-constraints');assert.equal(docs[0].path,null);
 assert.equal(c.designArtifacts(fixture,docs).length,2, 'Refresh never duplicates the constraints document');
 assert.equal(c.designArtifacts({...fixture,constraints:[]},docs).length,1,'Removing constraints removes their derived view');
