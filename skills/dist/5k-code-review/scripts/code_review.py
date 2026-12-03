@@ -593,6 +593,19 @@ def changed_files(repo, target):
     return [name for name in names.split('\0') if name]
 
 
+def without_generated(argv):
+    """`argv` without any --generated option and its value."""
+    kept, skip = [], False
+    for arg in argv:
+        if skip:
+            skip = False
+        elif arg == '--generated':
+            skip = True
+        elif not arg.startswith('--generated='):
+            kept.append(arg)
+    return kept
+
+
 def context_markdown(target, files, stat, extra_context, note, generated=None):
     lines = [
         '# The change under review', '',
@@ -604,7 +617,8 @@ def context_markdown(target, files, stat, extra_context, note, generated=None):
     ]
     if generated:
         lines.append(f"- Output the requester generated from the change: under `{generated}/`. The diff doesn't include it, "
-                     'so read it as part of the change.')
+                     'so read it as part of the change. The panel can\'t confirm it matches the head above; '
+                     'where it contradicts the changed inputs, say so instead of trusting it.')
     lines += ['', '## Diff stat', '', '```', stat or '(empty)', '```']
     if extra_context:
         lines += ['', '## Spec, acceptance criteria, and decisions supplied by the requester', '', extra_context.strip()]
@@ -1832,7 +1846,8 @@ def run(args):
     try:
         target, code_dir, diff = prepare_target(args, repo, run_dir)
         # The page's Rerun button copies this, so a person can review the change again after fixing it.
-        target['rerun'] = shlex.join(['python3', str(Path(__file__).resolve()), *sys.argv[1:]])
+        # Generated output belongs to this revision, so a rerun after a fix must supply fresh output, not reuse it.
+        target['rerun'] = shlex.join(['python3', str(Path(__file__).resolve()), *without_generated(sys.argv[1:])])
         if not diff.strip():
             raise PanelError(f"there is nothing to review: no changes between {target['base']} and the working tree")
         return review(args, repo, run_dir, target, code_dir, diff, extra, roster, reviewers)

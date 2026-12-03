@@ -787,6 +787,10 @@ class PanelRun(unittest.TestCase):
         reviewer = next(call for call in self.calls() if call[0] == 'claude')
         self.assertIn(str(generated.resolve()), [reviewer[i + 1] for i, arg in enumerate(reviewer) if arg == '--add-dir'])
 
+    def test_the_rerun_command_leaves_out_generated_output(self):
+        self.assertEqual(code_review.without_generated(['--base', 'main', '--generated', '/out', '--generated=/o2', '--no-open']),
+                         ['--base', 'main', '--no-open'])
+
     def test_a_generated_path_that_is_not_a_folder_is_a_usage_error(self):
         self.install('claude', FAKE_CLAUDE)
         environment = {**os.environ, 'PATH': f"{self.bin}:/usr/bin:/bin"}
