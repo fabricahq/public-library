@@ -112,13 +112,17 @@ NOT_HUMAN = ('<local-command-stdout>', '<local-command-stderr>', 'Caveat: The me
 def human_text(raw):
     """What a person typed, from a user message's text; '' when the message is the harness's, not a person's.
 
-    A project thread delivers the person's words inside a <wake> block, as a <message from="human">.
+    A project thread delivers the person's words inside a <wake> block, as a <message from="human">; when the wake
+    marks one message trigger="true", the others are earlier context and are left out.
     """
     if not isinstance(raw, str):
         return ''
     text = raw.strip()
     if WAKE.search(text):
-        said = [html.unescape(body).strip() for attrs, body in WAKE_MESSAGE.findall(text) if re.search(r'\bfrom="human"', attrs)]
+        human = [(attrs, body) for attrs, body in WAKE_MESSAGE.findall(text) if re.search(r'\bfrom="human"', attrs)]
+        # A wake can carry earlier messages as context; only the one that triggered it is new.
+        triggered = [(attrs, body) for attrs, body in human if re.search(r'\btrigger="true"', attrs)]
+        said = [html.unescape(body).strip() for attrs, body in (triggered or human)]
         return '\n\n'.join(s for s in said if s)
     m = COMMAND.search(text)
     if m and text.startswith('<command'):
@@ -197,7 +201,7 @@ def claude_sessions(root):
                 # A message the person sent while the agent was still working.
                 at, text = parse_time(o.get('timestamp')), human_text(att.get('prompt'))
                 if at and text:
-                    events.append({'role': 'human', 'kind': 'message', 'text': text, 'source': 'claude',
+                    events.append({'role': 'human', 'kind': 'message', 'text': text, 'source': 'claude', 'queued': True,
                                    'session': o.get('sessionId') or session, 'title': '', 'at': iso(at), 'cwd': o.get('cwd', '')})
                 continue
             if o.get('type') not in ('user', 'assistant'):
@@ -327,16 +331,34 @@ def in_repo(cwds, names, paths):
 
 
 def dedupe(events):
-    """Drop a person's message that a transcript records twice, such as one queued while the agent worked."""
+    """Drop the second record of a message the person queued while the agent worked: Claude Code records it once as
+    queued and again when it is delivered. Two ordinary messages with the same words are both kept, since a person
+    repeating a correction is what a retro looks for."""
     out, seen = [], {}
     for e in events:
-        if e['role'] == 'human':
+        if e['role'] == 'human' and not e.get('context'):
             key, at = (e['source'], e['session'], e['text']), parse_time(e['at'])
-            if key in seen and (at - seen[key]).total_seconds() < 600:
+            prev = seen.get(key)
+            if prev and (at - prev[0]).total_seconds() < 600 and (prev[1] or e.get('queued')):
                 continue
-            seen[key] = at
+            seen[key] = (at, bool(e.get('queued')))
         out.append(e)
+    for e in out:
+        e.pop('queued', None)
     return out
+
+
+def window_events(events, since, until):
+    """A session's events inside the window. When the window opens partway through a turn, the person's message
+    that started it comes first, marked as context and dated at the window's start, so the agent's work after the
+    start still belongs to a turn; context messages aren't counted as messages from the person."""
+    events = sorted(events, key=lambda e: e['at'])
+    inside = [e for e in events if since <= parse_time(e['at']) <= until]
+    if inside and inside[0]['role'] == 'agent':
+        before = [e for e in events if parse_time(e['at']) < since and e['role'] == 'human']
+        if before:
+            inside.insert(0, {**before[-1], 'at': iso(since), 'context': True})
+    return inside
 
 
 def cmd_collect(a):
@@ -361,26 +383,24 @@ def cmd_collect(a):
         for session, title, cwds, events in readers[src]():
             if not (session in wanted or in_repo(cwds, names, paths)):
                 continue
-            inside = [e for e in events if since <= parse_time(e['at']) <= until]
+            inside = window_events(events, since, until)
             if not any(e['role'] == 'human' for e in inside):
                 continue
             for e in inside:
                 e['title'] = e['title'] or title
             kept += inside
             s['sessions'] += 1
-            s['humanMessages'] += sum(e['role'] == 'human' for e in inside)
     for path in a.events or []:
         session, events = cloud_session(path)
-        inside = [e for e in events if since <= parse_time(e['at']) <= until]
+        inside = window_events(events, since, until)
         s = summary.setdefault('cloud', {'sessions': 0, 'humanMessages': 0})
         if any(e['role'] == 'human' for e in inside):
             kept += inside
             s['sessions'] += 1
-            s['humanMessages'] += sum(e['role'] == 'human' for e in inside)
     kept.sort(key=lambda e: (e['session'], e['at']))
     kept = dedupe(kept)
     for src, s in summary.items():
-        s['humanMessages'] = sum(e['role'] == 'human' and e['source'] == src for e in kept)
+        s['humanMessages'] = sum(e['role'] == 'human' and not e.get('context') and e['source'] == src for e in kept)
     with open(a.out, 'w') as f:
         for e in kept:
             f.write(json.dumps(e, ensure_ascii=False) + '\n')
@@ -391,7 +411,9 @@ def cmd_collect(a):
 
 def cmd_turns(a):
     """Each message a person sent starts a turn. The agent works from it until its last event before the next
-    message; the gap from that last event to the next message is time the work waited on the person."""
+    message; the gap from that last event to the next message is time the work waited on the person. A turn started
+    before the window (a context message) counts the agent's work from the window's start, and isn't a message from
+    the person in this window."""
     by_session = {}
     for e in read_jsonl(a.sessions):
         by_session.setdefault((e['source'], e['session']), []).append(e)
@@ -406,7 +428,7 @@ def cmd_turns(a):
                 wait = (at - last).total_seconds() if cur and last else 0
                 if cur:
                     cur['waitAfter'] = max(0, wait)
-                cur = {'humanAt': at, 'text': e['text'], 'lastAgent': None, 'replies': [], 'tools': 0, 'waitAfter': None}
+                cur = {'humanAt': at, 'text': e['text'], 'lastAgent': None, 'replies': [], 'tools': 0, 'waitAfter': None, 'context': bool(e.get('context'))}
                 turns.append(cur)
             elif cur:
                 cur['lastAgent'] = at
@@ -420,14 +442,15 @@ def cmd_turns(a):
             rows.append({'humanAt': iso(t['humanAt']), 'said': t['text'][:600], 'agentSeconds': round(max(0, agent)),
                          'agentEnd': iso(t['lastAgent']) if t['lastAgent'] else None, 'tools': t['tools'],
                          'lastReply': (t['replies'][-1][:600] if t['replies'] else ''),
-                         'waitAfterSeconds': None if t['waitAfter'] is None else round(t['waitAfter'])})
+                         'waitAfterSeconds': None if t['waitAfter'] is None else round(t['waitAfter']),
+                         **({'context': True} if t['context'] else {})})
         agent_s = sum(r['agentSeconds'] for r in rows)
         wait_s = sum(r['waitAfterSeconds'] or 0 for r in rows)
         sessions.append({'source': source, 'session': session, 'title': events[0].get('title', ''),
                          'start': events[0]['at'], 'end': events[-1]['at'], 'agentSeconds': agent_s, 'waitSeconds': wait_s, 'turns': rows})
         totals['agentSeconds'] += agent_s
         totals['waitSeconds'] += wait_s
-        totals['humanMessages'] += len(rows)
+        totals['humanMessages'] += sum(not r.get('context') for r in rows)
         totals['sessions'] += 1
     out = {'totals': totals, 'sessions': sessions}
     if a.out:
@@ -513,9 +536,13 @@ def verify_snapshot(d):
                 check(p, st and en and st <= en, f'lane {lane.get("id")}: a segment needs a start before its end')
                 check(p, seg.get('kind') in SEGMENT_KINDS, f'lane {lane.get("id")}: segment kind must be one of {", ".join(SEGMENT_KINDS)}')
                 check(p, seg.get('stage') in STAGES, f'lane {lane.get("id")}: segment stage must be one of {", ".join(STAGES)}')
+    finding_ids = set()
     for f in d.get('findings') or []:
         fid = f.get('id')
         check(p, fid, 'a finding has no id')
+        if fid:
+            check(p, fid not in ids and fid not in finding_ids, f'id {fid} is used twice')
+            finding_ids.add(fid)
         check(p, f.get('section') in FINDING_SECTIONS, f'finding {fid}: section must be one of {", ".join(FINDING_SECTIONS)}')
         check(p, f.get('severity') in SEVERITY, f'finding {fid}: severity must be one of {", ".join(SEVERITY)}')
         check(p, f.get('title') and f.get('handoff'), f'finding {fid}: needs a title and a handoff')

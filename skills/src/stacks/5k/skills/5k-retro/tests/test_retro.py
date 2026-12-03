@@ -50,6 +50,15 @@ class HumanText(unittest.TestCase):
                '</thread></project></wake>')
         self.assertEqual(retro.human_text(raw), 'ship it & tell me')
 
+    def test_a_wake_without_a_trigger_keeps_every_human_message(self):
+        raw = '<wake><message from="human" id="a">one</message><message from="human" id="b">two</message></wake>'
+        self.assertEqual(retro.human_text(raw), 'one\n\ntwo')
+
+    def test_a_wake_leaves_out_earlier_human_messages_carried_as_context(self):
+        raw = ('<wake><message from="human" id="a">use cents</message>'
+               '<message trigger="true" from="human" id="b">fix the due date</message></wake>')
+        self.assertEqual(retro.human_text(raw), 'fix the due date')
+
     def test_a_slash_command_becomes_its_name_and_arguments(self):
         self.assertEqual(retro.human_text('<command-name>/5k-retro</command-name><command-args>since monday</command-args>'),
                          '/5k-retro since monday')
@@ -103,15 +112,41 @@ class Collect(unittest.TestCase):
         self.assertEqual({e['title'] for e in events}, {'Add installments'})
         self.assertIn({'tool': 'Bash'}, [{'tool': e['text']} for e in events if e['kind'] == 'tool'])
 
-    def test_a_message_recorded_twice_is_kept_once(self):
+    def test_a_queued_message_recorded_twice_is_kept_once(self):
         cwd = str(self.repo)
-        row = {'type': 'user', 'sessionId': 's1', 'cwd': cwd, 'message': {'role': 'user', 'content': 'same words'}}
         write_jsonl(self.root / 'claude' / 'p' / 's1.jsonl', [
-            {**row, 'timestamp': '2026-12-01T10:00:00Z'}, {**row, 'timestamp': '2026-12-01T10:01:00Z'},
-            {**row, 'timestamp': '2026-12-01T12:00:00Z'}])
+            {'type': 'attachment', 'sessionId': 's1', 'cwd': cwd, 'timestamp': '2026-12-01T10:00:00Z',
+             'attachment': {'type': 'queued_command', 'prompt': 'use cents'}},
+            {'type': 'user', 'sessionId': 's1', 'cwd': cwd, 'timestamp': '2026-12-01T10:01:00Z',
+             'message': {'role': 'user', 'content': 'use cents'}}])
         out, events = self.collect('--sources', 'claude')
-        self.assertEqual(sum(e['role'] == 'human' for e in events), 2)
+        self.assertEqual([e['text'] for e in events if e['role'] == 'human'], ['use cents'])
+        self.assertNotIn('queued', events[0])
+        self.assertEqual(out['sources']['claude']['humanMessages'], 1)
+
+    def test_a_person_repeating_a_correction_is_kept_twice(self):
+        cwd = str(self.repo)
+        row = {'type': 'user', 'sessionId': 's1', 'cwd': cwd, 'message': {'role': 'user', 'content': 'use cents, not floats'}}
+        reply = {'type': 'assistant', 'sessionId': 's1', 'cwd': cwd, 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'Done.'}]}}
+        write_jsonl(self.root / 'claude' / 'p' / 's1.jsonl', [
+            {**row, 'timestamp': '2026-12-01T10:00:00Z'}, {**reply, 'timestamp': '2026-12-01T10:01:00Z'},
+            {**row, 'timestamp': '2026-12-01T10:03:00Z'}])
+        out, events = self.collect('--sources', 'claude')
         self.assertEqual(out['sources']['claude']['humanMessages'], 2)
+
+    def test_a_turn_started_before_the_window_keeps_its_agent_work(self):
+        cwd = str(self.repo)
+        write_jsonl(self.root / 'claude' / 'p' / 's1.jsonl', [
+            {'type': 'user', 'sessionId': 's1', 'cwd': cwd, 'timestamp': '2026-11-30T23:55:00Z',
+             'message': {'role': 'user', 'content': 'fix the invoice'}},
+            {'type': 'assistant', 'sessionId': 's1', 'cwd': cwd, 'timestamp': '2026-12-01T00:05:00Z',
+             'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'Fixed.'}]}}])
+        out, events = self.collect('--sources', 'claude')
+        self.assertEqual([(e['role'], e['at'], e.get('context')) for e in events],
+                         [('human', '2026-12-01T00:00:00Z', True), ('agent', '2026-12-01T00:05:00Z', None)])
+        self.assertEqual(out['sources']['claude'], {'sessions': 1, 'humanMessages': 0})
+        code, turns = run('turns', '--sessions', str(self.out))
+        self.assertEqual(turns['totals'], {'agentSeconds': 300, 'waitSeconds': 0, 'humanMessages': 0, 'sessions': 1})
 
     def test_codex_rollouts_are_read(self):
         write_jsonl(self.root / 'codex' / '2026' / '12' / '01' / 'rollout-a.jsonl', [
@@ -214,6 +249,14 @@ class Verify(unittest.TestCase):
         self.assertTrue(any('yellow must be shorter' in p for p in retro.verify_snapshot(d)))
         d['settings']['waitThresholds'] = {'yellow': 'soon', 'red': '2h'}
         self.assertTrue(any('soon' in p for p in retro.verify_snapshot(d)))
+
+    def test_finding_ids_must_be_unique(self):
+        d = copy.deepcopy(EXAMPLE)
+        d['findings'][1]['id'] = d['findings'][0]['id']
+        self.assertTrue(any('used twice' in p for p in retro.verify_snapshot(d)))
+        d = copy.deepcopy(EXAMPLE)
+        d['findings'][0]['id'] = d['feedback']['items'][0]['id']
+        self.assertTrue(any('used twice' in p for p in retro.verify_snapshot(d)))
 
     def test_a_rated_nuance_point_needs_evidence(self):
         d = copy.deepcopy(EXAMPLE)
