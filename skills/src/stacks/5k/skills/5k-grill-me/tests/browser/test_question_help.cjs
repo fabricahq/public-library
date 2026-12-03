@@ -45,7 +45,9 @@ const shots=process.env.HELP_SHOTS;
  assert.equal(state().session.nodes[0].answer,null);
  // Returning to help retains level, original text, and draft on mobile too.
  await page.locator('#helpSimple').click();await page.keyboard.press('Escape');assert.equal(await page.locator('#questionHelpBody').count(),0);
- await page.locator('#helpSimple').click();await page.setViewportSize({width:390,height:900});await page.emulateMedia({colorScheme:'dark'});await page.locator('#helpSimple').scrollIntoViewIfNeeded();await shot('mobile-dark');
+ await page.locator('#helpSimple').click();await page.setViewportSize({width:390,height:900});await page.emulateMedia({colorScheme:'dark'});
+ // The resize can re-render the panel, so scroll whichever button is current rather than a node that may detach.
+ await page.waitForFunction(()=>{const e=document.querySelector('#helpSimple');if(!e)return false;e.scrollIntoView({block:'nearest'});return true;});await shot('mobile-dark');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  assert.equal(await page.locator('#questionHelpBody').evaluate(e=>e.scrollWidth>e.clientWidth),false);
  await page.setViewportSize({width:900,height:1080});await page.emulateMedia({colorScheme:'light'});
