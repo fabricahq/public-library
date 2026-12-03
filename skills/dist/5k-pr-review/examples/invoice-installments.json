@@ -725,6 +725,11 @@
             "status": "changed",
             "file": "server/billing/invoice.ts",
             "summary": "An invoice, as the app and the payment page see it.",
+            "changes": [
+              "Gains a payment `plan`, null when paid in full.",
+              "`status` replaces the `paid` boolean and can read partly paid.",
+              "`amount` is renamed `totalCents`."
+            ],
             "properties": [
               {
                 "name": "totalCents",
@@ -828,6 +833,10 @@
             "status": "changed",
             "file": "web/invoices/status-pill.tsx",
             "summary": "Shows the invoice status. Partly paid reads \"2 of 3 paid\".",
+            "changes": [
+              "Takes a `status` instead of a `paid` boolean.",
+              "Reads \"2 of 3 paid\" for a partly paid invoice."
+            ],
             "properties": [
               {
                 "name": "status",
@@ -851,6 +860,10 @@
             "status": "changed",
             "file": "web/pay/pay-page.tsx",
             "summary": "Opens on the next installment due, with the rest of the schedule below it.",
+            "changes": [
+              "Opens on the next installment due instead of the whole amount.",
+              "Lists the rest of the schedule below it."
+            ],
             "properties": [],
             "example": null,
             "notes": []

@@ -307,6 +307,8 @@ pre.code.dup-value { white-space: pre-wrap; overflow-wrap: anywhere; }
 .insp-body { padding: 16px 18px 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 .insp-body h3 { font-size: 14px; color: var(--ink); margin: 0 0 8px; font-weight: 650; }
 .insp-body p { margin: 0; }
+.insp-body .chg-facts { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.insp-body p.muted { color: var(--muted); }
 .lead { font-weight: 500; }
 table.props { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 table.props td { border-top: 1px solid var(--line); padding: 7px 6px 7px 0; vertical-align: top; }
@@ -660,8 +662,8 @@ try { const saved = localStorage.getItem('5k-pr-review-theme'); if (THEME_ICONS[
 /* Which tab a detail window opens on, chosen per section and kept per browser. A window without that tab opens on its first. */
 const WINDOW_TABS = {
   database: { label: 'Database', tabs: [['summary', 'Summary'], ['columns', 'Columns or Changes'], ['examples', 'Examples'], ['migrated', 'Before and after'], ['rules', 'Rules and access'], ['migrations', 'Migrations']] },
-  backend: { label: 'Backend', tabs: [['summary', 'Summary'], ['props', 'Properties'], ['example', 'Example']] },
-  frontend: { label: 'Frontend', tabs: [['preview', 'Preview'], ['summary', 'Summary'], ['props', 'Properties'], ['example', 'Example']] },
+  backend: { label: 'Backend', tabs: [['summary', 'Summary or What changed'], ['props', 'Properties'], ['example', 'Example']] },
+  frontend: { label: 'Frontend', tabs: [['preview', 'Preview (changed ones: What changed)'], ['summary', 'Summary or What changed'], ['props', 'Properties'], ['example', 'Example']] },
 };
 const OPEN_TAB_DEFAULTS = { database: 'summary', backend: 'summary', frontend: 'preview' };
 let openTabs = { ...OPEN_TAB_DEFAULTS };
@@ -1010,11 +1012,13 @@ function toggleMax(w) {
   const on = !w.el.classList.contains('max'); w.el.classList.toggle('max', on);
   const b = $('[data-act="max"]', w.el); b.innerHTML = on ? WIN_ICONS.restore : WIN_ICONS.max; b.setAttribute('aria-label', on ? 'Restore window size' : 'Fill the canvas');
 }
-function openWindow({ id, title, status, statusWord, kind, file, body, tabs, wide, section, copy }) {
+function openWindow({ id, title, status, statusWord, kind, file, body, tabs, wide, section, copy, prefer }) {
   id = id || selectedId || title;
   if (wins.has(id)) { focusWin(wins.get(id).el); return wins.get(id).el; }
   tabs = (tabs || [{ id: 'details', label: 'Details', html: body }]).filter(t => t.html);
-  const first = Math.max(0, section && openTabs[section] ? tabs.findIndex(t => t.id === openTabs[section]) : 0);
+  // prefer is the tab this window opens on while its section still opens on the default.
+  const want = prefer && openTabs[section] === OPEN_TAB_DEFAULTS[section] ? prefer : openTabs[section];
+  const first = Math.max(0, section && want ? tabs.findIndex(t => t.id === want) : 0);
   const el = document.createElement('section');
   el.className = 'win'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
   const meta = [kind, file].filter(Boolean).join(' · ');
@@ -1776,13 +1780,30 @@ function entityBoard(sec) {
   columnBoard(sec.summary, sec.groups, it => ({
     id: it.id, cls: 'st-' + it.status,
     html: `<div class="node-head"><span class="node-title">${esc(it.title)}</span>${pill(it.status)}</div><div class="node-kind">${esc(it.kind)}</div>${thumbHtml(it.preview)}${it.preview?.missing ? '<div class="node-nopv">No catalog states yet</div>' : ''}<div class="node-sum">${esc(it.summary)}</div>${it.madeOf?.length ? `<div class="node-made"><span>Made of</span> ${it.madeOf.map(esc).join(', ')}</div>` : ''}`,
-    onSelect: () => exampleJump(openWindow({ title: it.title, status: it.status, kind: it.kind, file: it.file, wide: !!it.preview?.url, section: currentSection(), tabs: [
-      { id: 'preview', label: 'Preview', html: previewPane(it) },
-      { id: 'summary', label: 'Summary', html: `<section><h3>What it is</h3><p>${md(it.summary)}</p></section>${partsHtml('Made of', it.madeOf)}${partsHtml('Used in', it.usedIn)}${points('Worth knowing', it.notes)}` },
-      { id: 'props', label: tabLabel('Properties', it.properties), html: propsTable(it.properties, false, it.example) },
-      { id: 'example', label: 'Example', html: codeBlock(it.example, false) },
-    ] })),
+    onSelect: () => {
+      // A changed item opens on what the PR changes in it, ahead of its preview.
+      const changed = it.status === 'changed';
+      const summary = { id: 'summary', label: changed ? 'What changed' : 'Summary', html: `${changed ? changesHtml(it) : ''}<section><h3>What it is</h3><p>${md(it.summary)}</p></section>${partsHtml('Made of', it.madeOf)}${partsHtml('Used in', it.usedIn)}${points('Worth knowing', it.notes)}` };
+      const preview = { id: 'preview', label: 'Preview', html: previewPane(it) };
+      exampleJump(openWindow({ title: it.title, status: it.status, kind: it.kind, file: it.file, wide: !!it.preview?.url, section: currentSection(), prefer: changed ? 'summary' : null, tabs: [
+        ...(changed ? [summary, preview] : [preview, summary]),
+        { id: 'props', label: tabLabel('Properties', it.properties), html: propsTable(it.properties, false, it.example) },
+        { id: 'example', label: 'Example', html: codeBlock(it.example, false) },
+      ] }));
+    },
   }), { width: 290 });
+}
+/* What the PR changes in a changed item: the snapshot's own lines, then the property and catalog-state counts. */
+function changesHtml(it) {
+  const n = st => (it.properties || []).filter(p => p.status === st).length;
+  const s = st => (it.preview?.states || []).filter(x => x.status === st).length;
+  const counts = [[n('new'), 'new'], [n('changed'), 'changed'], [n('removed'), 'removed']].filter(([c]) => c).map(([c, w]) => `${c} ${w}`);
+  const states = [[s('new'), 'new'], [s('changed'), 'changed']].filter(([c]) => c).map(([c, w]) => `${c} ${w}`);
+  const facts = [
+    counts.length ? `Properties: ${counts.join(', ')}.` : 'No property changes.',
+    it.preview?.states ? (states.length ? `Catalog states: ${states.join(', ')}.` : 'No catalog state shows the change.') : '',
+  ].filter(Boolean);
+  return `<section><h3>What this PR changes</h3>${it.changes?.length ? bullets(it.changes) : '<p class="muted">The review doesn\'t say.</p>'}<p class="chg-facts">${facts.map(esc).join(' ')}</p></section>`;
 }
 /* Clicking a property opens the Example tab and flashes that property's key. */
 function exampleJump(win) {

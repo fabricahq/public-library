@@ -835,6 +835,11 @@ def cmd_verify(o):
         checked.append("props")
     bad += foreign_previews(snap)
     checked.append("previews")
+    for sec in ("backend", "frontend"):
+        for n, i in items(snap, sec).items():
+            if i.get("status") == "changed" and not i.get("changes"):
+                bad.append(f"{sec}.{n}: changed, but its `changes` don't say what the PR changes in it")
+    checked.append("changes")
     hist = history(o)
     if scan.get("history") != hist:
         mine = scan.get("history") or []
