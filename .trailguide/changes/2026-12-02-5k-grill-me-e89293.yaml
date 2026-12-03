@@ -1,3 +1,3 @@
-summary: The cached organization settings and guidance are now readable by your account only; a quoted sessions folder keeps a " #" in its name; and a page opened as a file names the installed settings script instead of a path that doesn't exist.
+summary: 'The cached organization settings and guidance are now readable by your account only; a quoted sessions folder keeps a " #" in its name; and a page opened as a file names the installed settings script instead of a path that doesn''t exist.'
 skills:
   skills/5k-grill-me: patch
