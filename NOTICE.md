@@ -185,6 +185,32 @@ SOFTWARE.
 
 The 5k skills' pages (`5k-pr-review`, `5k-code-review`, `5k-grill-me` and `5k-retro`) each embed [Inter](https://github.com/rsms/inter) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) under the SIL Open Font License 1.1. The 5k stack keeps the fonts and their licenses once, in its shared [5k-shell](skills/src/stacks/5k/shared/5k-shell/) folder, and each built skill ships a copy with both licenses, such as [Inter-OFL.txt](skills/dist/5k-code-review/Inter-OFL.txt) and [JetBrainsMono-OFL.txt](skills/dist/5k-code-review/JetBrainsMono-OFL.txt). The fonts keep their own license; the library's MIT license does not replace it.
 
+## Matt Pocock's skills
+
+Three of the library's skills fork [Matt Pocock's skills](https://github.com/mattpocock/skills) at commit `fe3b143d813e0d9f0b22531e4e4c5f239745d643`: `5k-to-spec` forks `to-spec`, `5k-to-issues` forks `to-tickets`, and `5k-setup` forks `setup-matt-pocock-skills`, including its tracker, label, and domain-doc templates. The forks change the skills' names and how they refer to each other, with small fixes to how they find and write their setup; `5k-setup` also adds Fabrica's tool and verification-skill checks. Matt Pocock's [MIT license](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/LICENSE) covers the material they copy; his repository keeps the notice at its root rather than in each skill folder, so it is reproduced unchanged below.
+
+MIT License
+
+Copyright (c) 2026 Matt Pocock
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## 5k-grill-me
 
 Fabrica's `5k-grill-me` skill provides a canvas and local reply transport for Matt Pocock's [grill-me](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md), [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md), and [grill-with-docs](https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md) workflow, and bundles the glossary and ADR formats from his [domain-modeling](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/skills/engineering/domain-modeling/SKILL.md) skill unchanged. The bundle retains [his MIT notice](skills/dist/5k-grill-me/references/Matt-Pocock-MIT-LICENSE.txt). Its design-tree approach also draws on Fred Brooks' *The Design of Design*.

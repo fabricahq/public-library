@@ -14,6 +14,9 @@ each one, ready to install, to [dist/](dist/). A skill's README.md, and the file
 | [5k-grill-me](src/stacks/5k/skills/5k-grill-me/) | recommended | fabrica |
 | [5k-pr-review](src/stacks/5k/skills/5k-pr-review/) | available | fabrica |
 | [5k-retro](src/stacks/5k/skills/5k-retro/) | available | fabrica |
+| [5k-setup](src/stacks/5k/skills/5k-setup/) | available | forked from mattpocock:skills/engineering/setup-matt-pocock-skills at commit fe3b143d813e |
+| [5k-to-issues](src/stacks/5k/skills/5k-to-issues/) | recommended | forked from mattpocock:skills/engineering/to-tickets at commit fe3b143d813e |
+| [5k-to-spec](src/stacks/5k/skills/5k-to-spec/) | recommended | forked from mattpocock:skills/engineering/to-spec at commit fe3b143d813e |
 
 ## Standalone skills
 

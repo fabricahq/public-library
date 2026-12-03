@@ -7,6 +7,9 @@ license:
   notices:
     - NOTICE.md
 sources:
+  mattpocock:
+    repository: https://github.com/mattpocock/skills.git
+    ref: fe3b143d813e0d9f0b22531e4e4c5f239745d643
   dzhng:
     repository: https://github.com/dzhng/skills.git
     ref: dc8f546c3adaa615ab86e8328449ae6efe23aca4
@@ -19,6 +22,8 @@ skills:
     - skills/5k-build
     - pstack:skills/correct
     - skills/5k-grill-me
+    - skills/5k-to-spec
+    - skills/5k-to-issues
     - skills/create-verification-skill
     - skills/maintain-verification-skill
     - skills/ratchet-files
@@ -55,3 +60,20 @@ skills:
       reason: pstack's version reads Cursor's transcript folder and takes its review
         model settings from poteto-mode; the fork works in any agent harness and pairs
         Claude and Codex for review.
+    skills/5k-to-spec:
+      from: mattpocock:skills/engineering/to-spec
+      basedOn: "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
+      reason: Matt Pocock's skill under a 5k name, pointing at 5k-setup instead of
+        setup-matt-pocock-skills so the 5k stack installs and names its own setup.
+    skills/5k-to-issues:
+      from: mattpocock:skills/engineering/to-tickets
+      basedOn: "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
+      reason: Matt Pocock's skill under a 5k name, pointing at 5k-setup instead of
+        setup-matt-pocock-skills so the 5k stack installs and names its own setup.
+    skills/5k-setup:
+      from: mattpocock:skills/engineering/setup-matt-pocock-skills
+      basedOn: "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
+      reason: Matt Pocock's setup skill under a 5k name, so 5k-to-spec and 5k-to-issues
+        install it with them and name it in their own text. It also checks the tools
+        the other 5k skills need, installs missing runtimes with mise, and looks for
+        a verification skill for 5k-build.
