@@ -947,20 +947,24 @@ def parse_settings(text, where):
     for number, raw in enumerate(text.splitlines(), 1):
         if not raw.strip() or raw.lstrip().startswith('#'):
             continue
-        key, sep, rest = raw.partition(':')
-        key, rest = key.strip(), rest.strip()
+        key, sep, after = raw.partition(':')
+        key, rest = key.strip(), after.strip()
         if not sep or raw[0] in ' \t' or not re.fullmatch(r'[a-z_]+', key):
             raise ValueError(f'{where}:{number}: expected "key: value"')
         if rest[:1] in ('"', "'"):
-            # A quoted value ends at its closing quote, so a " #" inside it is text, not a comment.
-            close = rest.find(rest[0], 1)
-            if close < 0:
-                raise ValueError(f'{where}:{number}: {key} opens a quote it never closes')
-            value, tail = rest[1:close], rest[close + 1:]
-            if tail and not re.fullmatch(r'\s+#.*', tail):
+            # A quoted value ends at the first matching quote followed by nothing or a comment, so a " #" or an
+            # apostrophe inside it is text: "Design #1" and 'Team's Interviews' both keep their names.
+            quote = rest[0]
+            closes = [i for i in range(1, len(rest)) if rest[i] == quote]
+            close = next((i for i in closes if re.fullmatch(r'(\s+#.*)?', rest[i + 1:])), None)
+            if close is None:
+                if not closes:
+                    raise ValueError(f'{where}:{number}: {key} opens a quote it never closes')
                 raise ValueError(f'{where}:{number}: expected only a comment after the quoted value of {key}')
+            value = rest[1:close]
         else:
-            value = re.sub(r'(^|\s)#.*$', '', rest).strip()
+            # A comment starts at a # after whitespace, so sessions:#interviews keeps its folder name.
+            value = re.sub(r'\s#.*$', '', after).strip()
             if not value:
                 raise ValueError(f'{where}:{number}: expected "key: value"')
         if key not in SETTINGS_KEYS:

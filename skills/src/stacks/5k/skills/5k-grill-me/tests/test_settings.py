@@ -121,6 +121,13 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.resolve()['settings']['sessions']['value'], 'notes #2')
         self.write_repo('settings.yaml', 'sessions: plain # comment\n')
         self.assertEqual(self.resolve()['settings']['sessions']['value'], 'plain')
+        self.write_repo('settings.yaml', "sessions: 'Team's Interviews' # local only\n")
+        self.assertEqual(self.resolve()['settings']['sessions']['value'], "Team's Interviews")
+        self.write_repo('settings.yaml', 'sessions:#interviews\n')
+        self.assertEqual(self.resolve()['settings']['sessions']['value'], '#interviews')
+        self.write_repo('settings.yaml', 'sessions: # nothing here\n')
+        with self.assertRaisesRegex(ValueError, r'settings.yaml:1: expected "key: value"'):
+            self.resolve()
 
     def test_a_broken_quote_names_the_problem(self):
         g.gh_api = FakeGitHub()
