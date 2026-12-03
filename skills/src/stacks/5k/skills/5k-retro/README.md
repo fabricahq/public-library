@@ -46,7 +46,7 @@ python3 PATH_TO_SKILL/scripts/render.py SNAPSHOT.json OUT.html
 
 ## Settings
 
-The skill reads optional settings from `5k-retro/settings.yaml` in the organization's `<owner>/.fabrica` repository and from the repository's own `.fabrica/5k-retro/settings.yaml`; each key the repository sets replaces the organization's. `first_window` sets how far back the first retro looks (default `2d`), and `sources` picks which agents' sessions it reads.
+The skill reads optional settings from `5k-retro/settings.yaml` in the organization's `<owner>/.fabrica` repository and from the repository's own `.fabrica/5k-retro/settings.yaml`; each key the repository sets replaces the organization's. `first_window` sets how far back the first retro looks (default `2d`), `sources` picks which agents' sessions it reads, and `wait_thresholds` sets when a wait between stages turns yellow and red (default `2h` and `8h`).
 
 ## Look and feel
 

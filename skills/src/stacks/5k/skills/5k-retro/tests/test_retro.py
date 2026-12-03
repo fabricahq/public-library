@@ -208,6 +208,13 @@ class Verify(unittest.TestCase):
         d['findings'][0]['from'] = ['NOPE']
         self.assertTrue(any('NOPE' in p for p in retro.verify_snapshot(d)))
 
+    def test_wait_thresholds_must_read_as_spans_with_yellow_before_red(self):
+        d = copy.deepcopy(EXAMPLE)
+        d['settings']['waitThresholds'] = {'yellow': '8h', 'red': '2h'}
+        self.assertTrue(any('yellow must be shorter' in p for p in retro.verify_snapshot(d)))
+        d['settings']['waitThresholds'] = {'yellow': 'soon', 'red': '2h'}
+        self.assertTrue(any('soon' in p for p in retro.verify_snapshot(d)))
+
     def test_a_rated_nuance_point_needs_evidence(self):
         d = copy.deepcopy(EXAMPLE)
         point = next(n for n in d['nuance']['items'] if n.get('blastRadius', 'unrated') != 'unrated')

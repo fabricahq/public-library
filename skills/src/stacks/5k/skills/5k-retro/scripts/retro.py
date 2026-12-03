@@ -453,6 +453,13 @@ def verify_snapshot(d):
     since, until = parse_time(r.get('since')), parse_time(r.get('until'))
     check(p, not (since and until) or since < until, 'retro.since must be before retro.until')
     check(p, any(k in d for k in SECTIONS), 'the snapshot has no sections')
+    th = (d.get('settings') or {}).get('waitThresholds')
+    if th is not None:
+        try:
+            yellow, red = parse_span(th.get('yellow', '2h')), parse_span(th.get('red', '8h'))
+            check(p, yellow < red, 'settings.waitThresholds: yellow must be shorter than red')
+        except (ValueError, AttributeError) as e:
+            p.append(f'settings.waitThresholds: {e}')
     ids = {}
 
     def item(section, it, kind):

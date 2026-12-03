@@ -27,8 +27,9 @@ Read the settings from two places: the repository's own `.fabrica/5k-retro/setti
 
 - `first_window`: how far the first retro in a repository looks back, such as `2d` or `36h`. The default is `2d`.
 - `sources`: which agents' transcripts to read, from `claude`, `codex` and `gemini`. The default is all three.
+- `wait_thresholds`: when a wait between stages on the Bottleneck view turns yellow and red, as `yellow` and `red` spans. The defaults are `2h` and `8h`.
 
-Copy them into the snapshot's `settings` as `firstWindow` and `sources`, so the page's Settings shows them.
+Copy them into the snapshot's `settings` as `firstWindow`, `sources` and `waitThresholds`, so the page's Settings shows them.
 
 ## Gather
 

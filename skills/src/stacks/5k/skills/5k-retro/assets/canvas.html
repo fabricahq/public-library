@@ -334,24 +334,47 @@ table.ftable { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .hand-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 .hand-foot .hint { margin-right: auto; }
 
-/* Value stream map. */
-.vsm { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 4px 2px 8px; }
-.vsm-stage { flex: 1 1 96px; min-width: 0; background: var(--node); border: 1px solid var(--line); border-top: 4px solid var(--sc); border-radius: 10px; padding: 10px 11px; display: grid; gap: 6px; align-content: start; position: relative; }
+/* Value stream map. Wide: stages in a row with queues between them. Narrow: one stage per row. */
+.vsm-wrap { container-type: inline-size; }
+.vsm { display: flex; align-items: stretch; padding: 4px 2px 8px; }
+.vsm-stage { box-sizing: border-box; flex: 1 1 0; min-width: 104px; background: var(--node); border: 1px solid var(--line); border-top: 4px solid var(--sc); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; align-content: start; }
 .vsm-stage.drum { border-color: var(--accent); border-top-color: var(--sc); box-shadow: 0 0 0 3px var(--focus-ring); }
 .vsm-stage.empty { opacity: .55; border-style: dashed; }
+.vsm-head { display: grid; gap: 4px; }
 .vsm-name { font-weight: 650; font-size: 14px; }
-.vsm-touch { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.vsm-touch { font-size: 12.5px; color: var(--muted); } .vsm-touch b { font-family: var(--mono); font-weight: 600; color: var(--ink); }
 .vsm-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--context-bg); }
 .vsm-bar i { display: block; height: 100%; }
-.vsm-bar .a { background: var(--sc); } .vsm-bar .h { background: var(--ink); opacity: .55; }
-.vsm-legend { font-size: 11.5px; color: var(--muted); display: grid; gap: 1px; }
-.vsm-drum { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: .02em; flex-wrap: wrap; text-transform: uppercase; }
-.vsm-wait { flex: 0 0 auto; display: grid; justify-items: center; align-content: center; gap: 4px; padding: 0 2px; min-width: 40px; }
-.vsm-wait svg { width: 30px; height: 26px; }
-.vsm-wait svg path { fill: var(--changed-bg); stroke: var(--changed); stroke-width: 1.4; }
-.vsm-wait svg text { fill: var(--changed); font: 700 11px var(--font); text-anchor: middle; }
-.vsm-wait span { font-family: var(--mono); font-size: 11.5px; color: var(--changed); white-space: nowrap; }
-.vsm-wait.big svg path { fill: var(--removed-bg); stroke: var(--removed); } .vsm-wait.big svg text, .vsm-wait.big span { color: var(--removed); fill: var(--removed); }
+.vsm-bar .a, .vsm-key .a { background: var(--sc); } .vsm-bar .h, .vsm-key .h { background: var(--ink); opacity: .45; }
+.vsm-split { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 10px; }
+.vsm-drum { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 0; text-transform: uppercase; flex-wrap: wrap; }
+.vsm-q { flex: 0 0 52px; position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; --qc: var(--new); --qb: var(--new-bg); }
+.vsm-q.yellow { --qc: var(--changed); --qb: var(--changed-bg); } .vsm-q.red { --qc: var(--removed); --qb: var(--removed-bg); }
+.vsm-q::before { content: ""; position: absolute; left: 0; right: 4px; top: 50%; border-top: 2px dashed color-mix(in srgb, var(--qc) 60%, transparent); }
+.vsm-q::after { content: ""; position: absolute; right: 0; top: calc(50% - 4px); border: 5px solid transparent; border-left: 6px solid color-mix(in srgb, var(--qc) 60%, transparent); border-right: 0; }
+.q-pill, .key-pill { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px; background: var(--qb); color: var(--qc); border: 1px solid color-mix(in srgb, var(--qc) 45%, transparent); font: 600 11.5px var(--mono); white-space: nowrap; }
+.q-pill svg, .key-pill svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.q-word { position: relative; z-index: 1; font-size: 10.5px; color: var(--faint); background: var(--surface); padding: 0 3px; }
+@container (max-width: 940px) {
+  .vsm { flex-direction: column; }
+  .vsm-stage { grid-template-columns: minmax(0, 1fr) minmax(120px, 1.2fr); align-items: center; column-gap: 16px; min-width: 0; }
+  .vsm-stage > .vsm-drum, .vsm-stage > .hint { grid-column: 1 / -1; }
+  .vsm-q { flex: 0 0 auto; min-height: 44px; justify-items: start; padding-left: 34px; grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; }
+  .vsm-q::before { left: 20px; right: auto; top: 0; bottom: 6px; border-top: 0; border-left: 2px dashed color-mix(in srgb, var(--qc) 60%, transparent); }
+  .vsm-q::after { left: 16px; right: auto; top: auto; bottom: 0; border: 5px solid transparent; border-top: 6px solid color-mix(in srgb, var(--qc) 60%, transparent); border-bottom: 0; }
+  .q-word { background: none; padding: 0; }
+}
+.vsm-key { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 12.5px; color: var(--muted); margin: 2px 0 12px; }
+.vsm-key > span { display: inline-flex; align-items: center; gap: 7px; }
+.key-box { display: inline-grid; gap: 3px; width: 34px; padding: 4px; border: 1px solid var(--line); border-top: 3px solid var(--s-build); border-radius: 5px; background: var(--node); --sc: var(--s-build); }
+.key-box i { display: flex; height: 5px; border-radius: 3px; overflow: hidden; } .key-box i b { display: block; height: 100%; }
+.key-pill.green { --qc: var(--new); --qb: var(--new-bg); } .key-pill.yellow { --qc: var(--changed); --qb: var(--changed-bg); } .key-pill.red { --qc: var(--removed); --qb: var(--removed-bg); }
+.key-drum { color: var(--accent); display: inline-flex; } .key-drum svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.stripe-key { display: inline-block; width: 22px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+.stripe-key.solid { background: var(--muted); }
+.stripe-key.striped { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 60%, transparent) 0 4px, transparent 4px 8px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 60%, transparent); }
+.stripe-key.outlined { background: var(--muted); box-shadow: inset 0 0 0 2px var(--ink); }
+.legend-rows { display: grid; gap: 6px; }
 .leadtime { display: grid; gap: 8px; }
 .lead-bar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
 .lead-bar i { display: block; height: 100%; min-width: 2px; }
@@ -453,6 +476,9 @@ const plural = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + 's')}`;
 /* Times: shown in the reader's own time zone. */
 const when = s => { const t = new Date(s); return isNaN(t) ? String(s || '') : t.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 const day = s => { const t = new Date(s); return isNaN(t) ? String(s || '') : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+/* A span such as 90m, 2h or 1d, in hours. */
+const spanHours = (v, d) => { const m = /^\s*(\d+(?:\.\d+)?)\s*([mhd])\s*$/i.exec(String(v ?? '')); return m ? +m[1] * { m: 1 / 60, h: 1, d: 24 }[m[2].toLowerCase()] : d; };
+const waitThresholds = () => { const t = D.settings?.waitThresholds || {}; return { yellow: spanHours(t.yellow, 2), red: spanHours(t.red, 8) }; };
 const hrs = h => { h = +h || 0; if (h < 1) return Math.round(h * 60) + 'm'; return (h < 10 ? Math.round(h * 10) / 10 : Math.round(h)) + 'h'; };
 
 const STAGES = [
@@ -584,11 +610,13 @@ function openSettings(section = 'retro') {
         <section class="set-group"><h3>Theme</h3><div class="set-list" role="radiogroup" aria-label="Theme">${THEMES.map(([v, label]) => `<button class="set-choice" role="radio" aria-checked="${v === theme}" data-theme-value="${v}">${THEME_ICONS[v]}<span>${label}${v === 'system' ? ' <span class="hint">(match your computer)</span>' : ''}</span>${CHECK}</button>`).join('')}</div></section>`;
       return;
     }
-    const yaml = [`first_window: ${S.firstWindow || '2d'}`, `sources: [${(S.sources || ['claude', 'codex', 'gemini']).join(', ')}]`].join('\n');
+    const th = waitThresholds();
+    const yaml = [`first_window: ${S.firstWindow || '2d'}`, `sources: [${(S.sources || ['claude', 'codex', 'gemini']).join(', ')}]`, `wait_thresholds:`, `  yellow: ${S.waitThresholds?.yellow || '2h'}`, `  red: ${S.waitThresholds?.red || '8h'}`].join('\n');
     main.innerHTML = `<header class="set-head"><h2>Retro</h2><p>What a retro covers. Set these in <code>.fabrica/5k-retro/settings.yaml</code> in the repository, or in <code>5k-retro/settings.yaml</code> in the organization's <code>.fabrica</code> repository; the repository's file wins.</p></header>
       <section class="set-group"><h3>This retro</h3><div class="set-list">
         <div class="set-row"><div class="set-row-text"><b>Window</b><span>${esc(when(R.since))} to ${esc(when(R.until))}${R.previous ? `, since the retro saved at <code>${esc(R.previous)}</code>` : ', the first retro in this repository'}</span></div></div>
         <div class="set-row"><div class="set-row-text"><b>First retro looks back</b><span><code>${esc(S.firstWindow || '2d')}</code> when no earlier retro is saved</span></div></div>
+        <div class="set-row"><div class="set-row-text"><b>Wait thresholds</b><span>A wait between stages shows yellow from <code>${esc(hrs(th.yellow))}</code> and red from <code>${esc(hrs(th.red))}</code></span></div></div>
         <div class="set-row"><div class="set-row-text"><b>Transcripts read</b><span>${esc((S.sources || ['claude', 'codex', 'gemini']).join(', '))}${R.sources?.some(s => /cloud|thread/i.test(s.tool)) ? ', plus cloud sessions' : ''}</span></div></div>
       </div></section>
       <section class="set-group"><h3>settings.yaml</h3><pre class="code"><code>${esc(yaml)}</code></pre></section>`;
@@ -981,18 +1009,24 @@ const views = {
     const touch = s => (+s.agentHours || 0) + (+s.humanHours || 0);
     const totalTouch = stages.reduce((n, s) => n + touch(s), 0), totalWait = stages.reduce((n, s) => n + (+s.waitHours || 0), 0), lead = totalTouch + totalWait;
     const humanWaitBuild = stages.find(s => s.id === 'build')?.waitHours;
-    const maxWait = Math.max(...stages.map(s => +s.waitHours || 0));
+    const th = waitThresholds(), qClass = w => w >= th.red ? 'red' : w >= th.yellow ? 'yellow' : 'green';
+    const CLOCK = '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.6"/><path d="M6 3.4V6l1.8 1.1"/></svg>';
     const vsm = stages.map(s => {
-      const t = touch(s), w = +s.waitHours || 0, empty = !t && !w;
-      const tri = `<div class="vsm-wait${w && w === maxWait ? ' big' : ''}" title="${esc(`Waiting before or during ${s.label}: ${hrs(w)}`)}"><svg viewBox="0 0 30 26" aria-hidden="true"><path d="M15 2 28 24H2z"/><text x="15" y="20">I</text></svg><span>${w ? hrs(w) : '0'}</span></div>`;
-      return `${tri}<div class="vsm-stage${c.stage === s.id ? ' drum' : ''}${empty ? ' empty' : ''}" style="--sc:var(--s-${s.id})">
+      const t = touch(s), w = +s.waitHours || 0, empty = !t && !w, q = qClass(w);
+      const qLabel = `${hrs(w)} waiting before or during ${s.label}, ${{ green: `under ${hrs(th.yellow)}`, yellow: `between ${hrs(th.yellow)} and ${hrs(th.red)}`, red: `over ${hrs(th.red)}` }[q]}`;
+      const queue = `<div class="vsm-q ${q}" title="${esc(qLabel)}" aria-label="${esc(qLabel)}"><span class="q-pill">${CLOCK}${w ? hrs(w) : '0'}</span><span class="q-word">waiting</span></div>`;
+      return `${queue}<div class="vsm-stage${c.stage === s.id ? ' drum' : ''}${empty ? ' empty' : ''}" style="--sc:var(--s-${s.id})">
           ${c.stage === s.id ? `<span class="vsm-drum">${DRUM}Constraint</span>` : ''}
-          <span class="vsm-name">${esc(s.label)}</span>
-          <span class="vsm-touch">${empty ? 'skipped' : `${hrs(t)} touch`}</span>
-          ${t ? `<span class="vsm-bar"><i class="a" style="width:${(100 * (+s.agentHours || 0)) / t}%"></i><i class="h" style="width:${(100 * (+s.humanHours || 0)) / t}%"></i></span><span class="vsm-legend"><span>Agent ${hrs(s.agentHours)}</span><span>You ${hrs(s.humanHours)}</span></span>` : ''}
+          <div class="vsm-head"><span class="vsm-name">${esc(s.label)}</span><span class="vsm-touch">${empty ? 'skipped' : `<b>${hrs(t)}</b> working`}</span></div>
+          ${t ? `<div class="vsm-head"><span class="vsm-bar"><i class="a" style="width:${(100 * (+s.agentHours || 0)) / t}%"></i><i class="h" style="width:${(100 * (+s.humanHours || 0)) / t}%"></i></span><span class="vsm-split"><span>Agent ${hrs(s.agentHours)}</span><span>You ${hrs(s.humanHours)}</span></span></div>` : ''}
           ${s.estimated ? '<span class="hint">Estimated</span>' : ''}
         </div>`;
     }).join('');
+    const key = `<div class="vsm-key">
+        <span><span class="key-box"><i><b class="a" style="width:65%"></b><b class="h" style="width:35%"></b></i></span>A stage: hours of work, split into the agent (color) and you (gray)</span>
+        <span><span class="key-pill green">${CLOCK}</span><span class="key-pill yellow">${CLOCK}</span><span class="key-pill red">${CLOCK}</span>Waiting: green under ${hrs(th.yellow)}, yellow to ${hrs(th.red)}, red over</span>
+        <span><span class="key-drum">${DRUM}</span>The constraint, the stage that sets the pace</span>
+      </div>`;
     const leadBar = stages.filter(s => touch(s) || s.waitHours).map(s => `<i class="w" style="--sc:var(--s-${s.id});flex:${+s.waitHours || 0}" title="${esc(`${s.label}: waiting ${hrs(s.waitHours)}`)}"></i><i class="t" style="--sc:var(--s-${s.id});flex:${touch(s)}" title="${esc(`${s.label}: working ${hrs(touch(s))}`)}"></i>`).join('');
     /* Swimlanes on one time axis, from the earliest segment to the latest. */
     const segs = (b.lanes || []).flatMap(l => l.segments || []);
@@ -1008,15 +1042,18 @@ const views = {
     $('#main').innerHTML = `<div class="doc"><div class="doc-inner wide">
       <div style="display:grid;gap:8px"><h1>Bottleneck</h1>${b.summary ? `<p class="sub">${md(b.summary)}</p>` : ''}</div>
       <section><h2>Value stream, idea to merged</h2>
-        <div class="vsm">${vsm}</div>
-        <p class="hint">Each box is a stage's touch time, the agent working and you working. Each triangle is time the work sat waiting before or during that stage. The constraint sets the pace for everything.</p>
+        ${key}<div class="vsm-wrap"><div class="vsm">${vsm}</div></div>
+        <p class="hint">Read left to right, from idea to merged. A wait sits before the stage it held up; Build's waits happen inside it, while the agent waited on an answer from you. Set the thresholds as <code>wait_thresholds</code> in the retro's settings.</p>
       </section>
       <section class="leadtime"><h2>Lead time</h2>
+        <div class="legend"><span><span class="stripe-key solid"></span>Solid: working</span><span><span class="stripe-key striped"></span>Striped: waiting</span><span>Color is the stage, in order from Shape to Merge</span></div>
         <div class="lead-bar" aria-hidden="true">${leadBar}</div>
         <div class="lead-nums"><span>Lead time <b>${hrs(lead)}</b></span><span>Touch time <b>${hrs(totalTouch)}</b></span><span>Waiting <b>${hrs(totalWait)}</b></span><span>Flow efficiency <b>${lead ? Math.round((100 * totalTouch) / lead) : 0}%</b></span>${humanWaitBuild != null ? `<span>Waiting inside Build <b>${hrs(humanWaitBuild)}</b></span>` : ''}</div>
       </section>
       ${lanes ? `<section><h2>Each piece of work</h2>
-        <div class="legend">${STAGES.map(s => `<span><i style="background:var(--s-${s.id})"></i>${s.label}</span>`).join('')}<span><i style="background:var(--s-build);box-shadow:inset 0 0 0 2px var(--ink)"></i>You working</span><span><i style="background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--s-build) 55%,transparent) 0 4px,transparent 4px 8px)"></i>Waiting on you</span></div>
+        <p class="hint" style="margin:0 0 10px">One row per pull request, on one time axis. Hover a segment for its stage and hours.</p>
+        <div class="legend-rows"><div class="legend"><span><span class="stripe-key solid"></span>Agent working</span><span><span class="stripe-key outlined"></span>You working</span><span><span class="stripe-key striped"></span>Waiting on you</span></div>
+        <div class="legend">${STAGES.map(s => `<span><i style="background:var(--s-${s.id})"></i>${s.label}</span>`).join('')}</div></div>
         <div class="lanes" style="margin-top:12px">${lanes}<div class="axis-row"><span></span><div class="axis-ticks">${ticks}</div></div></div>
       </section>` : ''}
       ${c.stage ? `<section><h2><span class="drum-word" style="font-size:inherit">${DRUM}</span> The constraint: ${esc(stageLabel(c.stage))}</h2>

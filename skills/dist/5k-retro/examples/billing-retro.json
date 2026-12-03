@@ -46,7 +46,11 @@
       "claude",
       "codex",
       "gemini"
-    ]
+    ],
+    "waitThresholds": {
+      "yellow": "2h",
+      "red": "8h"
+    }
   },
   "overview": {
     "headline": "Validate is the constraint: finished work waited 14 hours for your review",
