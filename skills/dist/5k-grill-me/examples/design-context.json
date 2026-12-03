@@ -54,7 +54,7 @@
           "insight": "Prior designs can provide alternatives worth examining. Applying that idea here suggests keeping examples available beside the decision. This is a design principle, not evidence that this particular disclosure layout works."
         },
         {
-          "title": "Decision and recommendation boundaries (CONTEXT.md)",
+          "title": "Decision and recommendation boundaries (GLOSSARY.md)",
           "insight": "The project glossary separates the user's submitted answer from the agent's proposal. This supports making the response primary. This is a product convention, not evidence from a usability study."
         }
       ]

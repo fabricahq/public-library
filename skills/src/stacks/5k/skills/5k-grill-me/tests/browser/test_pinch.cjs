@@ -10,7 +10,7 @@ const run=(...args)=>{const r=spawnSync('python3',[script,...args],{encoding:'ut
  let server;
  try {
   run('publish','--session-dir',directory,'--snapshot',path.join(root,'examples/design-context.json'),'--expected-revision','0');
-  const glossary=path.join(directory,'CONTEXT.md');
+  const glossary=path.join(directory,'GLOSSARY.md');
   fs.writeFileSync(glossary,'# Test glossary\n\n'+Array.from({length:60},(_,i)=>`**Term ${i+1}**: A definition long enough to exercise native document scrolling.\n\n`).join(''));
   run('artifact','--session-dir',directory,'--file',glossary);
   server=spawn('python3',[script,'serve','--session-dir',directory],{stdio:['ignore','pipe','pipe']});
@@ -54,8 +54,8 @@ const run=(...args)=>{const r=spawnSync('python3',[script,...args],{encoding:'ut
     // Trusted browser wheel events must still scroll the file, without panning the tree.
     await page.reload();
     await page.locator('#artifactsButton').click();
-    await page.getByRole('button',{name:'Open CONTEXT.md on canvas',exact:true}).click();
-    const body=page.locator('.artifact-window').filter({has:page.getByRole('button',{name:'CONTEXT.md',exact:true})}).locator('.artifact-body');
+    await page.getByRole('button',{name:'Open GLOSSARY.md on canvas',exact:true}).click();
+    const body=page.locator('.artifact-window').filter({has:page.getByRole('button',{name:'GLOSSARY.md',exact:true})}).locator('.artifact-body');
     await body.hover();
     const zoomBefore=await page.locator('#artifactWorld').getAttribute('style');
     await page.keyboard.down('Control');

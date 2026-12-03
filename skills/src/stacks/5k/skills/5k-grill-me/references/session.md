@@ -107,7 +107,7 @@ The toolbar agent status shows Waiting until receipt and a spinner with Reviewin
 Register each canonical project document after it exists:
 
 ```sh
-python3 "$SKILL_DIR/scripts/grill_ui.py" artifact --session-dir "$SESSION_DIR" --file /absolute/project/CONTEXT.md --title Glossary
+python3 "$SKILL_DIR/scripts/grill_ui.py" artifact --session-dir "$SESSION_DIR" --file /absolute/project/GLOSSARY.md --title Glossary
 python3 "$SKILL_DIR/scripts/grill_ui.py" artifact --session-dir "$SESSION_DIR" --file /absolute/project/docs/adr/0001-example.md --title "Decision: example"
 ```
 

@@ -183,7 +183,7 @@ SOFTWARE.
 
 ## 5k skills' fonts
 
-The 5k skills' pages (`5k-pr-review`, `5k-code-review` and `5k-grill-me`) each embed [Inter](https://github.com/rsms/inter) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) under the SIL Open Font License 1.1. The 5k stack keeps the fonts and their licenses once, in its shared [5k-shell](skills/src/stacks/5k/shared/5k-shell/) folder, and each built skill ships a copy with both licenses, such as [Inter-OFL.txt](skills/dist/5k-code-review/Inter-OFL.txt) and [JetBrainsMono-OFL.txt](skills/dist/5k-code-review/JetBrainsMono-OFL.txt). The fonts keep their own license; the library's MIT license does not replace it.
+The 5k skills' pages (`5k-pr-review`, `5k-code-review`, `5k-grill-me` and `5k-retro`) each embed [Inter](https://github.com/rsms/inter) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) under the SIL Open Font License 1.1. The 5k stack keeps the fonts and their licenses once, in its shared [5k-shell](skills/src/stacks/5k/shared/5k-shell/) folder, and each built skill ships a copy with both licenses, such as [Inter-OFL.txt](skills/dist/5k-code-review/Inter-OFL.txt) and [JetBrainsMono-OFL.txt](skills/dist/5k-code-review/JetBrainsMono-OFL.txt). The fonts keep their own license; the library's MIT license does not replace it.
 
 ## Matt Pocock's skills
 
@@ -213,13 +213,17 @@ SOFTWARE.
 
 ## 5k-grill-me
 
-Fabrica's `5k-grill-me` skill provides a canvas and local reply transport for Matt Pocock's [grill-me](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md), [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md), and [grill-with-docs](https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md) workflow. The bundle retains [his MIT notice](skills/dist/5k-grill-me/references/Matt-Pocock-MIT-LICENSE.txt). Its design-tree approach also draws on Fred Brooks' *The Design of Design*.
+Fabrica's `5k-grill-me` skill provides a canvas and local reply transport for Matt Pocock's [grill-me](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md), [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md), and [grill-with-docs](https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md) workflow, and bundles the glossary and ADR formats from his [domain-modeling](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/skills/engineering/domain-modeling/SKILL.md) skill unchanged. The bundle retains [his MIT notice](skills/dist/5k-grill-me/references/Matt-Pocock-MIT-LICENSE.txt). Its design-tree approach also draws on Fred Brooks' *The Design of Design*.
 
 The canvas embeds Font Awesome Free 7.2.0 brand icon paths under CC BY 4.0, with [source links and attribution](skills/dist/5k-grill-me/references/icon-attribution.md). These marks retain their own license; the library's MIT license does not replace it.
 
 ## 5k-code-review
 
 Fabrica's `5k-code-review` skill embeds Font Awesome Free 7.2.0 brand icon paths for Claude and OpenAI under CC BY 4.0, with [source links and attribution](skills/dist/5k-code-review/references/icon-attribution.md). These marks keep their own license; the library's MIT license does not replace it. The architecture reviewer's focus draws on John Ousterhout's *A Philosophy of Software Design*.
+
+## 5k-retro
+
+Fabrica's `5k-retro` skill draws its trust pyramid (codebase, static analysis, verification, prose, and human review) from Lauren Tan's (poteto) talk on trusting coding agents, and follows the order of preference in pstack's `correct` skill, which the library curates at the pinned commit above. Its bottleneck analysis follows Eliyahu Goldratt's theory of constraints, and its idea of comparing each retro with the last comes from the `/retro` skill in Garry Tan's [gstack](https://github.com/garrytan/gstack). The skill copies no text or code from either.
 
 ## Overview page slides
 
