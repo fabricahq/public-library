@@ -1,0 +1,689 @@
+{
+  "schemaVersion": 1,
+  "retro": {
+    "repo": "acme/billing",
+    "since": "2026-11-30T17:00:00Z",
+    "until": "2026-12-02T17:00:00Z",
+    "previous": ".fabrica/5k-retro/retros/2026-11-30T1700Z.json",
+    "sources": [
+      {
+        "tool": "Claude Code",
+        "sessions": 5,
+        "messages": 38
+      },
+      {
+        "tool": "Codex",
+        "sessions": 2,
+        "messages": 9
+      },
+      {
+        "tool": "Project threads",
+        "sessions": 3,
+        "messages": 17
+      }
+    ],
+    "prs": [
+      {
+        "number": 212,
+        "title": "Invoice installments",
+        "url": "https://github.com/acme/billing/pull/212"
+      },
+      {
+        "number": 215,
+        "title": "Late fee reminders",
+        "url": "https://github.com/acme/billing/pull/215"
+      },
+      {
+        "number": 217,
+        "title": "Fix rounding on split payments",
+        "url": "https://github.com/acme/billing/pull/217"
+      }
+    ]
+  },
+  "settings": {
+    "firstWindow": "2d",
+    "sources": [
+      "claude",
+      "codex",
+      "gemini"
+    ]
+  },
+  "overview": {
+    "headline": "Validate is the constraint: finished work waited 14 hours for your review",
+    "summary": "Three pull requests went from idea to merged in two days. Agents worked 13 hours and you worked 5, but the work waited 24 hours, most of it finished and queued for your review. Four of your 22 corrections should have been unnecessary; two of them were the same money-as-float mistake the last retro already saw."
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "section": "bottleneck",
+      "severity": "high",
+      "title": "Batch your reviews into two checkpoints a day",
+      "summary": "Validate held finished pull requests for 14.5 hours, mostly waiting for a review you gave within minutes once you looked.",
+      "from": [
+        "constraint"
+      ],
+      "fix": "Have agents queue finished work and post one digest at 11 AM and 4 PM, so you review in two sittings instead of on each notification.",
+      "handoff": "Add a review-digest step to the build skill's hand-back: when a pull request is ready, add it to the day's digest instead of asking for review right away. Post the digest at 11 AM and 4 PM Pacific with each pull request's 5k-pr-review page."
+    },
+    {
+      "id": "F2",
+      "section": "bottleneck",
+      "severity": "medium",
+      "title": "Hand clicking through invoices to the verify skill",
+      "summary": "A third of your Validate time went to opening invoices in the browser to check the result, which the verify skill can do once it covers the installment journey.",
+      "from": [
+        "constraint",
+        "T4"
+      ],
+      "layer": "verification",
+      "fix": "Have 5k-build attach the verify skill's walk of each changed journey, with screenshots, to the pull request before it asks for review.",
+      "handoff": "Edit the build skill's hand-back so it walks every journey the change touches with verify-billing and attaches the screenshots to the pull request. Add the installment journey first (see F5)."
+    },
+    {
+      "id": "F3",
+      "section": "trust",
+      "severity": "high",
+      "title": "Make money a type, not a float",
+      "summary": "Agents stored or computed money as a float twice in this window and once in the last one.",
+      "from": [
+        "T2",
+        "FB3",
+        "FB7"
+      ],
+      "layer": "codebase",
+      "fix": "Add a `Money` type that holds integer cents and a currency, and make every amount in `invoices` and `payments` use it. Delete the float helpers.",
+      "handoff": "Introduce `Money` in `billing/money`, migrate `invoices`, `installments` and `payments` to it, and delete `toDollars` and `roundAmount`. Then add a lint that refuses `float64` in any field or variable named like an amount, whose error names `Money`."
+    },
+    {
+      "id": "F4",
+      "section": "trust",
+      "severity": "high",
+      "title": "Ban useEffect for syncing form state",
+      "summary": "Two forms synced props into state with useEffect and drifted when the invoice changed.",
+      "from": [
+        "T3",
+        "FB5"
+      ],
+      "layer": "static",
+      "fix": "A lint that refuses `useEffect` outside `ui/hooks`, whose error points at `useFormState`.",
+      "handoff": "Add an ESLint rule that refuses `useEffect` in `app/` and `features/` and names `useFormState` in its message. Fail only on new uses, list the existing eleven, and migrate the two forms the retro named."
+    },
+    {
+      "id": "F5",
+      "section": "verification",
+      "severity": "medium",
+      "title": "Add the installment schedule journey to verify-billing",
+      "summary": "The verify skill never opened an invoice with installments, so you caught the wrong due dates by hand.",
+      "from": [
+        "V1",
+        "FB6"
+      ],
+      "layer": "verification",
+      "fix": "Add a feature file for the installment schedule: create a three-part plan, open the invoice, read each due date as a customer would.",
+      "handoff": "Add `features/installments.md` to verify-billing with the journey above, walk it once on the running app, and link it from the feature map."
+    },
+    {
+      "id": "F6",
+      "section": "nuance",
+      "severity": "medium",
+      "title": "Decide once where late fees are calculated",
+      "summary": "An agent had to choose between calculating late fees in the job or in the invoice view, and chose the job. Two other places now copy it.",
+      "from": [
+        "N1"
+      ],
+      "layer": "codebase",
+      "fix": "Make `LateFee.For(invoice, at)` the only way to get a fee, and have both the job and the view call it.",
+      "handoff": "Create `LateFee.For` in `billing/fees`, move the calculation in `jobs/late_fees.go` into it, and switch the invoice view and the reminder email to it. Remove the two copies."
+    },
+    {
+      "id": "F7",
+      "section": "rules",
+      "severity": "low",
+      "title": "Retire the comment rule nothing enforces",
+      "summary": "AGENTS.md says not to explain workarounds in comments, but agents wrote three such comments this window.",
+      "from": [
+        "R2"
+      ],
+      "layer": "static",
+      "fix": "Replace the AGENTS.md line with a lint that refuses comments starting with \"Workaround\" or \"Hack\", whose message says to fix the cause.",
+      "handoff": "Add the comment lint, fix or remove the three comments the retro found, and delete the AGENTS.md line in the same pull request."
+    },
+    {
+      "id": "F8",
+      "section": "rules",
+      "severity": "low",
+      "title": "Teach the build skill to ask for the currency",
+      "summary": "Agents assumed USD twice when the plan didn't say.",
+      "from": [
+        "R1"
+      ],
+      "layer": "prose",
+      "fix": "In the build skill's planning step, make currency one of the questions it settles before Build.",
+      "whyNotHigher": "Which currency a feature uses is a product decision; no check can know it.",
+      "handoff": "Edit `.trailguide/skills/build/SKILL.md`: under Plan, add currency to the questions to settle before building any feature that handles money."
+    }
+  ],
+  "bottleneck": {
+    "summary": "Stages follow the Deliver path in the Fabrica book. Timings come from session transcripts, commits and pull request events; Shape is estimated from when each idea first appeared.",
+    "stages": [
+      {
+        "id": "shape",
+        "agentHours": 1.4,
+        "humanHours": 1.2,
+        "waitHours": 2.5,
+        "estimated": true
+      },
+      {
+        "id": "plan",
+        "agentHours": 0.8,
+        "humanHours": 0.6,
+        "waitHours": 1.0
+      },
+      {
+        "id": "build",
+        "agentHours": 7.2,
+        "humanHours": 0.4,
+        "waitHours": 3.1
+      },
+      {
+        "id": "verify",
+        "agentHours": 2.1,
+        "humanHours": 0,
+        "waitHours": 0.2
+      },
+      {
+        "id": "validate",
+        "agentHours": 1.3,
+        "humanHours": 2.6,
+        "waitHours": 14.5
+      },
+      {
+        "id": "merge",
+        "agentHours": 0.1,
+        "humanHours": 0.2,
+        "waitHours": 2.4
+      }
+    ],
+    "constraint": {
+      "stage": "validate",
+      "evidence": "Validate took 18.4 of 41 hours of lead time. 14.5 of them were finished pull requests waiting for your review; once you looked, a review took 50 minutes on average.",
+      "steps": {
+        "exploit": "Review in two fixed sittings a day, with the 5k-pr-review page ready, instead of on each notification.",
+        "subordinate": "Don't start a new build while two pull requests are waiting for review; spend the agents on verification instead.",
+        "elevate": "Move what you check by eye into checks: schema changes into CI, and the installment journey into the verify skill.",
+        "next": "With review batched, Build's 3.1 hours of waiting on your answers is likely next. Settling questions in Plan, as the book asks, takes it away."
+      }
+    },
+    "lanes": [
+      {
+        "id": "pr212",
+        "title": "#212 Invoice installments",
+        "url": "https://github.com/acme/billing/pull/212",
+        "segments": [
+          {
+            "stage": "shape",
+            "kind": "human",
+            "start": "2026-11-30T17:20:00Z",
+            "end": "2026-11-30T18:10:00Z",
+            "note": "Grill session on the plan model"
+          },
+          {
+            "stage": "plan",
+            "kind": "agent",
+            "start": "2026-11-30T18:10:00Z",
+            "end": "2026-11-30T18:40:00Z"
+          },
+          {
+            "stage": "build",
+            "kind": "agent",
+            "start": "2026-11-30T18:40:00Z",
+            "end": "2026-11-30T21:00:00Z"
+          },
+          {
+            "stage": "build",
+            "kind": "wait",
+            "start": "2026-11-30T21:00:00Z",
+            "end": "2026-11-30T23:10:00Z",
+            "note": "Asked whether partial payments split across installments"
+          },
+          {
+            "stage": "build",
+            "kind": "agent",
+            "start": "2026-11-30T23:10:00Z",
+            "end": "2026-12-01T01:00:00Z"
+          },
+          {
+            "stage": "verify",
+            "kind": "agent",
+            "start": "2026-12-01T01:00:00Z",
+            "end": "2026-12-01T02:10:00Z"
+          },
+          {
+            "stage": "validate",
+            "kind": "wait",
+            "start": "2026-12-01T02:10:00Z",
+            "end": "2026-12-01T16:30:00Z",
+            "note": "Finished overnight; reviewed the next morning"
+          },
+          {
+            "stage": "validate",
+            "kind": "human",
+            "start": "2026-12-01T16:30:00Z",
+            "end": "2026-12-01T17:40:00Z"
+          },
+          {
+            "stage": "validate",
+            "kind": "agent",
+            "start": "2026-12-01T17:40:00Z",
+            "end": "2026-12-01T18:30:00Z",
+            "note": "Fixed the float amounts"
+          },
+          {
+            "stage": "merge",
+            "kind": "wait",
+            "start": "2026-12-01T18:30:00Z",
+            "end": "2026-12-01T20:00:00Z"
+          }
+        ]
+      },
+      {
+        "id": "pr215",
+        "title": "#215 Late fee reminders",
+        "url": "https://github.com/acme/billing/pull/215",
+        "segments": [
+          {
+            "stage": "shape",
+            "kind": "wait",
+            "start": "2026-12-01T15:00:00Z",
+            "end": "2026-12-01T16:30:00Z"
+          },
+          {
+            "stage": "plan",
+            "kind": "human",
+            "start": "2026-12-01T18:30:00Z",
+            "end": "2026-12-01T19:00:00Z"
+          },
+          {
+            "stage": "build",
+            "kind": "agent",
+            "start": "2026-12-01T19:00:00Z",
+            "end": "2026-12-01T22:00:00Z"
+          },
+          {
+            "stage": "build",
+            "kind": "wait",
+            "start": "2026-12-01T22:00:00Z",
+            "end": "2026-12-01T22:50:00Z",
+            "note": "Asked which currency the fee uses"
+          },
+          {
+            "stage": "verify",
+            "kind": "agent",
+            "start": "2026-12-01T22:50:00Z",
+            "end": "2026-12-01T23:40:00Z"
+          },
+          {
+            "stage": "validate",
+            "kind": "wait",
+            "start": "2026-12-01T23:40:00Z",
+            "end": "2026-12-02T15:00:00Z"
+          },
+          {
+            "stage": "validate",
+            "kind": "human",
+            "start": "2026-12-02T15:00:00Z",
+            "end": "2026-12-02T15:50:00Z"
+          },
+          {
+            "stage": "merge",
+            "kind": "human",
+            "start": "2026-12-02T15:50:00Z",
+            "end": "2026-12-02T16:00:00Z"
+          }
+        ]
+      },
+      {
+        "id": "pr217",
+        "title": "#217 Fix rounding on split payments",
+        "url": "https://github.com/acme/billing/pull/217",
+        "note": "A fix, so no Shape",
+        "segments": [
+          {
+            "stage": "build",
+            "kind": "agent",
+            "start": "2026-12-02T09:00:00Z",
+            "end": "2026-12-02T10:10:00Z"
+          },
+          {
+            "stage": "verify",
+            "kind": "agent",
+            "start": "2026-12-02T10:10:00Z",
+            "end": "2026-12-02T10:30:00Z"
+          },
+          {
+            "stage": "validate",
+            "kind": "wait",
+            "start": "2026-12-02T10:30:00Z",
+            "end": "2026-12-02T15:50:00Z"
+          },
+          {
+            "stage": "validate",
+            "kind": "human",
+            "start": "2026-12-02T15:50:00Z",
+            "end": "2026-12-02T16:20:00Z"
+          },
+          {
+            "stage": "merge",
+            "kind": "wait",
+            "start": "2026-12-02T16:20:00Z",
+            "end": "2026-12-02T16:50:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  "feedback": {
+    "summary": "22 corrections across 10 sessions. Most were the creative process; four should have been unnecessary.",
+    "items": [
+      {
+        "id": "FB1",
+        "at": "2026-11-30T17:40:00Z",
+        "session": {
+          "tool": "Claude Code",
+          "title": "Shape installments"
+        },
+        "quote": "Let's not let customers pick arbitrary installment counts. Two, three or four.",
+        "context": "The draft plan allowed any number of installments.",
+        "verdict": "creative",
+        "why": "A product decision made while shaping; nothing in the repository said otherwise."
+      },
+      {
+        "id": "FB2",
+        "at": "2026-11-30T21:05:00Z",
+        "session": {
+          "tool": "Project threads",
+          "title": "Build installments"
+        },
+        "quote": "Partial payments go to the earliest unpaid installment.",
+        "context": "The agent asked how a partial payment should split.",
+        "verdict": "creative",
+        "why": "The agent asked instead of guessing, and the answer was new policy."
+      },
+      {
+        "id": "FB3",
+        "at": "2026-12-01T16:45:00Z",
+        "session": {
+          "tool": "Claude Code",
+          "title": "Review #212"
+        },
+        "quote": "Why are installment amounts float64? We never store money as a float.",
+        "context": "`installments.amount` was a float, and the split divided the total by the count.",
+        "verdict": "should",
+        "why": "The repository already stores money as integer cents everywhere else, and the last retro saw the same mistake.",
+        "trust": "T2"
+      },
+      {
+        "id": "FB4",
+        "at": "2026-12-01T16:58:00Z",
+        "session": {
+          "tool": "Claude Code",
+          "title": "Review #212"
+        },
+        "quote": "Make the schedule table denser, it's a lot of whitespace for three rows.",
+        "verdict": "creative",
+        "why": "Taste; there is no design rule for table density."
+      },
+      {
+        "id": "FB5",
+        "at": "2026-12-01T17:10:00Z",
+        "session": {
+          "tool": "Claude Code",
+          "title": "Review #212"
+        },
+        "quote": "The form still shows the old installment count after I switch invoices. Don't sync props into state with useEffect.",
+        "context": "`InstallmentForm` copied `invoice.plan` into state in a `useEffect`.",
+        "verdict": "should",
+        "why": "A known React pitfall the repository's own hooks already solve with `useFormState`.",
+        "trust": "T3"
+      },
+      {
+        "id": "FB6",
+        "at": "2026-12-01T17:22:00Z",
+        "session": {
+          "tool": "Claude Code",
+          "title": "Review #212"
+        },
+        "quote": "The second due date is a month off. Did verify even open an invoice with installments?",
+        "context": "The verify run walked invoice creation but never opened one with a plan.",
+        "verdict": "should",
+        "why": "The bug shows on the invoice page; a verification journey through it would have caught it.",
+        "trust": "T4"
+      },
+      {
+        "id": "FB7",
+        "at": "2026-12-02T15:20:00Z",
+        "session": {
+          "tool": "Codex",
+          "title": "Review #215"
+        },
+        "quote": "Same float problem in the late fee. Cents, please.",
+        "context": "`lateFee` returned a float multiplied from the balance.",
+        "verdict": "should",
+        "why": "The same class as FB3, a day later in a different file.",
+        "trust": "T2"
+      },
+      {
+        "id": "FB8",
+        "at": "2026-12-02T15:35:00Z",
+        "session": {
+          "tool": "Codex",
+          "title": "Review #215"
+        },
+        "quote": "Hmm, should reminders go out on weekends? Let's say no for now.",
+        "verdict": "unclear",
+        "why": "It reads as new policy, but the plan for #215 mentioned business days in passing, so the agent may have missed it."
+      }
+    ]
+  },
+  "trust": {
+    "summary": "Each class of real miss, at the highest layer of the pyramid that would have made your correction unnecessary.",
+    "items": [
+      {
+        "id": "T2",
+        "title": "Money stored as floats",
+        "layer": "codebase",
+        "feedback": [
+          "FB3",
+          "FB7"
+        ],
+        "happened": "Agents divided or multiplied amounts as float64 twice, in installments and late fees. The repository's own `cents` columns didn't stop them, because the Go code has no money type to copy.",
+        "fix": "A `Money` type in integer cents with a currency, used by every amount, with the float helpers deleted so there is nothing wrong to copy.",
+        "diagram": {
+          "issue": [
+            [
+              "`invoice.Total` int64",
+              "→ float64(total) / n",
+              {
+                "label": "`installment.Amount` float64",
+                "tone": "removed"
+              }
+            ]
+          ],
+          "fix": [
+            [
+              {
+                "label": "`Money{cents, currency}`",
+                "tone": "new"
+              },
+              "→ `Split(n)`",
+              {
+                "label": "`[]Money` that sums to the total",
+                "tone": "new"
+              }
+            ]
+          ]
+        }
+      },
+      {
+        "id": "T3",
+        "title": "Props synced into state with useEffect",
+        "layer": "static",
+        "feedback": [
+          "FB5"
+        ],
+        "happened": "A form copied its props into state in a `useEffect` and showed stale values after the invoice changed.",
+        "fix": "A lint that refuses `useEffect` outside `ui/hooks`, with an error that names `useFormState`.",
+        "whyNotHigher": "React itself allows `useEffect` and the hooks folder needs it, so the codebase can't remove it; a lint can keep it in one place."
+      },
+      {
+        "id": "T4",
+        "title": "Installment schedule never verified",
+        "layer": "verification",
+        "feedback": [
+          "FB6"
+        ],
+        "happened": "The verify skill's feature map has no journey through an invoice with installments, so the wrong due date went to review.",
+        "fix": "A feature file for the installment schedule that reads each due date on the invoice page as a customer would.",
+        "whyNotHigher": "A unit test caught the arithmetic only after the fact; the off-by-a-month came from the page reading the wrong field, which only running the app shows."
+      }
+    ]
+  },
+  "nuance": {
+    "summary": "Decisions agents made with judgment, sorted by how far each one spreads. Mark each one; the retro doesn't judge them for you.",
+    "items": [
+      {
+        "id": "N1",
+        "title": "Where late fees are calculated",
+        "where": "`jobs/late_fees.go`",
+        "options": [
+          "In the nightly job, stored on the invoice",
+          "In the invoice view, computed on read"
+        ],
+        "chose": "In the nightly job, stored on the invoice",
+        "why": "It was the first place the plan mentioned fees.",
+        "blastRadius": "foundational",
+        "evidence": [
+          "The reminder email and the invoice view each copy the calculation (2 copies at the head).",
+          "First fee calculation in the repository, so later features will copy it."
+        ],
+        "removeBy": "Make `LateFee.For(invoice, at)` the only way to get a fee, so there is no choice left about where to compute it.",
+        "layer": "codebase"
+      },
+      {
+        "id": "N2",
+        "title": "Rounding the last installment",
+        "where": "`billing/installments.go`",
+        "options": [
+          "Put the leftover cent on the first installment",
+          "Put it on the last installment"
+        ],
+        "chose": "Put it on the last installment",
+        "blastRadius": "significant",
+        "evidence": [
+          "Split payments in #217 now follow the same rule."
+        ],
+        "removeBy": "`Money.Split` decides it once, so no caller chooses."
+      },
+      {
+        "id": "N3",
+        "title": "Reminder email subject line",
+        "where": "`emails/late_fee.tmpl`",
+        "options": [
+          "\"Payment overdue\"",
+          "\"Your invoice is past due\""
+        ],
+        "chose": "\"Your invoice is past due\"",
+        "blastRadius": "local",
+        "evidence": [
+          "One template; nothing reads it."
+        ]
+      }
+    ]
+  },
+  "verification": {
+    "summary": "maintain-verification-skill walked verify-billing's eleven features. One had drifted and one journey was missing.",
+    "skill": "verify-billing",
+    "ran": true,
+    "ranNote": "Ten features matched the app; one was corrected in its pull request.",
+    "pr": {
+      "title": "verify-billing: correct the refunds journey",
+      "url": "https://github.com/acme/billing/pull/219"
+    },
+    "updates": [
+      {
+        "id": "V1",
+        "kind": "missing",
+        "feature": "Installment schedule",
+        "detail": "No journey opens an invoice with installments. Your correction FB6 is the evidence.",
+        "from": [
+          "FB6"
+        ]
+      },
+      {
+        "id": "V2",
+        "kind": "drift",
+        "feature": "Refunds",
+        "detail": "The refund button moved into the invoice's ⋯ menu; the journey still looked for it in the toolbar. Corrected in #219."
+      }
+    ]
+  },
+  "rules": {
+    "summary": "Edits to existing rules and skills, and what enforces each rule in AGENTS.md.",
+    "edits": [
+      {
+        "id": "R1",
+        "kind": "skill",
+        "target": ".trailguide/skills/build/SKILL.md",
+        "change": "Settle the currency in Plan for any feature that handles money.",
+        "why": "Agents asked about currency mid-build twice, which put Build on hold for 50 minutes."
+      },
+      {
+        "id": "R2",
+        "kind": "agents",
+        "target": "AGENTS.md",
+        "change": "Replace \"Don't explain workarounds in comments\" with the lint in F7.",
+        "why": "Nothing enforces it, and agents wrote three workaround comments this window."
+      }
+    ],
+    "table": [
+      {
+        "rule": "Store money as integer cents",
+        "enforcedBy": "Nothing yet; F3 proposes a type and a lint",
+        "status": "unenforced"
+      },
+      {
+        "rule": "Run migrations on a fresh database before review",
+        "enforcedBy": "CI job `schema-check`",
+        "status": "enforced"
+      },
+      {
+        "rule": "Don't explain workarounds in comments",
+        "enforcedBy": "",
+        "status": "unenforced"
+      }
+    ]
+  },
+  "sinceLast": {
+    "previous": ".fabrica/5k-retro/retros/2026-11-30T1700Z.json",
+    "summary": "One class the last retro fixed held; one it only wrote a rule for came back.",
+    "classes": [
+      {
+        "title": "Migrations that drop a default",
+        "status": "held",
+        "last": "Nov 30",
+        "evidence": "The CI schema check added after the last retro caught one in #215 before review."
+      },
+      {
+        "title": "Money stored as floats",
+        "status": "recurred",
+        "last": "Nov 30",
+        "evidence": "The last retro added a line to AGENTS.md. It came back twice, so this retro proposes a type instead."
+      },
+      {
+        "title": "Props synced into state with useEffect",
+        "status": "new",
+        "evidence": "First seen this window."
+      }
+    ]
+  }
+}

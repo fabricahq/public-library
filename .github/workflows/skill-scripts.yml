@@ -72,6 +72,22 @@ jobs:
           for test in skills/src/stacks/5k/skills/5k-pr-review/tests/test_*.py; do
             python3 "$test"
           done
+  retro-5k:
+    name: 5k-retro
+    runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC).linux }}
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the transcript readers, the snapshot check, and the renderer
+        run: |
+          python3 --version
+          for test in skills/src/stacks/5k/skills/5k-retro/tests/test_*.py; do
+            python3 "$test"
+          done
   # The 5k pages share one shell, skills/src/stacks/5k/shared/5k-shell/5k-shell.css; each built skill carries a copy.
   shell-5k:
     name: 5k shell
@@ -88,6 +104,8 @@ jobs:
           out=$(mktemp -d)
           python3 skills/dist/5k-pr-review/scripts/render.py \
             skills/dist/5k-pr-review/examples/invoice-installments.json "$out/pr-review.html"
+          python3 skills/dist/5k-retro/scripts/render.py \
+            skills/dist/5k-retro/examples/billing-retro.json "$out/retro.html"
           python3 skills/dist/5k-grill-me/scripts/grill_ui.py render \
             --snapshot skills/dist/5k-grill-me/examples/question-help.json --output "$out/grill-me.html"
           python3 -c 'import sys; sys.path.insert(0, "skills/dist/5k-code-review/scripts"); import code_review; open(sys.argv[1], "w").write(code_review.standalone_html("{}"))' "$out/code-review.html"
