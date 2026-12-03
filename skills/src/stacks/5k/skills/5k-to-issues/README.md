@@ -21,4 +21,4 @@ If your project already has a `fabrica` source, add `skills/5k-to-issues` to tha
 
 ## Credit
 
-A fork of Matt Pocock's [to-tickets](https://github.com/mattpocock/skills/tree/fe3b143d813e0d9f0b22531e4e4c5f239745d643/skills/engineering/to-tickets) at commit `fe3b143d813e`, under [his MIT license](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/LICENSE), which [NOTICE.md](../../../../../NOTICE.md) reproduces. The fork renames it and points it at `5k-setup` instead of `setup-matt-pocock-skills`; the rest of its text is upstream's.
+A fork of Matt Pocock's [to-tickets](https://github.com/mattpocock/skills/tree/fe3b143d813e0d9f0b22531e4e4c5f239745d643/skills/engineering/to-tickets) at commit `fe3b143d813e`, under [his MIT license](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/LICENSE), which [NOTICE.md](../../../../../NOTICE.md) reproduces. The fork renames it, points it at `5k-setup` instead of `setup-matt-pocock-skills`, and reads the files `5k-setup` writes before asking you to run it; the rest of its text is upstream's.

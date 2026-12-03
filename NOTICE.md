@@ -187,7 +187,7 @@ The 5k skills' pages (`5k-pr-review`, `5k-code-review` and `5k-grill-me`) each e
 
 ## Matt Pocock's skills
 
-Three of the library's skills fork [Matt Pocock's skills](https://github.com/mattpocock/skills) at commit `fe3b143d813e0d9f0b22531e4e4c5f239745d643`: `5k-to-spec` forks `to-spec`, `5k-to-issues` forks `to-tickets`, and `5k-setup` forks `setup-matt-pocock-skills`, including its tracker, label, and domain-doc templates. The forks change the skills' names and how they refer to each other; `5k-setup` also adds Fabrica's tool and verification-skill checks. Matt Pocock's [MIT license](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/LICENSE) covers the material they copy; his repository keeps the notice at its root rather than in each skill folder, so it is reproduced unchanged below.
+Three of the library's skills fork [Matt Pocock's skills](https://github.com/mattpocock/skills) at commit `fe3b143d813e0d9f0b22531e4e4c5f239745d643`: `5k-to-spec` forks `to-spec`, `5k-to-issues` forks `to-tickets`, and `5k-setup` forks `setup-matt-pocock-skills`, including its tracker, label, and domain-doc templates. The forks change the skills' names and how they refer to each other, with small fixes to how they find and write their setup; `5k-setup` also adds Fabrica's tool and verification-skill checks. Matt Pocock's [MIT license](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/LICENSE) covers the material they copy; his repository keeps the notice at its root rather than in each skill folder, so it is reproduced unchanged below.
 
 MIT License
 

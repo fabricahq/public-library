@@ -11,7 +11,7 @@ The other 5k skills run scripts and command-line tools. Check what the installed
 | `5k-pr-review` | Python 3.10+, Node, Playwright's Chromium | TypeScript in the repository, for reading component properties |
 | `5k-build` | A verification skill for this repository; see below | |
 
-Check each one without changing anything: `python3 --version`, `git --version`, `node --version`, `command -v claude`, `command -v codex`. Check that Claude Code and Codex are signed in with their own status commands, such as `claude auth status` and `codex login status`, when those exist; otherwise say you couldn't tell. Check for Playwright with `npx --no-install playwright --version` from the repository.
+Check each one without changing anything: `python3 --version`, `git --version`, `node --version`, `command -v claude`, `command -v codex`. Check that Claude Code and Codex are signed in with their own status commands, such as `claude auth status` and `codex login status`, when those exist; otherwise say you couldn't tell. When `5k-pr-review` is installed, check Playwright the way its screenshot script uses it: from that skill's `scripts/` folder, run `node -e "require('playwright').chromium.launch().then(b => b.close())"`. A `Cannot find module` error means the package is missing; an error about a missing executable means the browser is.
 
 Present one short list: what's ready, what's missing, and what you couldn't check.
 
@@ -33,7 +33,7 @@ Use [mise](https://mise.jdx.dev) for the language runtimes, Python and Node, so 
 
 Claude Code and Codex belong to the person, not the repository: they update themselves and carry the person's sign-in. Don't add them to `mise.toml`. When one is missing, point the user to its install page, [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli), and when one isn't signed in, tell them to run `claude` and sign in, or `codex login`.
 
-Playwright's browser is a download mise doesn't manage. When `5k-pr-review` is installed and Chromium isn't, offer to run `npx playwright install chromium` in the repository, and run it when the user agrees.
+Playwright's browser is a download mise doesn't manage. When the package is missing, offer to add `playwright` as a dev dependency of the repository with its package manager. When the browser is missing, offer to run `npx playwright install chromium` from the repository, so it matches the package version the script loads. Run each when the user agrees, then repeat the check.
 
 ## A verification skill for 5k-build
 

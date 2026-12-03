@@ -11,7 +11,7 @@ metadata:
 
 Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/5k-setup`.
+The issue tracker and triage label vocabulary should have been provided to you. If not, read `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md` from the repo root, where `/5k-setup` writes them. If they don't exist, tell the user to run `/5k-setup`.
 
 ## Process
 
