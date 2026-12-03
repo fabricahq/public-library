@@ -83,7 +83,7 @@ function renderQuestionHelp(n, windowRoot = null, windowMode = null) {
     }
     template.content.querySelector('section').setAttribute('aria-labelledby', windowRoot.id + '-questionHelpTitle');
     const context = document.createElement('div'); context.className='help-window-context';
-    context.innerHTML = `<strong>${esc(n.id)} · ${esc(n.title)}</strong><details><summary>Original question</summary><p>${esc(n.question)}</p></details>`;
+    context.innerHTML = `<strong>${esc(n.id)} · ${esc(n.title)}</strong><details><summary>Original question</summary><div class="rich-text">${richText(n.question)}</div></details>`;
     template.content.prepend(context);
   }
   root.replaceChildren(template.content);
