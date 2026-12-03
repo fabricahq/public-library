@@ -218,6 +218,8 @@ def html(snapshot, bridge=None, app=None):
     def safe(value):
         return json.dumps(value, ensure_ascii=True).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
     values = {'__GRILL_SESSION__': safe(snapshot), '__GRILL_BRIDGE__': safe(bridge), '__GRILL_APP_STATE__': safe(app or {'answerState': update_answer_state({}, snapshot)})}
+    # A page opened as a file can't read settings itself, so it names this script by its installed path.
+    values['__GRILL_SETTINGS_COMMAND__'] = safe(f'python3 {shlex.quote(str(Path(__file__).resolve()))} settings')
     values['__GRILL_CONFIDENCE_CSS__'] = (ASSET.parent / 'confidence.css').read_text()
     values['__GRILL_CONFIDENCE_JS__'] = (ASSET.parent / 'confidence.js').read_text()
     values['__GRILL_HELP_CSS__'] = (ASSET.parent / 'question-help.css').read_text()
@@ -943,17 +945,30 @@ def parse_settings(text, where):
     """Read settings.yaml: flat `key: value` lines only, so the skill needs nothing beyond the standard library."""
     data = {}
     for number, raw in enumerate(text.splitlines(), 1):
-        line = re.sub(r'(^|\s)#.*$', '', raw).rstrip()
-        if not line.strip():
+        if not raw.strip() or raw.lstrip().startswith('#'):
             continue
-        key, sep, value = line.partition(':')
-        key, value = key.strip(), value.strip()
-        if not sep or line[0] in ' \t' or not re.fullmatch(r'[a-z_]+', key) or not value:
+        key, sep, after = raw.partition(':')
+        key, rest = key.strip(), after.strip()
+        if not sep or raw[0] in ' \t' or not re.fullmatch(r'[a-z_]+', key):
             raise ValueError(f'{where}:{number}: expected "key: value"')
+        if rest[:1] in ('"', "'"):
+            # A quoted value ends at the first matching quote followed by nothing or a comment, so a " #" or an
+            # apostrophe inside it is text: "Design #1" and 'Team's Interviews' both keep their names.
+            quote = rest[0]
+            closes = [i for i in range(1, len(rest)) if rest[i] == quote]
+            close = next((i for i in closes if re.fullmatch(r'(\s+#.*)?', rest[i + 1:])), None)
+            if close is None:
+                if not closes:
+                    raise ValueError(f'{where}:{number}: {key} opens a quote it never closes')
+                raise ValueError(f'{where}:{number}: expected only a comment after the quoted value of {key}')
+            value = rest[1:close]
+        else:
+            # A comment starts at a # after whitespace, so sessions:#interviews keeps its folder name.
+            value = re.sub(r'\s#.*$', '', after).strip()
+            if not value:
+                raise ValueError(f'{where}:{number}: expected "key: value"')
         if key not in SETTINGS_KEYS:
             raise ValueError(f'{where}:{number}: unknown setting {key}; settings.yaml takes {", ".join(SETTINGS_KEYS)}')
-        if len(value) > 1 and value[0] == value[-1] and value[0] in '"\'':
-            value = value[1:-1]
         data[key] = value
     return data
 
@@ -990,6 +1005,8 @@ def fetch_org_settings(name):
     Returns (folder or None, commit or None, status, note). Status is found; missing (no repository this login can
     read, or no settings in it); cached (GitHub couldn't be reached, so the last copy is used); or unreachable."""
     cache = ORG_CACHE / name.replace('/', '__')
+    if cache.is_dir():
+        private_folder(cache)  # closes caches written before they were private
 
     def last_copy(reason):
         try:
@@ -1021,12 +1038,31 @@ def fetch_org_settings(name):
         if not files:
             return None, commit, 'missing', f'{name} has no {ORG_SETTINGS_PATH}/settings.yaml or {ORG_SETTINGS_PATH}/guidance.md'
         shutil.rmtree(folder, ignore_errors=True)
-        folder.mkdir(parents=True)
+        private_folder(folder)
         for file, content in files.items():
-            (folder / file).write_bytes(content)
-        (folder / '.complete').write_text('')
-        (cache / 'latest').write_text(commit)
+            private_write(folder / file, content)
+        private_write(folder / '.complete', b'')
+        private_write(cache / 'latest', commit.encode())
     return folder, commit, 'found', None
+
+
+def private_folder(folder):
+    """Make folder and every cache folder above it readable by this account only: an organization's settings and
+    guidance can be private on GitHub, and the cache must not share them with other accounts on the machine."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for path in [folder, *folder.parents]:
+        if path == ORG_CACHE.parent.parent:
+            break
+        os.chmod(path, 0o700)
+
+
+def private_write(path, content):
+    """Write content to path readable by this account only, whatever the umask, replacing any earlier copy."""
+    with contextlib.suppress(FileNotFoundError):
+        path.unlink()
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'wb') as stream:
+        stream.write(content)
 
 
 def resolve_settings(args):

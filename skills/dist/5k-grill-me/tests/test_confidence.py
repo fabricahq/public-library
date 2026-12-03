@@ -30,4 +30,6 @@ rendered = g.html(assessed)
 assert '__GRILL_CONFIDENCE_' not in rendered
 assert 'function confidenceMatches' in rendered
 assert '<script src=' not in rendered, 'Standalone rendering must embed feature assets'
+settings_command = json.dumps(f'python3 {root / "scripts/grill_ui.py"} settings')
+assert settings_command in rendered and '__GRILL_SETTINGS_COMMAND__' not in rendered, 'A page opened as a file must name the installed script, not a repository path'
 print('PASS optional assessments, validation, restore, review independence, standalone embedding')

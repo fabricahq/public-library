@@ -1,5 +1,7 @@
 import base64
 import importlib.util
+import os
+import stat
 import subprocess
 import tempfile
 import types
@@ -110,6 +112,53 @@ class Settings(unittest.TestCase):
         self.write_repo('settings.yaml', 'sessions\n')
         with self.assertRaisesRegex(ValueError, r'settings.yaml:1: expected "key: value"'):
             self.resolve()
+
+    def test_a_quoted_value_keeps_a_hash_and_a_comment_after_it_is_dropped(self):
+        g.gh_api = FakeGitHub()
+        self.write_repo('settings.yaml', 'sessions: "Design #1" # where interviews go\n')
+        self.assertEqual(self.resolve()['settings']['sessions']['value'], 'Design #1')
+        self.write_repo('settings.yaml', "sessions: 'notes #2'\n")
+        self.assertEqual(self.resolve()['settings']['sessions']['value'], 'notes #2')
+        self.write_repo('settings.yaml', 'sessions: plain # comment\n')
+        self.assertEqual(self.resolve()['settings']['sessions']['value'], 'plain')
+        self.write_repo('settings.yaml', "sessions: 'Team's Interviews' # local only\n")
+        self.assertEqual(self.resolve()['settings']['sessions']['value'], "Team's Interviews")
+        self.write_repo('settings.yaml', 'sessions:#interviews\n')
+        self.assertEqual(self.resolve()['settings']['sessions']['value'], '#interviews')
+        self.write_repo('settings.yaml', 'sessions: # nothing here\n')
+        with self.assertRaisesRegex(ValueError, r'settings.yaml:1: expected "key: value"'):
+            self.resolve()
+
+    def test_a_broken_quote_names_the_problem(self):
+        g.gh_api = FakeGitHub()
+        self.write_repo('settings.yaml', 'sessions: "Design #1\n')
+        with self.assertRaisesRegex(ValueError, r'settings.yaml:1: sessions opens a quote it never closes'):
+            self.resolve()
+        self.write_repo('settings.yaml', 'sessions: "Design" extra\n')
+        with self.assertRaisesRegex(ValueError, r'settings.yaml:1: expected only a comment'):
+            self.resolve()
+
+    def test_the_organization_cache_is_private_to_this_account(self):
+        old_umask = os.umask(0o022)
+        try:
+            g.gh_api = FakeGitHub({'guidance.md': 'Private guidance.'})
+            self.resolve()
+        finally:
+            os.umask(old_umask)
+        cache = g.ORG_CACHE / 'acme__.fabrica'
+        for path in (g.ORG_CACHE, cache, cache / COMMIT):
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o700, path)
+        for path in (cache / 'latest', cache / COMMIT / 'guidance.md', cache / COMMIT / '.complete'):
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600, path)
+
+    def test_a_cache_written_before_it_was_private_is_closed(self):
+        g.gh_api = FakeGitHub({'guidance.md': 'Private guidance.'})
+        self.resolve()
+        cache = g.ORG_CACHE / 'acme__.fabrica'
+        os.chmod(cache, 0o755)
+        g.gh_api = FakeGitHub(error='connection refused')
+        self.resolve()
+        self.assertEqual(stat.S_IMODE(cache.stat().st_mode), 0o700)
 
 
 unittest.main()

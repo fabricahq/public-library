@@ -2993,7 +2993,7 @@
         if (id === "sources") renderSettingsSources();
       }
       function renderSettingsSources() {
-        const box = $("settingsSources"), command = "python3 scripts/grill_ui.py settings";
+        const box = $("settingsSources"), command = __GRILL_SETTINGS_COMMAND__;
         const card = (title, detail, inUse, note = "") => `<div class="source-card${inUse ? " on" : ""}"><b>${esc(title)}${inUse ? ' <span class="in-use">In use</span>' : ""}</b><span>${detail}</span>${note ? `<span class="source-note">${esc(note)}</span>` : ""}</div>`;
         if (!bridge) { box.innerHTML = `<p class="settings-note">This page was opened as a file, so it can't read the repository. Run <code>${esc(command)}</code> there to see what applies.</p>`; return; }
         if (!latestSettings) { box.innerHTML = `<p class="settings-note">Reading this repository's settings…</p>`; return; }
