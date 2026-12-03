@@ -593,7 +593,7 @@ def changed_files(repo, target):
     return [name for name in names.split('\0') if name]
 
 
-def context_markdown(target, files, stat, extra_context, note):
+def context_markdown(target, files, stat, extra_context, note, generated=None):
     lines = [
         '# The change under review', '',
         f"- Target: {target['label']}",
@@ -602,6 +602,9 @@ def context_markdown(target, files, stat, extra_context, note):
         f"- Patch: `{files['diff']}`. Where you can run Git, `{target['diff_command']}` in the working directory shows the same diff.",
         f"- Each changed file as it was at the merge base: under `{files['base']}/`, at its repository path.",
     ]
+    if generated:
+        lines.append(f"- Output the requester generated from the change: under `{generated}/`. The diff doesn't include it, "
+                     'so read it as part of the change.')
     lines += ['', '## Diff stat', '', '```', stat or '(empty)', '```']
     if extra_context:
         lines += ['', '## Spec, acceptance criteria, and decisions supplied by the requester', '', extra_context.strip()]
@@ -687,9 +690,11 @@ def claude_supports(flag):
     return flag in _claude_help
 
 
-def claude_command(agent, run_dir, resume=None):
+def claude_command(agent, run_dir, resume=None, read_dirs=()):
     command = ['claude', '-p', '--output-format', 'stream-json', '--verbose', '--model', agent['model'],
                '--strict-mcp-config', '--add-dir', str(run_dir)]
+    for folder in read_dirs:  # Codex's read-only sandbox reads anywhere; Claude needs each folder named.
+        command += ['--add-dir', str(folder)]
     # Layered, so each holds where the installed version lacks another: no project settings or hooks; only the
     # file tools exist; anything else is denied rather than asked about; and the deny list as a last layer.
     command += ['--setting-sources', 'user']
@@ -721,9 +726,10 @@ def codex_command(agent, cwd, last_message):
 class Panel:
     """What every session in one run shares: where it runs, its limits, and how to stop it."""
 
-    def __init__(self, run_dir, code_dir, state, timeout, retries):
+    def __init__(self, run_dir, code_dir, state, timeout, retries, read_dirs=()):
         self.run_dir = run_dir
         self.code_dir = code_dir
+        self.read_dirs = read_dirs
         self.state = state
         self.timeout = timeout
         self.retries = retries
@@ -748,7 +754,7 @@ class Panel:
         log_path = folder / 'events.jsonl'
         (folder / f'prompt-{attempt}.md').write_text(prompt)
         if agent['harness'] == 'claude-code':
-            command, parse, last_message = claude_command(agent, self.run_dir, resume), claude_event, None
+            command, parse, last_message = claude_command(agent, self.run_dir, resume, self.read_dirs), claude_event, None
         else:
             last_message = folder / f'last-message-{attempt}.txt'
             command, parse = codex_command(agent, self.code_dir, last_message), codex_event
@@ -1816,6 +1822,10 @@ def run(args):
         extra = Path(args.context).read_text() if args.context else ''
     except OSError as error:
         raise PanelError(f'cannot read --context: {error}') from error
+    if args.generated:
+        args.generated = str(Path(args.generated).expanduser().resolve())
+        if not Path(args.generated).is_dir():
+            raise PanelError(f'--generated is not a folder: {args.generated}')
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
     run_dir = common / '5k-code-review' / f"{stamp}-{f'pr{args.pr}' if args.pr else 'local'}"
     (run_dir / 'reviewers').mkdir(parents=True)
@@ -1838,7 +1848,7 @@ def review(args, repo, run_dir, target, code_dir, diff, extra, roster, reviewers
     files = {'diff': str(run_dir / 'diff.patch'), 'context': str(run_dir / 'context.md'),
              'base': str(write_base_files(repo, target, run_dir))}
     stat = git([*DIFF, '--stat', target['merge_base'], target['head']], repo)
-    context = context_markdown(target, files, stat, extra, args.note)
+    context = context_markdown(target, files, stat, extra, args.note, args.generated)
     Path(files['context']).write_text(context)
 
     state = State(run_dir / 'state.json', initial_state(repo, run_dir, target, stat, roster, reviewers))
@@ -1866,7 +1876,7 @@ def review(args, repo, run_dir, target, code_dir, diff, extra, roster, reviewers
 
 
 def run_panel(args, run_dir, code_dir, state, server, context, files, roster, reviewers):
-    panel = Panel(run_dir, code_dir, state, args.timeout, args.retries)
+    panel = Panel(run_dir, code_dir, state, args.timeout, args.retries, [args.generated] if args.generated else [])
     if server:
         server.cancel_run = panel.cancel  # The page's Cancel button.
     signal.signal(signal.SIGINT, lambda signum, frame: panel.cancel())
@@ -2017,6 +2027,7 @@ def main(argv=None):
     start.add_argument('--only', type=lambda v: [s.strip() for s in v.split(',') if s.strip()], help='comma-separated reviewers to run')
     start.add_argument('--context', help='a file with the spec, acceptance criteria, or decisions to judge against')
     start.add_argument('--note', help='a short note every reviewer reads, such as what to focus on')
+    start.add_argument('--generated', metavar='DIR', help="a folder of files generated from the change, which reviewers read as part of it")
     start.add_argument('--claude-only', action='store_true', help='run every reviewer on Claude Code')
     start.add_argument('--panel', metavar='DIR', help=f'read panel settings from DIR instead of {CONFIG_DIR} in the repository')
     start.add_argument('--concurrency', type=positive, default=8, help='reviewers running at once (default 8)')

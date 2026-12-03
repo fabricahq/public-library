@@ -777,6 +777,24 @@ class PanelRun(unittest.TestCase):
             self.assertIn(text, context)
         self.assertIn('AC1: print every item.', (run_dir / 'reviewers' / 'check-docs' / 'prompt-1.md').read_text())
 
+    def test_generated_output_is_named_in_the_context_and_readable_by_claude(self):
+        self.install('claude', FAKE_CLAUDE)
+        generated = Path(self.temp.name) / 'generated'
+        generated.mkdir()
+        result, _, run_dir = self.run_panel('--only', 'check-docs', '--generated', str(generated))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f'under `{generated.resolve()}/`', (run_dir / 'context.md').read_text())
+        reviewer = next(call for call in self.calls() if call[0] == 'claude')
+        self.assertIn(str(generated.resolve()), [reviewer[i + 1] for i, arg in enumerate(reviewer) if arg == '--add-dir'])
+
+    def test_a_generated_path_that_is_not_a_folder_is_a_usage_error(self):
+        self.install('claude', FAKE_CLAUDE)
+        environment = {**os.environ, 'PATH': f"{self.bin}:/usr/bin:/bin"}
+        result = subprocess.run([sys.executable, str(SCRIPT), 'run', '--base', 'main', '--no-serve', '--generated', '/nonexistent'],
+                                cwd=self.repo, env=environment, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('--generated is not a folder', result.stderr)
+
     def test_a_reply_that_never_meets_the_contract_fails_after_the_retries(self):
         self.install('claude', FAKE_CLAUDE)
         result, state, _ = self.run_panel('--only', 'check-docs', '--retries', '1', FAKE_REVIEW='{"verdict": "pass"}')

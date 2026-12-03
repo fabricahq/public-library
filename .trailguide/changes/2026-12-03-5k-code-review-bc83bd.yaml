@@ -1,0 +1,3 @@
+summary: Adds a conventions reviewer that compares the change with its closest existing examples, an option to give reviewers output generated from the change, and guidance that keeps the author's design choices out of the requirements.
+skills:
+  skills/5k-code-review: minor
