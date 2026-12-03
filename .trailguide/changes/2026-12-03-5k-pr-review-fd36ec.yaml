@@ -1,0 +1,3 @@
+summary: A changed backend or frontend item now opens on a What changed tab listing what the PR changes in it, from a new `changes` field that scan.py verify requires, with its property and catalog-state counts, ahead of its preview.
+skills:
+  skills/5k-pr-review: minor
