@@ -1,0 +1,3 @@
+summary: scan.py verify fails a component preview that frames the deployed catalog or preview site instead of the build published under previews/, which the canvas can show.
+skills:
+  skills/5k-pr-review: minor

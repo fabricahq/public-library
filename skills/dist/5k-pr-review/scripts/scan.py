@@ -741,6 +741,20 @@ def pg_type(t):
     return t
 
 
+def foreign_previews(snap):
+    """Previews whose frames load another site, such as the PR's deployed preview or catalog. The canvas can't
+    show those: the site may refuse framing, ask for a sign-in, or be reachable only on a private network, so the
+    frame shows a broken page. A preview frames the build published beside the page, under previews/; the window
+    links the deployed one through `live`."""
+    bad = []
+    for n, i in items(snap, "frontend").items():
+        url = str((i.get("preview") or {}).get("url") or "")
+        if url and (re.match(r"[a-z][a-z0-9+.-]*:", url, re.I) or url.startswith("//") or not url.startswith("previews/")):
+            bad.append(f"frontend.{n}.preview.url: frames {url}, which the canvas can't load; publish the build under "
+                       "previews/ beside the page, point url there, and link the deployed one with live")
+    return bad
+
+
 def cmd_verify(o):
     """Facts the snapshot states that a script can recompute, checked at the head from scratch rather than from
     the last scan, so an incremental rescan can't leave a stale fact on the page unnoticed. Prose is not
@@ -819,6 +833,8 @@ def cmd_verify(o):
                 for x in sorted(real - names):
                     bad.append(f"props.{n}.{x}: in the source, not on the canvas")
         checked.append("props")
+    bad += foreign_previews(snap)
+    checked.append("previews")
     hist = history(o)
     if scan.get("history") != hist:
         mine = scan.get("history") or []

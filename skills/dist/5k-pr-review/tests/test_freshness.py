@@ -91,6 +91,16 @@ class Freshness(unittest.TestCase):
             ('media.items[3] (Walkthrough)', None),
         ])
 
+    def test_previews_must_frame_the_build_published_beside_the_page(self):
+        snap = {'frontend': {'groups': [{'items': [
+            {'id': 'Bundled', 'preview': {'url': 'previews/catalog/index.html', 'live': 'https://pr-1.example.com/_catalog'}},
+            {'id': 'Deployed', 'preview': {'url': 'https://pr-1.example.com/_catalog'}},
+            {'id': 'Relative', 'preview': {'url': '../catalog/index.html'}},
+            {'id': 'Missing', 'preview': {'missing': 'Add a catalog file.'}},
+        ]}]}}
+        got = scan.foreign_previews(snap)
+        self.assertEqual([m.split(':')[0] for m in got], ['frontend.Deployed.preview.url', 'frontend.Relative.preview.url'])
+
     def test_history_command_records_the_commits_and_lists_what_is_behind(self):
         snapshot = Path(self.dir.name, 'snap.json')
         snapshot.write_text(json.dumps({'pr': {'base': self.base}, 'scan': {'head': self.head},
