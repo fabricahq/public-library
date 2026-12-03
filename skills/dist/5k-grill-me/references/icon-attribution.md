@@ -12,4 +12,4 @@ OpenAI and Claude are trademarks of their respective owners. The marks identify 
 
 ## Question help icons
 
-The "Wait, what?" and "Walk me through it" buttons use the unmodified [baby](https://fontawesome.com/icons/baby?s=solid) and [person-walking](https://fontawesome.com/icons/person-walking?s=solid) solid icons from Font Awesome Free 6.7.2, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each embedded SVG keeps Font Awesome's attribution comment.
+The "Wait, what?" and "Walk me through it" buttons use the unmodified [child](https://fontawesome.com/icons/child?s=solid) and [person-walking](https://fontawesome.com/icons/person-walking?s=solid) solid icons from Font Awesome Free 6.7.2, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each embedded SVG keeps Font Awesome's attribution comment.
