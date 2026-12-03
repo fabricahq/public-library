@@ -1,4 +1,6 @@
-# Agent icons
+# Icons
+
+## Agent icons
 
 The OpenAI (Codex) and Claude brand marks use unmodified path data from Font Awesome Free 7.2.0, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -7,3 +9,7 @@ Copied from [Big Plan](https://github.com/josh-padnick/big-plan/tree/92d82ce6bf9
 Original icons: [OpenAI](https://fontawesome.com/icons/openai), [Claude](https://fontawesome.com/icons/claude). [Font Awesome license](https://fontawesome.com/license/free).
 
 OpenAI and Claude are trademarks of their respective owners. The marks identify the linked agent provider, without implying affiliation. They are embedded in the canvas so offline exports retain them.
+
+## Question help icons
+
+The "Wait, what?" and "Walk me through it" buttons use the unmodified [child](https://fontawesome.com/icons/child?s=solid) and [person-walking](https://fontawesome.com/icons/person-walking?s=solid) solid icons from Font Awesome Free 6.7.2, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each embedded SVG keeps Font Awesome's attribution comment.

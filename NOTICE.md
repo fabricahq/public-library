@@ -215,7 +215,7 @@ SOFTWARE.
 
 Fabrica's `5k-grill-me` skill provides a canvas and local reply transport for Matt Pocock's [grill-me](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md), [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md), and [grill-with-docs](https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md) workflow, and bundles the glossary and ADR formats from his [domain-modeling](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/skills/engineering/domain-modeling/SKILL.md) skill unchanged. The bundle retains [his MIT notice](skills/dist/5k-grill-me/references/Matt-Pocock-MIT-LICENSE.txt). Its design-tree approach also draws on Fred Brooks' *The Design of Design*.
 
-The canvas embeds Font Awesome Free 7.2.0 brand icon paths under CC BY 4.0, with [source links and attribution](skills/dist/5k-grill-me/references/icon-attribution.md). These marks retain their own license; the library's MIT license does not replace it.
+The canvas embeds Font Awesome Free 7.2.0 brand icon paths and two Font Awesome Free 6.7.2 solid icons under CC BY 4.0, with [source links and attribution](skills/dist/5k-grill-me/references/icon-attribution.md). These marks retain their own license; the library's MIT license does not replace it.
 
 ## 5k-code-review
 

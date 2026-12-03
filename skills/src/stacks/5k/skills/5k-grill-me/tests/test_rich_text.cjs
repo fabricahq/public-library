@@ -1,0 +1,11 @@
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
+const source = fs.readFileSync(path.join(__dirname, '../assets/canvas.html'), 'utf8');
+const functions = source.slice(source.indexOf('      // Questions and recommendations use'), source.indexOf('      // Tokenize the original text'));
+const context = {esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
+vm.createContext(context); vm.runInContext(functions, context);
+const html = context.richText('Notify you about these events?\n\n- A **task** changed\n- A `reminder`\n- <script>x</script>');
+assert.equal(html, '<p>Notify you about these events?</p><ul><li>A <strong>task</strong> changed</li><li>A <code>reminder</code></li><li>&lt;script&gt;x&lt;/script&gt;</li></ul>');
+assert.equal(context.richText('Plain question?'), '<p>Plain question?</p>');
+assert.match(context.richText('1. First\n2. Second'), /^<ol><li>First<\/li><li>Second<\/li><\/ol>$/);
+assert(source.includes('<div class="question-details rich-text">${richText(n.question)}</div>'), 'Questions render rich text');
+console.log('PASS questions and recommendations render escaped paragraphs, lists, bold and code');
