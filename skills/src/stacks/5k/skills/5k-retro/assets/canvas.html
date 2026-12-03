@@ -134,11 +134,23 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .stack a { color: inherit; text-decoration: none; border-radius: 4px; padding: 1px 3px; margin: -1px -3px; }
 .stack a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .stack .cur { color: var(--ink); font-weight: 600; }
-.rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 0; }
+.rows.pickable { grid-template-columns: auto max-content minmax(0, 1fr); }
+.rows > p { grid-column: 1 / -1; }
 .row > * { min-width: 0; overflow-wrap: anywhere; }
-.row { display: grid; grid-template-columns: 64px 1fr; gap: 4px 12px; align-items: start; background: var(--node); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 4px 14px; align-items: start; background: var(--node); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
 .row .row-title { font-weight: 600; }
-.row .row-detail { grid-column: 2; color: var(--muted); font-size: 13px; }
+.row .row-detail { grid-column: -2; color: var(--muted); font-size: 13px; }
+.row .row-pick { grid-row: span 3; display: grid; align-items: start; padding-top: 2px; }
+.row .row-pick input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.row.picked { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.row .row-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.row-facts { grid-column: -2; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.row-facts b { color: var(--ink); font-weight: 600; margin-right: 6px; }
+.row-state { font-size: 12px; color: var(--muted); } .row-state.todo { color: var(--changed); font-weight: 600; }
+.pick-all { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); cursor: pointer; margin-left: auto; font-weight: 400; }
+.pick-all input { accent-color: var(--accent); }
+.sec-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .callout { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
 .win { position: absolute; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 36px #0000002b, 0 1px 3px #0000001a; overflow: hidden; min-width: 0; }
 .win.focused { border-color: var(--connector); }
@@ -310,7 +322,28 @@ button.card:hover { border-color: var(--connector); }
 .filters button:hover { color: var(--ink); }
 .filters button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .filters .n { font-family: var(--mono); font-size: 11px; margin-left: 4px; }
-.ftable-wrap { border: 1px solid var(--line); border-radius: 12px; overflow: auto; background: var(--node); }
+.ftable-wrap { border: 1px solid var(--line); border-radius: 12px; background: var(--node); }
+.ft-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ft-search { flex: 0 1 300px; min-width: 0; font: inherit; font-size: 13.5px; color: var(--ink); background: var(--node); border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px; }
+.ft-search:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
+.ftable th.hcol { padding: 0; position: relative; }
+.hcell { display: flex; align-items: center; }
+.hsort, .hfunnel { display: inline-flex; align-items: center; gap: 4px; padding: 9px 10px; background: none; border: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+.hsort { padding-right: 4px; } .hfunnel { padding: 5px; border-radius: 5px; }
+.hsort svg, .hfunnel svg { width: 11px; height: 11px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .12s, transform .12s; }
+.ftable th.hcol:hover svg, .hsort:focus-visible svg, .hfunnel:focus-visible svg, .hfunnel[aria-expanded="true"] svg { opacity: 1; }
+.hsort:hover, .hfunnel:hover, .hfunnel[aria-expanded="true"], .hsort.on { color: var(--ink); }
+.hfunnel:hover, .hfunnel[aria-expanded="true"] { background: var(--hover); }
+.hsort:focus-visible, .hfunnel:focus-visible, .fopt:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hsort.on svg { opacity: 1; } .hsort.desc svg { transform: rotate(180deg); }
+.hfunnel.on svg { opacity: 1; color: var(--accent); fill: currentColor; stroke-width: 2; }
+.fpop { position: absolute; z-index: 6; top: calc(100% + 2px); left: 0; min-width: 220px; display: grid; padding: 4px; background: var(--node); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 10px 28px #00000026; text-transform: none; letter-spacing: normal; font-weight: 400; color: var(--ink); font-size: 13.5px; }
+.ftable th.hcol:last-child .fpop { left: auto; right: 0; }
+.fopt { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.fopt:hover { background: var(--hover); }
+.fopt .check { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--accent); stroke-width: 2.4; }
+.fopt .fname { flex: 1; white-space: nowrap; } .fopt .fcount { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+.link-btn { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; }
 table.ftable { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .ftable th { text-align: left; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .ftable td { padding: 10px; border-top: 1px solid var(--line); vertical-align: top; }
@@ -334,34 +367,41 @@ table.ftable { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .hand-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 .hand-foot .hint { margin-right: auto; }
 
-/* Value stream map. Wide: stages in a row with queues between them. Narrow: one stage per row. */
-.vsm-wrap { container-type: inline-size; }
-.vsm { display: flex; align-items: stretch; padding: 4px 2px 8px; }
-.vsm-stage { box-sizing: border-box; flex: 1 1 0; min-width: 104px; background: var(--node); border: 1px solid var(--line); border-top: 4px solid var(--sc); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; align-content: start; }
-.vsm-stage.drum { border-color: var(--accent); border-top-color: var(--sc); box-shadow: 0 0 0 3px var(--focus-ring); }
-.vsm-stage.empty { opacity: .55; border-style: dashed; }
-.vsm-head { display: grid; gap: 4px; }
-.vsm-name { font-weight: 650; font-size: 14px; }
-.vsm-touch { font-size: 12.5px; color: var(--muted); } .vsm-touch b { font-family: var(--mono); font-weight: 600; color: var(--ink); }
-.vsm-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--context-bg); }
+/* Value stream map. A row of stages with queues between them, scrolling sideways when the window is narrower; one stage per row on a phone. */
+.vsm-wrap { container-type: inline-size; overflow-x: auto; margin: 0 -4px; padding: 10px 4px 14px; scrollbar-width: thin; }
+.vsm { display: flex; align-items: stretch; min-width: min-content; }
+.vsm-wrap.more-r { mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent); }
+.vsm-wrap.more-l { mask-image: linear-gradient(to right, transparent, #000 64px); }
+.vsm-wrap.more-l.more-r { mask-image: linear-gradient(to right, transparent, #000 64px, #000 calc(100% - 64px), transparent); }
+.vsm-stage { box-sizing: border-box; flex: 1 0 186px; background: var(--node); border: 1px solid var(--line); border-radius: 14px; display: grid; grid-template-rows: auto 1fr; overflow: hidden; box-shadow: 0 1px 2px #0000000d, 0 6px 18px -10px #0000002e; }
+.vsm-stage.drum { border-color: var(--accent); box-shadow: 0 0 0 4px var(--focus-ring), 0 10px 26px -12px #00000040; }
+.vsm-stage.empty { opacity: .55; border-style: dashed; box-shadow: none; }
+.vsm-top { display: grid; gap: 6px; padding: 14px 16px 12px; background: color-mix(in srgb, var(--sc) 11%, var(--node)); border-bottom: 1px solid color-mix(in srgb, var(--sc) 22%, var(--line)); position: relative; }
+.vsm-top::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--sc); }
+.vsm-name { font-weight: 650; font-size: 17px; letter-spacing: -.01em; }
+.vsm-touch { font-size: 13px; color: var(--muted); } .vsm-touch b { font-family: var(--mono); font-weight: 600; font-size: 22px; color: var(--ink); letter-spacing: -.02em; margin-right: 4px; }
+.vsm-body { display: grid; gap: 8px; padding: 14px 16px 16px; align-content: start; }
+.vsm-head { display: grid; gap: 6px; }
+.vsm-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--context-bg); }
 .vsm-bar i { display: block; height: 100%; }
-.vsm-bar .a, .vsm-key .a { background: var(--sc); } .vsm-bar .h, .vsm-key .h { background: var(--ink); opacity: .45; }
-.vsm-split { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 10px; }
-.vsm-drum { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 0; text-transform: uppercase; flex-wrap: wrap; }
-.vsm-q { flex: 0 0 52px; position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; --qc: var(--new); --qb: var(--new-bg); }
+.vsm-bar .a, .vsm-key .a { background: var(--sc); } .vsm-bar .h, .vsm-key .h { background: var(--ink); opacity: .4; }
+.vsm-split { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 0 10px; }
+.vsm-split b { font-family: var(--mono); font-weight: 600; color: var(--ink); }
+.vsm-drum { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: .04em; text-transform: uppercase; }
+.vsm-q { flex: 0 0 104px; position: relative; display: grid; justify-items: center; align-content: center; gap: 5px; --qc: var(--new); --qb: var(--new-bg); }
 .vsm-q.yellow { --qc: var(--changed); --qb: var(--changed-bg); } .vsm-q.red { --qc: var(--removed); --qb: var(--removed-bg); }
-.vsm-q::before { content: ""; position: absolute; left: 0; right: 4px; top: 50%; border-top: 2px dashed color-mix(in srgb, var(--qc) 60%, transparent); }
-.vsm-q::after { content: ""; position: absolute; right: 0; top: calc(50% - 4px); border: 5px solid transparent; border-left: 6px solid color-mix(in srgb, var(--qc) 60%, transparent); border-right: 0; }
-.q-pill, .key-pill { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px; background: var(--qb); color: var(--qc); border: 1px solid color-mix(in srgb, var(--qc) 45%, transparent); font: 600 11.5px var(--mono); white-space: nowrap; }
-.q-pill svg, .key-pill svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.q-word { position: relative; z-index: 1; font-size: 10.5px; color: var(--faint); background: var(--surface); padding: 0 3px; }
-@container (max-width: 940px) {
-  .vsm { flex-direction: column; }
-  .vsm-stage { grid-template-columns: minmax(0, 1fr) minmax(120px, 1.2fr); align-items: center; column-gap: 16px; min-width: 0; }
-  .vsm-stage > .vsm-drum, .vsm-stage > .hint { grid-column: 1 / -1; }
-  .vsm-q { flex: 0 0 auto; min-height: 44px; justify-items: start; padding-left: 34px; grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; }
-  .vsm-q::before { left: 20px; right: auto; top: 0; bottom: 6px; border-top: 0; border-left: 2px dashed color-mix(in srgb, var(--qc) 60%, transparent); }
-  .vsm-q::after { left: 16px; right: auto; top: auto; bottom: 0; border: 5px solid transparent; border-top: 6px solid color-mix(in srgb, var(--qc) 60%, transparent); border-bottom: 0; }
+.vsm-q::before { content: ""; position: absolute; left: 8px; right: 14px; top: 50%; border-top: 2px dashed color-mix(in srgb, var(--qc) 55%, transparent); }
+.vsm-q::after { content: ""; position: absolute; right: 6px; top: calc(50% - 5px); border: 6px solid transparent; border-left: 8px solid color-mix(in srgb, var(--qc) 70%, transparent); border-right: 0; }
+.q-pill, .key-pill { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--qb); color: var(--qc); border: 1px solid color-mix(in srgb, var(--qc) 40%, transparent); font: 600 13px var(--mono); white-space: nowrap; box-shadow: 0 0 0 4px var(--surface); }
+.key-pill { padding: 3px 6px; box-shadow: none; }
+.q-pill svg, .key-pill svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.q-word { position: relative; z-index: 1; font-size: 11px; color: var(--faint); background: var(--surface); padding: 0 4px; letter-spacing: .02em; }
+@container (max-width: 560px) {
+  .vsm { flex-direction: column; min-width: 0; }
+  .vsm-stage { flex: 0 0 auto; }
+  .vsm-q { flex: 0 0 auto; min-height: 56px; padding-left: 40px; grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; }
+  .vsm-q::before { left: 24px; right: auto; top: 0; bottom: 8px; border-top: 0; border-left: 2px dashed color-mix(in srgb, var(--qc) 55%, transparent); }
+  .vsm-q::after { left: 19px; right: auto; top: auto; bottom: 0; border: 6px solid transparent; border-top: 8px solid color-mix(in srgb, var(--qc) 70%, transparent); border-bottom: 0; }
   .q-word { background: none; padding: 0; }
 }
 .vsm-key { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 12.5px; color: var(--muted); margin: 2px 0 12px; }
@@ -430,7 +470,7 @@ blockquote.said { margin: 0; border-left: 3px solid var(--accent); padding: 4px 
 .options li.chosen { border-color: var(--accent); background: var(--accent-soft); }
 .options li.chosen::before { content: "Chosen · "; font-weight: 600; color: var(--accent); }
 .row.clickable { cursor: pointer; } .row.clickable:hover { border-color: var(--connector); }
-.row .row-meta { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; }
+.row .row-meta { grid-column: -2; display: flex; flex-wrap: wrap; gap: 6px; }
 .rtable { width: 100%; border-collapse: collapse; font-size: 13px; }
 .rtable th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); padding: 6px 8px; }
 .rtable td { border-top: 1px solid var(--line); padding: 8px; vertical-align: top; }
@@ -831,7 +871,7 @@ const evidenceLine = id => {
   if (x.section === 'feedback') return `- The person said (${it.session?.tool || 'agent session'}, ${when(it.at)}): "${clip(it.quote, 400)}"${it.why ? ` Verdict: ${VERDICTS[it.verdict] || it.verdict}, because ${it.why}` : ''}`;
   if (x.section === 'trust') return `- ${it.title}: ${it.happened}${it.feedback?.length ? ` (${plural(it.feedback.length, 'correction')})` : ''}`;
   if (x.section === 'nuance') return `- A nuance point: ${it.title}. Where: ${it.where}. The agent chose: ${it.chose}.`;
-  if (x.section === 'verification') return `- Verification: ${it.feature}: ${it.detail}`;
+  if (x.section === 'verification') return `- Verification, ${it.feature}: ${it.found}`;
   if (x.section === 'rules') return `- ${it.target}: ${it.change}`;
   return `- ${id}`;
 };
@@ -859,11 +899,28 @@ function nuanceBlock(it, n) {
   if (m.mark === 'remove') out.push('', `The person wants the nuance removed, so the next agent has no judgment call to make here. What to do: ${it.removeBy || 'make one option the only supported way, at the highest layer of the trust pyramid that works (an API that leaves one way, then a type, then a lint whose error names the fix), and migrate existing code to it.'}`);
   return out.join('\n');
 }
+const VKIND = { drift: ['changed', 'Drifted'], missing: ['removed', 'Missing journey'], fixed: ['new', 'Fixed'], added: ['new', 'Added'] };
+const RKIND = { rule: 'Rule', skill: 'Skill', agents: 'AGENTS.md' };
+function updateBlock(u, n) {
+  const v = D.verification || {};
+  const out = [`${n ? `${n}. ` : ''}Verification update: ${u.feature} (${(VKIND[u.kind] || [, u.kind])[1]}) in ${v.skill || 'the verification skill'}`, `What happened: ${u.found}`];
+  if (u.from?.length) out.push('', 'Evidence:', ...u.from.map(evidenceLine));
+  out.push('', u.status === 'done' ? `Already changed${v.pr ? ` in ${v.pr.url}` : ''}: ${u.change} What to do: check that change still holds, and make it only if it is missing.` : `What to do: ${u.change} Prove it by running the journey against the app, as the verification skill says, and keep the correction in the skill's own pull request.`);
+  return out.join('\n');
+}
+function editBlock(e, n) {
+  const out = [`${n ? `${n}. ` : ''}${RKIND[e.kind] || e.kind} edit: ${e.target}`, `What to do: ${e.change}`];
+  if (e.why) out.push(`Why: ${e.why}`);
+  if (e.from?.length) out.push('', 'Evidence:', ...e.from.map(evidenceLine));
+  return out.join('\n');
+}
+function itemBlock(id, n) { const x = ITEMS.get(id); return x.section === 'verification' ? updateBlock(x.it, n) : editBlock(x.it, n); }
 function singlePrompt(text) { return [PROMPT_HEAD(), '', text, '', PROMPT_TAIL].join('\n'); }
-function combinedPrompt(findings, nuance) {
+function combinedPrompt(findings, nuance, items = []) {
   const parts = [PROMPT_HEAD().replace('asks for the change below', 'asks for the changes below. Treat each one separately'), ''];
   let n = 0;
   findings.forEach(f => { parts.push(findingBlock(f, ++n), ''); });
+  items.forEach(id => { parts.push(itemBlock(id, ++n), ''); });
   nuance.forEach(it => { parts.push(nuanceBlock(it, ++n), ''); });
   parts.push(PROMPT_TAIL);
   return parts.join('\n');
@@ -929,7 +986,6 @@ function dgPanel(title, flow, caption) {
 }
 
 /* Overview: every finding in one table, with a combined handoff for the ticked ones. */
-let filter = 'all';
 const picked = new Set();
 const sortedFindings = () => [...(D.findings || [])].sort((a, b) => SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity) || SECTIONS.findIndex(s => s.id === a.section) - SECTIONS.findIndex(s => s.id === b.section));
 function layerCounts() {
@@ -937,9 +993,45 @@ function layerCounts() {
   (D.findings || []).forEach(f => { if (f.layer) c[f.layer] = (c[f.layer] || 0) + 1; });
   return c;
 }
-function findingRows() {
-  const rows = sortedFindings().filter(f => filter === 'all' || f.section === filter);
-  if (!rows.length) return '<tr><td colspan="5" class="empty">No findings here.</td></tr>';
+/* The table sorts and filters like 5k-code-review's: click a column's name to sort by it (ascending, then
+   descending, then the table's own order), and its funnel to filter by it. */
+const ft = { q: '', sev: 'all', section: 'all', layer: 'all', sort: null, open: null };
+const FT_COLS = {
+  sev: { label: 'Severity', key: f => SEVERITY.indexOf(f.severity), field: 'sev', value: f => f.severity, word: v => SEV_WORD[v] || v, order: SEVERITY },
+  title: { label: 'Finding', key: f => String(f.title || '').toLowerCase() },
+  section: { label: 'From', key: f => SECTIONS.findIndex(s => s.id === f.section), field: 'section', value: f => f.section, word: sectionLabel, order: SECTIONS.map(s => s.id) },
+  layer: { label: 'Layer', key: f => f.layer ? LAYERS.findIndex(l => l.key === f.layer) : 99, field: 'layer', value: f => f.layer || 'none', word: v => v === 'none' ? 'No layer' : layerTitle(v), order: [...LAYERS.map(l => l.key), 'none'] },
+};
+const ftMatch = (f, skip) => Object.values(FT_COLS).every(c => !c.field || c.field === skip || ft[c.field] === 'all' || c.value(f) === ft[c.field])
+  && (!ft.q || [f.title, f.summary, f.fix, f.handoff].join(' ').toLowerCase().includes(ft.q.toLowerCase()));
+function shownFindings() {
+  const rows = sortedFindings().filter(f => ftMatch(f));
+  if (!ft.sort) return rows;
+  const key = FT_COLS[ft.sort.col].key, sign = ft.sort.dir === 'desc' ? -1 : 1;
+  return rows.map((f, i) => [key(f), i, f]).sort((a, b) => a[0] < b[0] ? -sign : a[0] > b[0] ? sign : a[1] - b[1]).map(x => x[2]);
+}
+const SORT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
+const FUNNEL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg>';
+function ftHead(col) {
+  const c = FT_COLS[col], on = ft.sort?.col === col;
+  const sort = `<button type="button" class="hsort${on ? ` on ${ft.sort.dir}` : ''}" data-ft-sort="${col}" title="Sort by ${esc(c.label.toLowerCase())}">${esc(c.label)}${SORT_SVG}</button>`;
+  const aria = on ? ` aria-sort="${ft.sort.dir === 'asc' ? 'ascending' : 'descending'}"` : '';
+  if (!c.field) return `<th class="hcol"${aria}><div class="hcell">${sort}</div></th>`;
+  const pool = sortedFindings().filter(f => ftMatch(f, c.field));
+  const values = c.order.filter(v => pool.some(f => c.value(f) === v));
+  const opts = [['all', 'All', pool.length], ...values.map(v => [v, c.word(v), pool.filter(f => c.value(f) === v).length])];
+  const open = ft.open === col, filtered = ft[c.field] !== 'all';
+  return `<th class="hcol"${aria}><div class="hcell">${sort}<button type="button" class="hfunnel${filtered ? ' on' : ''}" data-ft-open="${col}" aria-haspopup="listbox" aria-expanded="${open}" aria-label="Filter by ${esc(c.label.toLowerCase())}${filtered ? ' (filtered)' : ''}" title="Filter by ${esc(c.label.toLowerCase())}">${FUNNEL_SVG}</button>
+    ${open ? `<div class="fpop" role="listbox" aria-label="Filter by ${esc(c.label.toLowerCase())}">${opts.map(([v, label, n]) => `<button type="button" class="fopt" role="option" aria-selected="${ft[c.field] === v}" data-ft-field="${c.field}" data-ft-value="${esc(v)}">${ft[c.field] === v ? CHECK : '<span class="check"></span>'}<span class="fname">${esc(label)}</span><span class="fcount">${n}</span></button>`).join('')}</div>` : ''}</div></th>`;
+}
+function findingTable() {
+  const rows = shownFindings();
+  return `<thead><tr><th class="pick"><input type="checkbox" data-pick-all ${rows.length && rows.every(f => picked.has(f.id)) ? 'checked' : ''} aria-label="Select every finding shown"></th>${['sev', 'title', 'section', 'layer'].map(ftHead).join('')}</tr></thead><tbody>${findingRows(rows)}</tbody>`;
+}
+function redrawTable() { const t = $('.ftable'); if (t) t.innerHTML = findingTable(); const n = $('[data-ft-count]'); if (n) n.textContent = ftCount(); }
+const ftCount = () => { const n = shownFindings().length, all = (D.findings || []).length; return n === all ? plural(all, 'finding') : `${n} of ${plural(all, 'finding')}`; };
+function findingRows(rows = shownFindings()) {
+  if (!rows.length) return '<tr><td colspan="5" class="empty">No findings match. <button type="button" class="link-btn" data-ft-reset>Show all</button></td></tr>';
   return rows.map(f => `<tr data-finding="${esc(f.id)}" class="${picked.has(f.id) ? 'picked' : ''}">
       <td class="pick"><input type="checkbox" data-pick="${esc(f.id)}" ${picked.has(f.id) ? 'checked' : ''} aria-label="Add ${esc(f.title)} to the handoff"></td>
       <td>${pill(f.severity, SEV_WORD[f.severity])}</td>
@@ -948,23 +1040,25 @@ function findingRows() {
       <td>${f.layer ? pill('layer', layerTitle(f.layer)) : ''}</td></tr>`).join('');
 }
 function markedNuance() { return (D.nuance?.items || []).filter(it => ['wrong', 'remove'].includes(marks[it.id]?.mark)); }
+const pickedOf = section => [...picked].filter(id => ITEMS.get(id)?.section === section);
 function drawPickBar() {
-  const holder = $('#pickBar'), n = picked.size, m = markedNuance().length;
-  if ((!n && !m) || !['overview', 'nuance'].includes(currentSection())) { holder.innerHTML = ''; return; }
-  holder.innerHTML = `<div class="pick-bar"><span>${[n ? plural(n, 'finding') : '', m ? plural(m, 'marked nuance point') : ''].filter(Boolean).join(' and ')}</span>${n ? '<button type="button" class="tool-btn" data-pick-clear>Clear</button>' : ''}<button type="button" class="tool-btn primary" data-pick-handoff>Prepare handoff</button></div>`;
+  const holder = $('#pickBar'), f = sortedFindings().filter(x => picked.has(x.id)).length, u = pickedOf('verification').length, r = pickedOf('rules').length, m = markedNuance().length;
+  if ((!f && !u && !r && !m) || !['overview', 'nuance', 'verification', 'rules'].includes(currentSection())) { holder.innerHTML = ''; return; }
+  const what = [f && plural(f, 'finding'), u && plural(u, 'verification update'), r && plural(r, 'rule or skill edit', 'rule or skill edits'), m && plural(m, 'marked nuance point')].filter(Boolean);
+  holder.innerHTML = `<div class="pick-bar"><span>${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what.at(-1) : what[0]}</span>${picked.size ? '<button type="button" class="tool-btn" data-pick-clear>Clear</button>' : ''}<button type="button" class="tool-btn primary" data-pick-handoff>Prepare handoff</button></div>`;
 }
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-pick-clear]')) { picked.clear(); if (currentSection() === 'overview') views.overview(); drawPickBar(); return; }
+  if (e.target.closest('[data-pick-clear]')) { picked.clear(); const sec = currentSection(); if (['overview', 'verification', 'rules'].includes(sec)) views[sec](); drawPickBar(); return; }
   if (e.target.closest('[data-pick-handoff]')) { openHandoff(); }
 });
 function openHandoff() {
   const fs = sortedFindings().filter(f => picked.has(f.id));
-  const text = combinedPrompt(fs, markedNuance());
+  const text = combinedPrompt(fs, markedNuance(), [...pickedOf('verification'), ...pickedOf('rules')]);
   const scrim = document.createElement('div');
   scrim.className = 'sscrim';
   scrim.innerHTML = `<div class="hand-win" role="dialog" aria-modal="true" aria-labelledby="handTitle">
       <h2 id="handTitle">Handoff for an implementing agent</h2>
-      <p>Edit it if you like, then paste it into the agent that will make the changes. It covers the ticked findings and the nuance points you marked wrong or asked to remove.</p>
+      <p>Edit it if you like, then paste it into the agent that will make the changes. It covers what you ticked, and the nuance points you marked wrong or asked to remove.</p>
       <textarea spellcheck="false" aria-label="Handoff prompt">${esc(text)}</textarea>
       <div class="hand-foot"><span class="hint" data-msg></span><button type="button" class="tool-btn" data-close>Close</button><button type="button" class="tool-btn primary" data-copy-hand>Copy prompt</button></div></div>`;
   document.body.append(scrim);
@@ -977,10 +1071,19 @@ function openHandoff() {
   $('textarea', scrim).focus();
 }
 
+const pickBox = (id, what) => `<span class="row-pick"><input type="checkbox" data-pick-row="${esc(id)}" ${picked.has(id) ? 'checked' : ''} aria-label="Add ${esc(what)} to the handoff"></span>`;
+const pickAll = (section, ids, label) => `<label class="pick-all"><input type="checkbox" data-pick-section="${esc(section)}" data-ids="${esc(ids.join(' '))}" ${ids.length && ids.every(id => picked.has(id)) ? 'checked' : ''}>${esc(label)}</label>`;
+document.addEventListener('click', e => {
+  const box = e.target.closest('[data-pick-row]');
+  if (box) { e.stopPropagation(); box.checked ? picked.add(box.dataset.pickRow) : picked.delete(box.dataset.pickRow); box.closest('.row').classList.toggle('picked', box.checked); const all = $('[data-pick-section]'); if (all) all.checked = all.dataset.ids.split(' ').every(id => picked.has(id)); drawPickBar(); return; }
+  if (e.target.closest('.row-pick')) { e.stopPropagation(); return; }
+  const sec = e.target.closest('[data-pick-section]');
+  if (sec) { sec.dataset.ids.split(' ').forEach(id => sec.checked ? picked.add(id) : picked.delete(id)); views[currentSection()](); drawPickBar(); }
+}, true);
+
 const views = {
   overview() {
     const o = D.overview || {}, c = D.bottleneck?.constraint, counts = layerCounts();
-    const secs = SECTIONS.filter(s => s.id !== 'overview' && (D.findings || []).some(f => f.section === s.id));
     $('#main').innerHTML = `<div class="doc"><div class="doc-inner">
       <div style="display:grid;gap:10px">
         <h1>${md(o.headline || 'Retro')}</h1>
@@ -994,8 +1097,8 @@ const views = {
       </div>
       <section><h2>Findings</h2>
         <div style="display:grid;gap:10px">
-          <div class="filters" role="group" aria-label="Show findings from"><button type="button" data-filter="all" aria-pressed="${filter === 'all'}">All<span class="n">${(D.findings || []).length}</span></button>${secs.map(s => `<button type="button" data-filter="${s.id}" aria-pressed="${filter === s.id}">${esc(s.label)}<span class="n">${D.findings.filter(f => f.section === s.id).length}</span></button>`).join('')}</div>
-          <div class="ftable-wrap"><table class="ftable"><thead><tr><th class="pick"><input type="checkbox" data-pick-all aria-label="Select every finding shown"></th><th>Severity</th><th>Finding</th><th>From</th><th>Layer</th></tr></thead><tbody>${findingRows()}</tbody></table></div>
+          <div class="ft-bar"><input type="search" class="ft-search" data-ft-search placeholder="Search findings" value="${esc(ft.q)}" aria-label="Search findings"><span class="hint" data-ft-count>${ftCount()}</span></div>
+          <div class="ftable-wrap"><table class="ftable">${findingTable()}</table></div>
           <p class="hint">Tick findings and choose Prepare handoff for one prompt that covers them all, or open a finding for its own.</p>
         </div>
       </section>
@@ -1016,10 +1119,9 @@ const views = {
       const qLabel = `${hrs(w)} waiting before or during ${s.label}, ${{ green: `under ${hrs(th.yellow)}`, yellow: `between ${hrs(th.yellow)} and ${hrs(th.red)}`, red: `over ${hrs(th.red)}` }[q]}`;
       const queue = `<div class="vsm-q ${q}" title="${esc(qLabel)}" aria-label="${esc(qLabel)}"><span class="q-pill">${CLOCK}${w ? hrs(w) : '0'}</span><span class="q-word">waiting</span></div>`;
       return `${queue}<div class="vsm-stage${c.stage === s.id ? ' drum' : ''}${empty ? ' empty' : ''}" style="--sc:var(--s-${s.id})">
-          ${c.stage === s.id ? `<span class="vsm-drum">${DRUM}Constraint</span>` : ''}
-          <div class="vsm-head"><span class="vsm-name">${esc(s.label)}</span><span class="vsm-touch">${empty ? 'skipped' : `<b>${hrs(t)}</b> working`}</span></div>
-          ${t ? `<div class="vsm-head"><span class="vsm-bar"><i class="a" style="width:${(100 * (+s.agentHours || 0)) / t}%"></i><i class="h" style="width:${(100 * (+s.humanHours || 0)) / t}%"></i></span><span class="vsm-split"><span>Agent ${hrs(s.agentHours)}</span><span>You ${hrs(s.humanHours)}</span></span></div>` : ''}
-          ${s.estimated ? '<span class="hint">Estimated</span>' : ''}
+          <div class="vsm-top">${c.stage === s.id ? `<span class="vsm-drum">${DRUM}Constraint</span>` : ''}<span class="vsm-name">${esc(s.label)}</span><span class="vsm-touch">${empty ? 'skipped' : `<b>${hrs(t)}</b>working`}</span></div>
+          <div class="vsm-body">${t ? `<span class="vsm-bar"><i class="a" style="width:${(100 * (+s.agentHours || 0)) / t}%"></i><i class="h" style="width:${(100 * (+s.humanHours || 0)) / t}%"></i></span><span class="vsm-split"><span>Agent <b>${hrs(s.agentHours)}</b></span><span>You <b>${hrs(s.humanHours)}</b></span></span>` : ''}
+          ${s.estimated ? '<span class="hint">Estimated from when the idea first appeared</span>' : ''}</div>
         </div>`;
     }).join('');
     const key = `<div class="vsm-key">
@@ -1043,7 +1145,7 @@ const views = {
       <div style="display:grid;gap:8px"><h1>Bottleneck</h1>${b.summary ? `<p class="sub">${md(b.summary)}</p>` : ''}</div>
       <section><h2>Value stream, idea to merged</h2>
         ${key}<div class="vsm-wrap"><div class="vsm">${vsm}</div></div>
-        <p class="hint">Read left to right, from idea to merged. A wait sits before the stage it held up; Build's waits happen inside it, while the agent waited on an answer from you. Set the thresholds as <code>wait_thresholds</code> in the retro's settings.</p>
+        <p class="hint">Read left to right, from idea to merged, and scroll sideways for the rest. A wait sits before the stage it held up; Build's waits happen inside it, while the agent waited on an answer from you. Set the thresholds as <code>wait_thresholds</code> in the retro's settings.</p>
       </section>
       <section class="leadtime"><h2>Lead time</h2>
         <div class="legend"><span><span class="stripe-key solid"></span>Solid: working</span><span><span class="stripe-key striped"></span>Striped: waiting</span><span>Color is the stage, in order from Shape to Merge</span></div>
@@ -1067,6 +1169,9 @@ const views = {
         <p class="hint">Goldratt's five focusing steps: find the constraint, get the most from it before adding anything, pace everything else to it, then add capacity, and look for the next one.</p>
       </section>` : ''}
     </div></div>`;
+    /* Fade the edge the value stream continues past, so it reads as scrollable. */
+    const wrap = $('.vsm-wrap'), edges = () => { wrap.classList.toggle('more-l', wrap.scrollLeft > 2); wrap.classList.toggle('more-r', wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 2); };
+    wrap.addEventListener('scroll', edges, { passive: true }); new ResizeObserver(edges).observe(wrap); edges();
   },
 
   feedback() {
@@ -1100,21 +1205,23 @@ const views = {
   },
 
   verification() {
-    const v = D.verification;
-    const KIND = { drift: ['changed', 'Drifted'], missing: ['removed', 'Missing journey'], fixed: ['new', 'Fixed'], added: ['new', 'Added'] };
+    const v = D.verification, ups = v.updates || [];
+    const todo = ups.filter(u => u.status !== 'done');
     $('#main').innerHTML = `<div class="doc"><div class="doc-inner">
       <div style="display:grid;gap:8px"><h1>Verification updates</h1>${v.summary ? `<p class="sub">${md(v.summary)}</p>` : ''}</div>
       ${v.skill ? `<div class="callout"><b>${esc(v.skill)}</b> · ${v.ran ? 'maintain-verification-skill ran over it' : 'maintain-verification-skill did not run'}${v.ranNote ? `. ${md(v.ranNote)}` : ''}${v.pr ? ` · <a href="${esc(v.pr.url)}" target="_blank" rel="noopener noreferrer">${esc(v.pr.title || 'Its pull request')} ↗</a>` : ''}</div>` : ''}
-      <section><h2>Updates</h2><div class="rows">${(v.updates || []).map(u => `<div class="row clickable" data-go="${esc(u.id)}" tabindex="0" role="button"><span>${pill(...(KIND[u.kind] || ['context', u.kind]))}</span><span class="row-title">${md(u.feature)}</span><span class="row-detail">${md(u.detail)}</span>${u.from?.length ? `<span class="row-meta">${u.from.map(id => `<span class="chip">${esc(clip(itemTitle(id), 50))}</span>`).join('')}</span>` : ''}</div>`).join('') || '<p class="sub">No updates.</p>'}</div></section>
+      <section><div class="sec-head"><h2>Updates</h2>${ups.length ? pickAll('verification', ups.map(u => u.id), 'Select all') : ''}</div>
+        <p class="hint" style="margin:4px 0 10px">${todo.length ? `${plural(todo.length, 'update')} still to make. ` : ''}Tick updates to hand them to an agent in one prompt.</p>
+        <div class="rows pickable">${ups.map(u => `<div class="row clickable${picked.has(u.id) ? ' picked' : ''}" data-go="${esc(u.id)}" tabindex="0" role="button">${pickBox(u.id, u.feature)}<span>${pill(...(VKIND[u.kind] || ['context', u.kind]))}</span><span class="row-head"><span class="row-title">${md(u.feature)}</span><span class="row-state${u.status === 'done' ? '' : ' todo'}">${u.status === 'done' ? `Updated${v.pr ? ` in ${esc(v.pr.title ? (v.pr.url.match(/\/pull\/(\d+)/) || [])[1] ? '#' + v.pr.url.match(/\/pull\/(\d+)/)[1] : 'its pull request' : 'its pull request')}` : ''}` : 'Still to do'}</span></span>
+          <span class="row-facts"><span><b>What happened</b>${md(u.found)}</span><span><b>${u.status === 'done' ? 'What changed' : 'What to change'}</b>${md(u.change)}</span></span>${u.from?.length ? `<span class="row-meta">${u.from.map(id => `<span class="chip">${esc(clip(itemTitle(id), 50))}</span>`).join('')}</span>` : ''}</div>`).join('') || '<p class="sub">No updates.</p>'}</div></section>
     </div></div>`;
   },
 
   rules() {
     const r = D.rules;
-    const KIND = { rule: 'Rule', skill: 'Skill', agents: 'AGENTS.md' };
     $('#main').innerHTML = `<div class="doc"><div class="doc-inner">
       <div style="display:grid;gap:8px"><h1>Rules and skills</h1>${r.summary ? `<p class="sub">${md(r.summary)}</p>` : ''}</div>
-      ${r.edits?.length ? `<section><h2>Proposed edits</h2><div class="rows">${r.edits.map(e => `<div class="row clickable" data-go="${esc(e.id)}" tabindex="0" role="button"><span>${pill('layer', KIND[e.kind] || e.kind)}</span><span class="row-title"><code>${esc(e.target)}</code></span><span class="row-detail">${md(e.change)}</span></div>`).join('')}</div></section>` : ''}
+      ${r.edits?.length ? `<section><div class="sec-head"><h2>Proposed edits</h2>${pickAll('rules', r.edits.map(e => e.id), 'Select all')}</div><p class="hint" style="margin:4px 0 10px">Tick edits to hand them to an agent in one prompt.</p><div class="rows pickable">${r.edits.map(e => `<div class="row clickable${picked.has(e.id) ? ' picked' : ''}" data-go="${esc(e.id)}" tabindex="0" role="button">${pickBox(e.id, e.target)}<span>${pill('layer', RKIND[e.kind] || e.kind)}</span><span class="row-title"><code>${esc(e.target)}</code></span><span class="row-detail">${md(e.change)}</span></div>`).join('')}</div></section>` : ''}
       ${r.table?.length ? `<section><h2>What enforces each rule</h2><p class="sub" style="margin-bottom:10px">Prose alone fails silently when an agent skips it. A rule nothing enforces is a candidate for a higher layer of the pyramid.</p><div class="ftable-wrap"><table class="rtable"><thead><tr><th>Rule</th><th>Enforced by</th><th></th></tr></thead><tbody>${r.table.map(t => `<tr><td>${md(t.rule)}</td><td>${md(t.enforcedBy || 'Nothing')}</td><td>${pill(t.status === 'enforced' ? 'enforced' : 'unenforced', t.status === 'enforced' ? 'Enforced' : 'Prose only')}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
     </div></div>`;
   },
@@ -1183,11 +1290,11 @@ const OPEN = {
   },
   verification(id) {
     const it = ITEMS.get(id)?.it; if (!it) return;
-    openWindow({ id, title: it.feature, kind: 'Verification update', body: `<p class="lead">${md(it.detail)}</p>${it.from?.length ? `<section><h3>Comes from</h3>${goChips(it.from)}</section>` : ''}${relatedFindings(id)}` });
+    openWindow({ id, title: it.feature, kind: 'Verification update', body: `<div class="fact"><b>What happened</b>${md(it.found)}</div><div class="fact"><b>${it.status === 'done' ? 'What changed' : 'What to change'}</b>${md(it.change)}</div>${handoffBox('ver-' + id, singlePrompt(updateBlock(it)), 'update')}${it.from?.length ? `<section><h3>Comes from</h3>${goChips(it.from)}</section>` : ''}${relatedFindings(id)}` });
   },
   rules(id) {
     const it = ITEMS.get(id)?.it; if (!it) return;
-    openWindow({ id, title: it.target, kind: { rule: 'Rule', skill: 'Skill', agents: 'AGENTS.md' }[it.kind] || it.kind, body: `<p class="lead">${md(it.change)}</p>${it.why ? `<div class="fact"><b>Why</b>${md(it.why)}</div>` : ''}${it.from?.length ? `<section><h3>Comes from</h3>${goChips(it.from)}</section>` : ''}${relatedFindings(id)}` });
+    openWindow({ id, title: it.target, kind: RKIND[it.kind] || it.kind, body: `<p class="lead">${md(it.change)}</p>${it.why ? `<div class="fact"><b>Why</b>${md(it.why)}</div>` : ''}${handoffBox('rule-' + id, singlePrompt(editBlock(it)), 'edit')}${it.from?.length ? `<section><h3>Comes from</h3>${goChips(it.from)}</section>` : ''}${relatedFindings(id)}` });
   },
   bottleneck() { $('.vsm-stage.drum')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); },
 };
@@ -1199,13 +1306,21 @@ function nuanceHand(it) {
 }
 
 /* Overview's table: tick, filter, open. */
+document.addEventListener('input', e => { if (e.target.matches('[data-ft-search]')) { ft.q = e.target.value; redrawTable(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ft.open) { const col = ft.open; ft.open = null; redrawTable(); $(`[data-ft-open="${col}"]`)?.focus(); e.stopPropagation(); } }, true);
 document.addEventListener('click', e => {
   const fo = e.target.closest('[data-finding-open]');
   if (fo) { const f = (D.findings || []).find(x => x.id === fo.dataset.findingOpen); if (f) openFinding(f); return; }
-  const fb = e.target.closest('[data-filter]');
-  if (fb) { filter = fb.dataset.filter; views.overview(); return; }
+  const so = e.target.closest('[data-ft-sort]');
+  if (so) { const col = so.dataset.ftSort, s = ft.sort; ft.sort = s?.col !== col ? { col, dir: 'asc' } : s.dir === 'asc' ? { col, dir: 'desc' } : null; ft.open = null; redrawTable(); $(`[data-ft-sort="${col}"]`)?.focus(); return; }
+  const fo2 = e.target.closest('[data-ft-open]');
+  if (fo2) { ft.open = ft.open === fo2.dataset.ftOpen ? null : fo2.dataset.ftOpen; redrawTable(); $('.fpop .fopt[aria-selected="true"]')?.focus(); return; }
+  const fv = e.target.closest('[data-ft-value]');
+  if (fv) { const col = ft.open; ft[fv.dataset.ftField] = fv.dataset.ftValue; ft.open = null; redrawTable(); $(`[data-ft-open="${col}"]`)?.focus(); return; }
+  if (e.target.closest('[data-ft-reset]')) { Object.assign(ft, { q: '', sev: 'all', section: 'all', layer: 'all', open: null }); const q = $('[data-ft-search]'); if (q) q.value = ''; redrawTable(); return; }
+  if (ft.open && !e.target.closest('.fpop')) { ft.open = null; redrawTable(); }
   const all = e.target.closest('[data-pick-all]');
-  if (all) { const shown = sortedFindings().filter(f => filter === 'all' || f.section === filter).map(f => f.id); const on = all.checked; shown.forEach(id => on ? picked.add(id) : picked.delete(id)); $('.ftable tbody').innerHTML = findingRows(); drawPickBar(); return; }
+  if (all) { const shown = shownFindings().map(f => f.id); const on = all.checked; shown.forEach(id => on ? picked.add(id) : picked.delete(id)); redrawTable(); drawPickBar(); return; }
   const pk = e.target.closest('[data-pick]');
   if (pk) { pk.checked ? picked.add(pk.dataset.pick) : picked.delete(pk.dataset.pick); pk.closest('tr').classList.toggle('picked', pk.checked); drawPickBar(); return; }
   const row = e.target.closest('tr[data-finding]');

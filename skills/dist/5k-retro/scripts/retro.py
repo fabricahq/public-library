@@ -490,6 +490,9 @@ def verify_snapshot(d):
         check(p, it.get('chose'), f'nuance {it.get("id")}: say what the agent chose')
     for it in (d.get('verification') or {}).get('updates') or []:
         item('verification', it, 'verification update')
+        for k in ('feature', 'found', 'change'):
+            check(p, it.get(k), f'verification {it.get("id")}: {k} is missing')
+        check(p, it.get('status') in ('done', 'todo'), f'verification {it.get("id")}: status {it.get("status")!r} must be done or todo')
     for it in (d.get('rules') or {}).get('edits') or []:
         item('rules', it, 'rule or skill edit')
     for it in (d.get('sinceLast') or {}).get('classes') or []:

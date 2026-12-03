@@ -618,16 +618,20 @@
         "id": "V1",
         "kind": "missing",
         "feature": "Installment schedule",
-        "detail": "No journey opens an invoice with installments. Your correction FB6 is the evidence.",
         "from": [
           "FB6"
-        ]
+        ],
+        "found": "No journey opens an invoice with installments, so nothing checked the schedule's due dates. Your correction FB6 caught the second due date a month off by hand.",
+        "change": "Add an installment-schedule journey to verify-billing's feature map: open an invoice split three ways and check every due date and amount on the page.",
+        "status": "todo"
       },
       {
         "id": "V2",
         "kind": "drift",
         "feature": "Refunds",
-        "detail": "The refund button moved into the invoice's ⋯ menu; the journey still looked for it in the toolbar. Corrected in #219."
+        "found": "The refund button moved into the invoice's ⋯ menu; the journey still looked for it in the toolbar, so it failed before reaching the refund.",
+        "change": "The journey now opens the ⋯ menu before choosing Refund, and checks the refunded amount on the invoice.",
+        "status": "done"
       }
     ]
   },
