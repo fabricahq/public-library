@@ -7,6 +7,9 @@ license:
   notices:
     - NOTICE.md
 sources:
+  mattpocock:
+    repository: https://github.com/mattpocock/skills.git
+    ref: fe3b143d813e0d9f0b22531e4e4c5f239745d643
   dzhng:
     repository: https://github.com/dzhng/skills.git
     ref: dc8f546c3adaa615ab86e8328449ae6efe23aca4
@@ -19,9 +22,14 @@ skills:
     - skills/5k-build
     - pstack:skills/correct
     - skills/5k-grill-me
+    - mattpocock:skills/engineering/to-spec
+    - mattpocock:skills/engineering/to-tickets
     - skills/create-verification-skill
     - skills/maintain-verification-skill
     - skills/ratchet-files
+  aliases:
+    mattpocock:skills/engineering/to-spec: 5k-to-spec
+    mattpocock:skills/engineering/to-tickets: 5k-to-issues
   forks:
     skills/5k-build:
       from: pstack:skills/poteto-mode

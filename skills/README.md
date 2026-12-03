@@ -29,6 +29,8 @@ Projects that use the library install these from their own repositories.
 
 | Skill | Level | Origin |
 | --- | --- | --- |
+| 5k-to-spec (mattpocock:skills/engineering/to-spec) | recommended | curated from mattpocock |
+| 5k-to-issues (mattpocock:skills/engineering/to-tickets) | recommended | curated from mattpocock |
 | pstack:skills/correct | recommended | curated from pstack |
 | pstack:skills/principle-attack-the-premise | dependency | curated from pstack |
 | pstack:skills/principle-build-the-lever | dependency | curated from pstack |

@@ -19,6 +19,7 @@ Directing an agent step by step keeps you at ground level, and letting it run un
 ## The skills
 
 - **5k-grill-me** settles a design with you, one question at a time, on a local canvas.
+- **5k-to-spec** and **5k-to-issues** turn the settled design into a spec and tickets on your tracker. They're Matt Pocock's `to-spec` and `to-tickets` under 5k names.
 - **5k-build** builds the planned slice while you're away and proves it works on the running app.
 - **5k-code-review** reviews the change with nine focused reviewers and hands back one verified, ranked list.
 - **5k-pr-review** shows the pull request's shape, its schema, entities, and decisions, before its lines.
