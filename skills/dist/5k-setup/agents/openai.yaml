@@ -1,0 +1,5 @@
+interface:
+  display_name: "5K Setup"
+  short_description: "Configure a repo for the 5k planning skills"
+policy:
+  allow_implicit_invocation: false

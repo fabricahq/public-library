@@ -187,7 +187,7 @@ The 5k skills' pages (`5k-pr-review`, `5k-code-review` and `5k-grill-me`) each e
 
 ## Matt Pocock's skills
 
-The library curates two skills from [Matt Pocock's skills](https://github.com/mattpocock/skills) at commit `fe3b143d813e0d9f0b22531e4e4c5f239745d643` and publishes them under 5k names: [to-spec](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/skills/engineering/to-spec/SKILL.md) as `5k-to-spec`, and [to-tickets](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/skills/engineering/to-tickets/SKILL.md) as `5k-to-issues`. Projects fetch them from that repository unchanged, so they are not part of this library and its MIT declaration does not cover them. Matt Pocock's [MIT license](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/LICENSE) covers them; it keeps the notice at the repository root rather than in each skill folder, so it is reproduced unchanged below.
+Three of the library's skills fork [Matt Pocock's skills](https://github.com/mattpocock/skills) at commit `fe3b143d813e0d9f0b22531e4e4c5f239745d643`: `5k-to-spec` forks `to-spec`, `5k-to-issues` forks `to-tickets`, and `5k-setup` forks `setup-matt-pocock-skills`, including its tracker, label, and domain-doc templates. The forks change only the skills' names and how they refer to each other. Matt Pocock's [MIT license](https://github.com/mattpocock/skills/blob/fe3b143d813e0d9f0b22531e4e4c5f239745d643/LICENSE) covers the material they copy; his repository keeps the notice at its root rather than in each skill folder, so it is reproduced unchanged below.
 
 MIT License
 
