@@ -24,6 +24,8 @@ skills:
     - skills/5k-grill-me
     - skills/5k-to-spec
     - skills/5k-to-issues
+    - skills/5k-code-review
+    - skills/5k-pr-review
     - skills/create-verification-skill
     - skills/maintain-verification-skill
     - skills/ratchet-files
