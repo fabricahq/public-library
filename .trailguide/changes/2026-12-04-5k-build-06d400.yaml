@@ -1,0 +1,3 @@
+summary: Run the checks that cover a change before each push, and push fixes together, so CI confirms the work instead of finding its problems one push at a time.
+skills:
+  skills/5k-build: minor
