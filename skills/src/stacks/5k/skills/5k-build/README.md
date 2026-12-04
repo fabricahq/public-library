@@ -1,4 +1,4 @@
-# 5k Build
+# 5k-build
 
 Hand an agent one planned slice of work, such as a feature, an improvement, or a bug fix, and come back to a result you can check. `5k-build` follows the Build stage of [the Fabrica book](https://fabricahq.com/book).
 
