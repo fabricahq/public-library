@@ -147,7 +147,8 @@ body.can-update .fresh-update { display: inline-block; }
 .copy-col { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--faint); cursor: pointer; opacity: 0; transition: opacity .12s, background .12s, color .12s; align-self: center; }
 .copy-col svg { width: 13px; height: 13px; }
 .col:hover .copy-col, .colrow:hover .copy-col, .win-bar:hover .copy-col, .copy-col:focus-visible, .copy-col.done { opacity: 1; }
-.win-bar .copy-col { opacity: .6; flex: none; }
+.win-bar .copy-col { opacity: .7; flex: none; }
+.win-kind + .copy-col { margin-left: -4px; }
 .copy-col:hover { background: var(--line); color: var(--ink); }
 .copy-col:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .copy-col.done { color: var(--new); }
@@ -283,8 +284,8 @@ pre.code.dup-value { white-space: pre-wrap; overflow-wrap: anywhere; }
 .win-bar { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--code-bg); border-bottom: 1px solid var(--line); cursor: grab; user-select: none; touch-action: none; min-width: 0; }
 .win-bar:active { cursor: grabbing; }
 .win.max .win-bar { cursor: default; }
-.win-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.win-kind { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.win-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 0 auto; max-width: 55%; }
+.win-kind { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .win-actions { display: flex; gap: 2px; margin-left: auto; flex: none; }
 .win-actions button { border: 0; background: none; width: 30px; height: 30px; border-radius: 7px; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
 .win-actions button:hover { background: var(--hover); color: var(--ink); }
@@ -1022,8 +1023,10 @@ function openWindow({ id, title, status, statusWord, kind, file, body, tabs, wid
   const el = document.createElement('section');
   el.className = 'win'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
   const meta = [kind, file].filter(Boolean).join(' · ');
+  copy = copy || copyableName(title);
+  const path = copyablePath(file);
   el.innerHTML = `<header class="win-bar" tabindex="0" title="Drag to move. Double-click to fill the canvas. Arrow keys move it; Shift and arrow keys resize it.">
-      <span class="win-title">${esc(title)}</span>${copy ? copyBtn(copy, 'Copy name') : ''}${pill(status, statusWord)}<span class="win-kind">${esc(meta)}</span>
+      <span class="win-title">${esc(title)}</span>${copy ? copyBtn(copy, 'Copy name') : ''}${pill(status, statusWord)}<span class="win-kind">${esc(meta)}</span>${path ? copyBtn(path, 'Copy path') : ''}
       <div class="win-actions"><button data-act="max" aria-label="Fill the canvas">${WIN_ICONS.max}</button><button data-act="close" aria-label="Close" title="Close (Esc or Option+W)">${WIN_ICONS.close}</button></div></header>
     ${tabs.length > 1 ? `<div class="win-tabs" role="tablist">${tabs.map((t, i) => `<button role="tab" aria-selected="${i === first}" data-tab="${esc(t.id)}">${t.label}</button>`).join('')}</div>` : ''}
     ${tabs.map((t, i) => `<div class="win-body" data-pane="${esc(t.id)}" role="tabpanel"${i !== first ? ' hidden' : ''}><div class="insp-body">${t.html}</div></div>`).join('')}
@@ -1257,6 +1260,13 @@ function resetLayout(key) {
 /* A button that copies a name: a column as table.column, on the board and in a table's window, or a window's own name. */
 const COPY_ICON = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5" stroke="currentColor" stroke-width="1.4"/></svg>';
 const DONE_ICON = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/* A window title is worth copying when it names something in the code: a component, type, table or function,
+   bare or in backticks, rather than a sentence. */
+const copyableName = title => { const t = String(title || '').trim(), m = t.match(/^`([^`]+)`$/), n = m ? m[1] : t;
+  return /^[\w$.*:#<>\[\]\/-]+$/.test(n) && /[A-Za-z_$]/.test(n) ? n : ''; };
+/* A file path, without a trailing line number or the part after a comma. */
+const copyablePath = file => { const f = String(file || '').split(/[,;]| and /)[0].trim().replace(/^`|`$/g, '').replace(/:\d+(-\d+)?$/, '');
+  return /^[\w.@-]+(\/[\w.@$\[\]-]+)+$/.test(f) ? f : ''; };
 const copyBtn = (text, label = 'Copy column name') => `<button type="button" class="copy-col" data-copy="${esc(text)}" data-copy-label="${esc(label)}" aria-label="Copy ${esc(text)}" title="${esc(label)}">${COPY_ICON}</button>`;
 const columnRef = (table, col) => col.split(' / ').map(k => `${table}.${k}`).join(', ');
 async function copyText(text) {
