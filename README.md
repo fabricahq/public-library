@@ -3,7 +3,7 @@
 <p>
   <a href="LICENSE.md"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <a href="https://github.com/fabricahq/trailguide"><img alt="A Trail Guide library" src="https://img.shields.io/badge/Trail%20Guide-library-6f42c1"></a>
-  <img alt="17 groups, 149 rules" src="https://img.shields.io/badge/rules-149-brightgreen">
+  <img alt="17 groups, 155 rules" src="https://img.shields.io/badge/rules-155-brightgreen">
 </p>
 
 Fabrica Public Library is a collection of engineering rules and skills that tell coding agents how to write and review production-grade code. Each rule covers one practice, such as reproducing a bug with a test before fixing it, or narrowing unknown values in TypeScript, with examples of what to do, what to avoid, and what a reviewer should check.
@@ -14,8 +14,8 @@ The rules live in [`rules/`](rules/) and are organized into groups. Practice gro
 
 | Group | Rules | Description |
 | --- | --: | --- |
-| [Testing](rules/practices/testing/) | 8 | Where to spend testing effort, and how to write tests that stay reliable |
-| [Code design](rules/practices/code-design/) | 6 | Designing interfaces, functions, modules, folders, and recorded state so code stays readable and correct |
+| [Testing](rules/practices/testing/) | 12 | Where to spend testing effort, and how to write tests that stay reliable |
+| [Code design](rules/practices/code-design/) | 8 | Designing interfaces, functions, modules, folders, and recorded state so code stays readable and correct |
 | [Concurrency](rules/practices/concurrency/) | 3 | Keeping shared resources usable, rejecting obsolete results, and honoring cancellation throughout blocking operations |
 | [Performance](rules/practices/performance/) | 1 | Making code faster where measurement shows it matters |
 | [READMEs](rules/practices/readmes/) | 5 | Writing READMEs that say what a product does for the reader, get them to a first result, and fit the product's tier |
@@ -32,27 +32,33 @@ The rules live in [`rules/`](rules/) and are organized into groups. Practice gro
 | [Go](rules/techs/go/) | 6 | Writing clear, maintainable Go |
 | [Goose](rules/techs/goose/) | 1 | Organizing SQL migrations managed by goose |
 
-### Browse all 149 rules
+### Browse all 155 rules
 
 <details>
-<summary><strong>Testing</strong> · 8 rules</summary>
+<summary><strong>Testing</strong> · 12 rules</summary>
 
+- [Assert noisy outcomes over many runs](rules/practices/testing/assert-noisy-outcomes-as-distributions.md)
 - [Choose tests by risk and cost](rules/practices/testing/choose-tests-by-risk.md)
 - [Cover empty inputs and boundaries](rules/practices/testing/cover-boundary-cases.md)
+- [Find out why a test fails before changing it](rules/practices/testing/diagnose-failing-tests-before-changing-them.md)
 - [Keep tests independent](rules/practices/testing/keep-tests-independent.md)
+- [Keep tests independent of configuration and tuning values](rules/practices/testing/keep-tests-independent-of-config-and-tuning.md)
 - [Name tests for the behavior and the condition](rules/practices/testing/name-tests-for-behavior-and-condition.md)
 - [Run focused tests while iterating, and the full suite before finishing](rules/practices/testing/run-focused-tests-while-iterating.md)
 - [Test at the lowest layer that proves the behavior](rules/practices/testing/test-at-the-lowest-layer.md)
 - [Reproduce bugs with regression tests](rules/practices/testing/test-bug-fixes-before-fixing.md)
+- [Run tests without disturbing the person's computer](rules/practices/testing/keep-tests-off-the-persons-computer.md)
 - [Test observable behavior](rules/practices/testing/test-observable-behavior.md)
 
 </details>
 
 <details>
-<summary><strong>Code design</strong> · 6 rules</summary>
+<summary><strong>Code design</strong> · 8 rules</summary>
 
 - [Express operations as meaningful steps](rules/practices/code-design/express-operations-as-meaningful-steps.md)
+- [Guard only against risks worth their complexity](rules/practices/code-design/guard-only-against-real-risks.md)
 - [Hide implementation decisions behind meaningful interfaces](rules/practices/code-design/hide-implementation-decisions.md)
+- [Hold each lifecycle in one explicit state with a way out of every step](rules/practices/code-design/make-lifecycles-explicit.md)
 - [Organize code by feature](rules/practices/code-design/organize-code-by-feature.md)
 - [Remove unnecessary error cases through contract design](rules/practices/code-design/remove-unnecessary-error-cases.md)
 - [Record facts when they happen](rules/practices/code-design/record-facts-when-they-happen.md)

@@ -1,0 +1,3 @@
+summary: 'Add guards, fallbacks, and migrations only for cases that can plausibly happen and cost more than the protection; keep checks on input the code does not control.'
+rules:
+  practices/code-design/guard-only-against-real-risks: new

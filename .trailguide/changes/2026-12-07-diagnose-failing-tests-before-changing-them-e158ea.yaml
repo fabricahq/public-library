@@ -1,0 +1,3 @@
+summary: 'When a test fails, establish the cause before editing, and take expected values from the contract rather than from the code''s current output.'
+rules:
+  practices/testing/diagnose-failing-tests-before-changing-them: new

@@ -22,6 +22,8 @@ Arrange a controlled starting state, perform the behavior through the interface 
   Assert an interaction with that double only when the interaction is itself part of the contract, such as charging a card exactly once.
 - In user interface tests, find elements the way users do, by visible text, label, or accessible role, and assert what the user sees.
   Avoid selectors tied to markup structure or styling classes.
+- Assert the values that establish the behavior, not a proxy for them.
+  For deduplication, normalization, or idempotency, a count of one passes even when the stored value is wrong, so also assert the value equals the expected form.
 - Use several assertions in one test when together they establish one behavior.
   Do not add assertions about incidental details that callers do not depend on.
 - Avoid large snapshot assertions of rendered output or data structures; they assert every incidental detail, fail on harmless changes, and invite updating the snapshot without review.
@@ -93,6 +95,19 @@ Restructuring the markup or renaming the flag breaks the test, and the test stil
 **Correct:**
 
 Find the field by its label, submit the form, and assert that the error message is visible.
+
+#### Application: Saving the same email twice
+
+Saving a contact normalizes its email address and keeps one record per address.
+
+**Incorrect (counterexample):**
+
+Save `Ana@Example.com` and then `ana@example.com`, and assert that one contact exists.
+The test passes even if the stored address is still `Ana@Example.com`, so normalization could be broken.
+
+**Correct:**
+
+Assert that one contact exists and that its stored address is `ana@example.com`.
 
 ### Validation
 

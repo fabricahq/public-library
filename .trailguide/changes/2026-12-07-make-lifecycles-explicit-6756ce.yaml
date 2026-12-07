@@ -1,0 +1,3 @@
+summary: 'Hold a lifecycle stage in one value with one owner, and give every non-final stage a way out on failure, cancellation, timeout, or restart.'
+rules:
+  practices/code-design/make-lifecycles-explicit: new
