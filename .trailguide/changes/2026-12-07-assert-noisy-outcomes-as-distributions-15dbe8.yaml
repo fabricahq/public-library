@@ -1,0 +1,3 @@
+summary: 'Check invariants exactly and assert noisy tendencies as a band over fixed seeds, never as one sample.'
+rules:
+  practices/testing/assert-noisy-outcomes-as-distributions: new

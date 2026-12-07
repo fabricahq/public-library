@@ -1,0 +1,3 @@
+summary: 'Applies five more rules: guards and lifecycles at design and review, test choice by risk and layer, and diagnosing failing tests; step 13 now looks for tests that prove less than they claim and confirms each regression test can fail.'
+skills:
+  skills/5k-build: minor

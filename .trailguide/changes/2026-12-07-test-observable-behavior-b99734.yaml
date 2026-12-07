@@ -1,0 +1,3 @@
+summary: Adds guidance to assert the values that establish a behavior, not only a count, such as the normalized value on a deduplication path.
+rules:
+  practices/testing/test-observable-behavior: minor

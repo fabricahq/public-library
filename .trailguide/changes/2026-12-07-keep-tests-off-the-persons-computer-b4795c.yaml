@@ -1,0 +1,3 @@
+summary: 'Tests take no focus, write only to scratch locations, batch any visible launches, and clean up everything they start, even on failure.'
+rules:
+  practices/testing/keep-tests-off-the-persons-computer: new
