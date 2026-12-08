@@ -233,21 +233,31 @@ body.can-update .fresh-update { display: inline-block; }
 .br-focus.skim li::before { content: '–'; background: var(--context-bg); color: var(--context); }
 .br-focus b { font-weight: 600; } .br-focus p { grid-column: 2; font-size: 13px; color: var(--muted); }
 .br-focus .tool-btn { grid-row: span 2; align-self: center; font-size: 12px; }
-.br-groups { display: grid; gap: 18px; }
-.br-group-note { margin: -6px 0 10px; font-size: 13px; color: var(--muted); }
-.br-factors { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
-.br-factor { background: var(--node); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
-.br-factor-head { display: flex; align-items: center; gap: 10px; }
-.br-factor-head b { font-size: 14px; font-weight: 650; }
-.br-factor-q { font-size: 12px; color: var(--faint); }
-.br-factor .list { font-size: 13px; color: var(--muted); }
-.br-meter { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.br-how { margin: -4px 0 12px; font-size: 13px; color: var(--muted); max-width: 72ch; }
+.br-rows { background: var(--node); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.br-rows h3 { margin: 0; padding: 7px 14px 5px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); background: var(--surface); border-bottom: 1px solid var(--line); }
+.br-rows details + h3 { border-top: 1px solid var(--line); }
+.br-row + .br-row { border-top: 1px solid var(--line); }
+.br-row > summary { display: grid; grid-template-columns: 150px 118px minmax(0, 1fr) 12px; gap: 4px 12px; align-items: baseline; padding: 9px 14px; cursor: pointer; list-style: none; font-size: 13px; }
+.br-row > summary::-webkit-details-marker { display: none; }
+.br-row > summary:hover { background: var(--hover); }
+.br-row > summary b { font-weight: 600; font-size: 13.5px; }
+.br-row > summary .br-sum { color: var(--muted); }
+.br-row > summary::after { content: '›'; color: var(--faint); transition: transform .15s; }
+.br-row[open] > summary::after { transform: rotate(90deg); }
+.br-row-body { padding: 0 14px 12px calc(14px + 150px + 12px + 118px + 12px); display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
+.br-row-body .list { gap: 3px; }
+@media (max-width: 640px) {
+  .br-row > summary { grid-template-columns: minmax(0, 1fr) auto 12px; }
+  .br-row > summary .br-sum { grid-column: 1 / 3; grid-row: 2; }
+  .br-row-body { padding-left: 14px; }
+}
+.br-meter { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .br-meter i { width: 14px; height: 6px; border-radius: 3px; background: var(--context-bg); border: 1px solid var(--line); }
 .br-meter.r-low i.on { background: var(--new); border-color: var(--new); }
 .br-meter.r-medium i.on { background: var(--changed); border-color: var(--changed); }
 .br-meter.r-high i.on { background: var(--removed); border-color: var(--removed); }
-.br-meter span { margin-left: 5px; min-width: 50px; }
-.br-rule { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.br-meter span { margin-left: 5px; }
 .br-chip { display: inline-flex; align-items: center; gap: 8px; justify-self: start; text-decoration: none; color: var(--ink); background: var(--br-bg); border: 1px solid color-mix(in srgb, var(--br) 35%, transparent); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
 .br-chip b { color: var(--br); }
 .br-chip::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--br); }
@@ -1426,14 +1436,15 @@ function brNames(keys) {
   const n = (keys || []).map(k => BR_FACTORS[k]?.label || k);
   return n.length > 1 ? n.slice(0, -1).join(', ') + (n.length > 2 ? ', and ' : ' and ') + n[n.length - 1] : n[0] || '';
 }
+/* The steps from factors to level, as short sentences read in one breath. */
 function brStep(r) {
   const L = BR_LEVELS[r.level]?.label || r.level;
   return {
-    start: r.rating === 'none' ? `No impact factor is rated above none, so it starts at ${L}.` : `The worst impact factor${r.factors.length > 1 ? 's' : ''}, ${brNames(r.factors)}, ${r.factors.length > 1 ? 'are' : 'is'} rated ${r.rating}, so it starts at ${L}.`,
-    compound: `${brNames(r.factors)} are ${r.factors.length > 2 ? 'all' : 'both'} high: a mistake would be both large and hard to contain, so it is ${L}.`,
-    up: `The change is complex and thinly verified, so a mistake is likely to get through: up one, to ${L}.`,
-    down: `The change is simple and well verified, so a mistake is unlikely to get through: down one, to ${L}.`,
-    held: `The change is simple and well verified, but ${brNames(r.factors)} is high, and a test doesn't undo that: it stays ${L}.`,
+    start: r.rating === 'none' ? `Starts at ${L}: no impact factor is rated.` : `Starts at ${L}: ${r.factors.length === 4 ? 'every impact factor is' : `${brNames(r.factors)} ${r.factors.length > 1 ? 'are' : 'is'}`} ${r.rating}.`,
+    compound: `Two or more high impact factors make it ${L}.`,
+    up: `Complex and thinly verified, so up to ${L}.`,
+    down: `Simple and well verified, so down to ${L}.`,
+    held: `Simple and well verified, but tests can't offset ${brNames(r.factors).toLowerCase()}, so it stays ${L}.`,
   }[r.step] || '';
 }
 function blastChip() {
@@ -1447,13 +1458,13 @@ function blastHtml() {
   const item = x => `<li><b>${md(x.title)}</b>${x.open ? `<button type="button" class="tool-btn" data-src="${esc(x.open)}">Open</button>` : '<span></span>'}${x.why ? `<p>${md(x.why)}</p>` : ''}</li>`;
   const factor = k => {
     const f = (b.factors || {})[k] || {}, n = Math.max(0, BR_RATINGS.indexOf(f.rating));
-    return `<div class="br-factor"><div class="br-factor-head"><b>${esc(BR_FACTORS[k].label)}</b><span class="br-meter r-${esc(f.rating)}" title="${esc(f.rating)}">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}<span>${esc(f.rating ? f.rating[0].toUpperCase() + f.rating.slice(1) : 'Not rated')}</span></span></div>
-      <div class="br-factor-q">${esc(BR_FACTORS[k].q)}</div>${f.summary ? `<p>${md(f.summary)}</p>` : ''}
-      ${f.evidence?.length ? `<ul class="list">${f.evidence.map(e => `<li>${md(e)}</li>`).join('')}</ul>` : ''}
-      ${f.open?.length ? `<div class="chips">${f.open.map(id => `<button type="button" class="src-chip" data-src="${esc(id)}">${sourceLabel(id)}</button>`).join('')}</div>` : ''}</div>`;
+    const more = f.evidence?.length || f.open?.length;
+    return `<details class="br-row"${more ? '' : ' data-empty'}><summary><b title="${esc(BR_FACTORS[k].q)}">${esc(BR_FACTORS[k].label)}</b><span class="br-meter r-${esc(f.rating)}">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}<span>${esc(f.rating ? f.rating[0].toUpperCase() + f.rating.slice(1) : 'Not rated')}</span></span><span class="br-sum">${md(f.summary || BR_FACTORS[k].q)}</span></summary>
+      <div class="br-row-body">${f.evidence?.length ? `<ul class="list">${f.evidence.map(e => `<li>${md(e)}</li>`).join('')}</ul>` : ''}
+      ${f.open?.length ? `<div class="chips">${f.open.map(id => `<button type="button" class="src-chip" data-src="${esc(id)}">${sourceLabel(id)}</button>`).join('')}</div>` : ''}</div></details>`;
   };
   const rule = b.rule || [];
-  const still = rule.length === 1 && rule[0].step === 'start' ? ['Complexity and verification gaps don\'t move it either way.'] : [];
+  const still = rule.length === 1 && rule[0].step === 'start' ? ['Complexity and verification gaps don\'t move it.'] : [];
   return `<div class="doc"><div class="doc-inner br-${esc(b.level)}">
     <h1>Blast radius</h1>
     <div class="br-hero">
@@ -1464,11 +1475,10 @@ function blastHtml() {
     </div>
     ${b.focus?.length ? `<section><h2>Where to spend your time</h2><ol class="br-focus">${b.focus.map(item).join('')}</ol></section>` : ''}
     ${b.skim?.length ? `<section><h2>Safe to skim</h2><ul class="br-focus skim">${b.skim.map(item).join('')}</ul></section>` : ''}
-    <section><h2>How we got here</h2><div class="br-groups">
-      <div><h3 class="subhead">Impact</h3><p class="br-group-note">How far a mistake would spread, and whether it could be taken back.</p><div class="br-factors">${['reach', 'permanence', 'data', 'contracts'].map(factor).join('')}</div></div>
-      <div><h3 class="subhead">Likelihood</h3><p class="br-group-note">How likely a mistake is to get past the author and the checks.</p><div class="br-factors">${['complexity', 'gaps'].map(factor).join('')}</div></div>
-      ${rule.length ? `<div><h3 class="subhead">From factors to level</h3><ol class="br-rule">${[...rule.map(brStep), ...still].map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>` : ''}
-    </div></section>
+    <section><h2>How we got here</h2>
+      ${rule.length ? `<p class="br-how">${esc([...rule.map(brStep), ...still].join(' '))}</p>` : ''}
+      <div class="br-rows"><h3>Impact: how far a mistake would spread</h3>${['reach', 'permanence', 'data', 'contracts'].map(factor).join('')}<h3>Likelihood: how likely one gets through</h3>${['complexity', 'gaps'].map(factor).join('')}</div>
+    </section>
   </div></div>`;
 }
 
