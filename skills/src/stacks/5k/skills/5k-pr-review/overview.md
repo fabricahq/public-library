@@ -31,4 +31,4 @@ When agents write the code, reading every line of a diff no longer scales, and t
 
 ## What you get
 
-One page with the pull request's big picture: what users can now do, its schema changes and entities, the architecture decisions it makes, ranked by how hard they are to reverse, how it fits the project's design principles, how it was verified, and the dead code it leaves behind.
+One page with the pull request's big picture: what users can now do, how much attention it needs, judged from what getting it wrong would cost, its schema changes and entities, the architecture decisions it makes, ranked by how hard they are to reverse, how it fits the project's design principles, how it was verified, and the dead code it leaves behind.

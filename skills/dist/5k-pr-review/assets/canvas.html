@@ -210,6 +210,49 @@ body.can-update .fresh-update { display: inline-block; }
 .sqs { display: inline-flex; gap: 2px; }
 .sq { width: 10px; height: 10px; border-radius: 2px; background: var(--context-bg); border: 1px solid var(--line); }
 .sq.g { background: var(--new); border-color: var(--new); } .sq.r { background: var(--removed); border-color: var(--removed); }
+/* Blast radius: one level on a five-step scale, what to read first, then the factors that set the level. */
+.br-minimal, .br-low { --br: var(--new); --br-bg: var(--new-bg); }
+.br-moderate { --br: var(--changed); --br-bg: var(--changed-bg); }
+.br-high, .br-critical { --br: var(--removed); --br-bg: var(--removed-bg); }
+.br-hero { display: grid; gap: 14px; background: var(--node); border: 1px solid var(--line); border-left: 4px solid var(--br); border-radius: 12px; padding: 18px 20px; }
+.br-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.br-level { font-size: 30px; line-height: 1.1; font-weight: 700; color: var(--br); }
+.br-attn { font-size: 16px; font-weight: 650; }
+.br-time { font-size: 13px; color: var(--muted); }
+.br-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 6px; max-width: 560px; }
+.br-scale i { height: 8px; border-radius: 4px; background: var(--context-bg); border: 1px solid var(--line); }
+.br-scale i.on { background: var(--br); border-color: var(--br); }
+.br-scale i.on:is(:nth-child(1), :nth-child(2)) { --br: var(--new); } .br-scale i.on:nth-child(3) { --br: var(--changed); }
+.br-scale span { font-size: 11px; color: var(--faint); }
+.br-scale span.cur { color: var(--br); font-weight: 650; }
+.br-verdict { font-size: 15px; font-weight: 500; max-width: 68ch; }
+.br-why { font-size: 13px; color: var(--muted); max-width: 68ch; }
+.br-focus { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: br; }
+.br-focus li { counter-increment: br; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 2px 10px; align-items: start; background: var(--node); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; }
+.br-focus li::before { content: counter(br); grid-row: span 2; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 650; display: grid; place-items: center; }
+.br-focus.skim li::before { content: '–'; background: var(--context-bg); color: var(--context); }
+.br-focus b { font-weight: 600; } .br-focus p { grid-column: 2; font-size: 13px; color: var(--muted); }
+.br-focus .tool-btn { grid-row: span 2; align-self: center; font-size: 12px; }
+.br-groups { display: grid; gap: 18px; }
+.br-group-note { margin: -6px 0 10px; font-size: 13px; color: var(--muted); }
+.br-factors { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.br-factor { background: var(--node); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.br-factor-head { display: flex; align-items: center; gap: 10px; }
+.br-factor-head b { font-size: 14px; font-weight: 650; }
+.br-factor-q { font-size: 12px; color: var(--faint); }
+.br-factor .list { font-size: 13px; color: var(--muted); }
+.br-meter { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.br-meter i { width: 14px; height: 6px; border-radius: 3px; background: var(--context-bg); border: 1px solid var(--line); }
+.br-meter.r-low i.on { background: var(--new); border-color: var(--new); }
+.br-meter.r-medium i.on { background: var(--changed); border-color: var(--changed); }
+.br-meter.r-high i.on { background: var(--removed); border-color: var(--removed); }
+.br-meter span { margin-left: 5px; min-width: 50px; }
+.br-rule { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.br-chip { display: inline-flex; align-items: center; gap: 8px; justify-self: start; text-decoration: none; color: var(--ink); background: var(--br-bg); border: 1px solid color-mix(in srgb, var(--br) 35%, transparent); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+.br-chip b { color: var(--br); }
+.br-chip::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--br); }
+.br-chip:hover { border-color: var(--br); }
+.nav .count.br-level-count { color: var(--br); font-weight: 600; font-family: var(--font); }
 .caps { display: grid; gap: 22px; max-width: 760px; }
 .cap-head { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 650; color: var(--ink); margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .cap-head svg { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -585,6 +628,7 @@ const MARK = { new: '+', changed: '~', renamed: '→', removed: '−', same: '' 
 const pill = (st, word) => st ? `<span class="pill ${esc(st)}">${esc(word || STATUS_WORD[st] || st)}</span>` : '';
 const ICONS = {
   overview: '<path d="M3 4h14M3 10h14M3 16h9"/>',
+  blastRadius: '<circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="4.2"/><circle cx="10" cy="10" r="1.2"/>',
   database: '<ellipse cx="10" cy="4.5" rx="6.5" ry="2.5"/><path d="M3.5 4.5v11c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-11M3.5 10c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5"/>',
   backend: '<rect x="3" y="3" width="14" height="5" rx="1.5"/><rect x="3" y="12" width="14" height="5" rx="1.5"/><path d="M6 5.5h.01M6 14.5h.01"/>',
   frontend: '<rect x="2.5" y="3.5" width="15" height="11" rx="1.5"/><path d="M7 17.5h6M10 14.5v3"/>',
@@ -594,8 +638,28 @@ const ICONS = {
   media: '<rect x="2.5" y="4" width="15" height="12" rx="1.5"/><path d="M8.5 7.8v4.4L12.3 10z"/>',
   deadCode: '<path d="M4 5.5h12M8 5.5V3.5h4v2M5.5 5.5l.8 11h7.4l.8-11"/><path d="M8.5 8.5v5M11.5 8.5v5"/>',
 };
+/* Blast radius: how much attention the PR needs, from what a mistake in it would cost. The level comes from the
+   factor ratings by the rule in scan.py's blast_level, which writes it and its steps into the snapshot; the page
+   only words them. */
+const BR_LEVELS = {
+  minimal: { label: 'Minimal', attention: 'No review needed', time: 'A glance at the overview' },
+  low: { label: 'Low', attention: 'Quick look', time: 'About 5 minutes' },
+  moderate: { label: 'Moderate', attention: 'Normal review', time: '15 to 30 minutes' },
+  high: { label: 'High', attention: 'Careful review', time: 'About an hour' },
+  critical: { label: 'Critical', attention: 'Deep review', time: 'An hour or more, reading the code where it matters' },
+};
+const BR_FACTORS = {
+  reach: { label: 'Reach', q: 'Who and what depends on the changed code' },
+  permanence: { label: 'Permanence', q: 'What reverting the PR would not undo' },
+  data: { label: 'Data and security', q: 'Stored data, money, access and secrets' },
+  contracts: { label: 'Contracts', q: 'Interfaces other code or people build on' },
+  complexity: { label: 'Complexity', q: 'How hard the change is to get right' },
+  gaps: { label: 'Verification gaps', q: 'What no test or check proves' },
+};
+const BR_RATINGS = ['none', 'low', 'medium', 'high'];
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
+  { id: 'blastRadius', label: 'Blast radius', count: () => BR_LEVELS[D.blastRadius?.level]?.label || '', cls: () => 'br-level-count br-' + D.blastRadius?.level },
   { id: 'database', label: 'Database', count: () => (D.database?.tables || []).filter(t => t.status !== 'context').length },
   { id: 'backend', label: 'Backend', count: () => countItems(D.backend) },
   { id: 'frontend', label: 'Frontend', count: () => countItems(D.frontend) },
@@ -974,7 +1038,7 @@ const st = pr.stats || {};
 /* Rail. */
 const rail = $('#rail');
 rail.innerHTML = SECTIONS.filter(s => s.id === 'overview' || D[s.id]).map(s =>
-  `<button class="nav" data-sec="${s.id}"><svg viewBox="0 0 20 20">${ICONS[s.id]}</svg>${esc(s.label)}${s.count ? `<span class="count">${s.count()}</span>` : ''}</button>`).join('');
+  `<button class="nav" data-sec="${s.id}"><svg viewBox="0 0 20 20">${ICONS[s.id]}</svg>${esc(s.label)}${s.count ? `<span class="count${s.cls ? ' ' + esc(s.cls()) : ''}">${esc(s.count())}</span>` : ''}</button>`).join('');
 rail.addEventListener('click', e => { const b = e.target.closest('.nav'); if (b) { location.hash = b.dataset.sec; rail.classList.remove('open'); } });
 $('#menuToggle').addEventListener('click', () => rail.classList.toggle('open'));
 
@@ -1358,6 +1422,56 @@ function columnBoard(intro, groups, makeNode, opts = {}) {
   } });
 }
 
+function brNames(keys) {
+  const n = (keys || []).map(k => BR_FACTORS[k]?.label || k);
+  return n.length > 1 ? n.slice(0, -1).join(', ') + (n.length > 2 ? ', and ' : ' and ') + n[n.length - 1] : n[0] || '';
+}
+function brStep(r) {
+  const L = BR_LEVELS[r.level]?.label || r.level;
+  return {
+    start: r.rating === 'none' ? `No impact factor is rated above none, so it starts at ${L}.` : `The worst impact factor${r.factors.length > 1 ? 's' : ''}, ${brNames(r.factors)}, ${r.factors.length > 1 ? 'are' : 'is'} rated ${r.rating}, so it starts at ${L}.`,
+    compound: `${brNames(r.factors)} are ${r.factors.length > 2 ? 'all' : 'both'} high: a mistake would be both large and hard to contain, so it is ${L}.`,
+    up: `The change is complex and thinly verified, so a mistake is likely to get through: up one, to ${L}.`,
+    down: `The change is simple and well verified, so a mistake is unlikely to get through: down one, to ${L}.`,
+    held: `The change is simple and well verified, but ${brNames(r.factors)} is high, and a test doesn't undo that: it stays ${L}.`,
+  }[r.step] || '';
+}
+function blastChip() {
+  const b = D.blastRadius, lv = b && BR_LEVELS[b.level];
+  return lv ? `<a class="br-chip br-${esc(b.level)}" href="#blastRadius">Blast radius <b>${esc(lv.label)}</b><span>${esc(lv.attention)}, ${esc((b.time || lv.time).replace(/^./, c => c.toLowerCase()))}</span></a>` : '';
+}
+function blastHtml() {
+  const b = D.blastRadius, lv = BR_LEVELS[b.level] || { label: b.level, attention: '', time: '' };
+  const at = Object.keys(BR_LEVELS).indexOf(b.level);
+  const scale = Object.keys(BR_LEVELS).map((k, i) => `<i class="${i <= at ? 'on' : ''}"></i>`).join('') + Object.entries(BR_LEVELS).map(([k, v]) => `<span class="${k === b.level ? 'cur' : ''}">${esc(v.label)}</span>`).join('');
+  const item = x => `<li><b>${md(x.title)}</b>${x.open ? `<button type="button" class="tool-btn" data-src="${esc(x.open)}">Open</button>` : '<span></span>'}${x.why ? `<p>${md(x.why)}</p>` : ''}</li>`;
+  const factor = k => {
+    const f = (b.factors || {})[k] || {}, n = Math.max(0, BR_RATINGS.indexOf(f.rating));
+    return `<div class="br-factor"><div class="br-factor-head"><b>${esc(BR_FACTORS[k].label)}</b><span class="br-meter r-${esc(f.rating)}" title="${esc(f.rating)}">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}<span>${esc(f.rating ? f.rating[0].toUpperCase() + f.rating.slice(1) : 'Not rated')}</span></span></div>
+      <div class="br-factor-q">${esc(BR_FACTORS[k].q)}</div>${f.summary ? `<p>${md(f.summary)}</p>` : ''}
+      ${f.evidence?.length ? `<ul class="list">${f.evidence.map(e => `<li>${md(e)}</li>`).join('')}</ul>` : ''}
+      ${f.open?.length ? `<div class="chips">${f.open.map(id => `<button type="button" class="src-chip" data-src="${esc(id)}">${sourceLabel(id)}</button>`).join('')}</div>` : ''}</div>`;
+  };
+  const rule = b.rule || [];
+  const still = rule.length === 1 && rule[0].step === 'start' ? ['Complexity and verification gaps don\'t move it either way.'] : [];
+  return `<div class="doc"><div class="doc-inner br-${esc(b.level)}">
+    <h1>Blast radius</h1>
+    <div class="br-hero">
+      <div class="br-top"><span class="br-level">${esc(lv.label)}</span><span class="br-attn">${esc(lv.attention)}</span><span class="br-time">${esc(b.time || lv.time)}</span></div>
+      <div class="br-scale" role="img" aria-label="${esc(lv.label)}, step ${at + 1} of 5">${scale}</div>
+      ${b.verdict ? `<p class="br-verdict">${md(b.verdict)}</p>` : ''}
+      ${b.why ? `<p class="br-why">${md(b.why)}</p>` : ''}
+    </div>
+    ${b.focus?.length ? `<section><h2>Where to spend your time</h2><ol class="br-focus">${b.focus.map(item).join('')}</ol></section>` : ''}
+    ${b.skim?.length ? `<section><h2>Safe to skim</h2><ul class="br-focus skim">${b.skim.map(item).join('')}</ul></section>` : ''}
+    <section><h2>How we got here</h2><div class="br-groups">
+      <div><h3 class="subhead">Impact</h3><p class="br-group-note">How far a mistake would spread, and whether it could be taken back.</p><div class="br-factors">${['reach', 'permanence', 'data', 'contracts'].map(factor).join('')}</div></div>
+      <div><h3 class="subhead">Likelihood</h3><p class="br-group-note">How likely a mistake is to get past the author and the checks.</p><div class="br-factors">${['complexity', 'gaps'].map(factor).join('')}</div></div>
+      ${rule.length ? `<div><h3 class="subhead">From factors to level</h3><ol class="br-rule">${[...rule.map(brStep), ...still].map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>` : ''}
+    </div></section>
+  </div></div>`;
+}
+
 /* Sections. */
 function overviewHtml() {
   const o = D.overview || {};
@@ -1365,13 +1479,14 @@ function overviewHtml() {
       <div style="display:grid;gap:8px"><div class="stack">${(pr.stack || []).map(s => { const n = String(s).replace(/^#/, ''); const cur = n === String(pr.number);
           return `<a class="${cur ? 'cur' : ''}" href="https://github.com/${esc(pr.repo)}/pull/${esc(n)}" target="_blank" rel="noopener noreferrer" title="Open #${esc(n)} on GitHub"${cur ? ' aria-current="page"' : ''}>#${esc(n)}</a>`; }).join('<span aria-hidden="true">›</span>')}</div>
       <h1>${esc(o.headline || pr.title)}</h1>
-      <p class="sub diffline"><span>${(st.files||0).toLocaleString()} files changed</span><span class="sep">·</span>${diffstat(st.additions || 0, st.deletions || 0)}<span class="sep">·</span><span>${(st.commits||0).toLocaleString()} commits</span></p></div>
+      <p class="sub diffline"><span>${(st.files||0).toLocaleString()} files changed</span><span class="sep">·</span>${diffstat(st.additions || 0, st.deletions || 0)}<span class="sep">·</span><span>${(st.commits||0).toLocaleString()} commits</span></p>${blastChip()}</div>
       ${o.capabilities ? `<section><h2>What users can now do</h2>${groupedList(o.capabilities)}</section>` : ''}
     </div></div>`;
 }
 
 const views = {
   overview() { $('#main').innerHTML = overviewHtml(); },
+  blastRadius() { $('#main').innerHTML = D.blastRadius ? blastHtml() : overviewHtml(); },
 
   database() {
     const db = D.database;
@@ -2053,7 +2168,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-ctx]')) { 
 /* Sources: each answer ends with the parts of the snapshot it used, shown as chips that open the matching window. */
 const TAB_WORDS = { columns: 'Columns', examples: 'Examples', migrated: 'Before and after', rules: 'Rules and access', migrations: 'Migrations', props: 'Properties', example: 'Example', summary: 'Summary' };
 function sourceCatalog() {
-  const out = ['overview', 'verification', 'media'];
+  const out = ['overview', 'blastRadius', 'verification', 'media'];
   (D.database?.tables || []).forEach(t => out.push(`database:${t.id}`));
   ['backend', 'frontend'].forEach(s => (D[s]?.groups || []).forEach(g => g.items.forEach(i => out.push(`${s}:${i.id}`))));
   (D.architecture?.decisions || []).forEach(d => out.push(`architecture:${d.id}`));
@@ -2070,7 +2185,7 @@ function sourcesRule() {
 }
 function sourceLabel(id) {
   const [sec, item, tab] = id.split(':');
-  const name = { overview: 'Overview', database: 'Database', backend: 'Backend', frontend: 'Frontend', architecture: 'Architecture', principles: 'Design principles', verification: 'Verification', deadCode: 'Dead code', media: 'Demos' }[sec] || sec;
+  const name = { overview: 'Overview', blastRadius: 'Blast radius', database: 'Database', backend: 'Backend', frontend: 'Frontend', architecture: 'Architecture', principles: 'Design principles', verification: 'Verification', deadCode: 'Dead code', media: 'Demos' }[sec] || sec;
   const itemName = sec === 'principles' && item?.startsWith('flag-') ? item.slice(5)
     : sec === 'principles' && item?.startsWith('dup-') ? (D.principles.duplicates?.find(d => 'dup-' + d.id === item)?.title || item.slice(4)) : sec === 'principles' && item ? (D.principles.items.find(p => 'p' + p.n === item)?.title || item)
     : sec === 'deadCode' && item ? ((f => f?.label || f?.name)(deadFindings().find(f => 'dead-' + f.id === item)) || item) : item;

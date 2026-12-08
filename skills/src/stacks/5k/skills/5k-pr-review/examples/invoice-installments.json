@@ -116,6 +116,130 @@
       }
     ]
   },
+  "blastRadius": {
+    "verdict": "Read the invoice migration and the status decision line by line; the screens can be skimmed.",
+    "why": "It changes how every invoice records money owed, rewrites existing invoices on deploy, and renames fields other code reads. A mistake would reach every client's bill and could not be taken back by a revert.",
+    "factors": {
+      "reach": {
+        "rating": "high",
+        "summary": "Every path that reads or sets whether an invoice is paid goes through the new status.",
+        "evidence": [
+          "`Invoice` is used by 23 files outside the PR, including the payment webhook and monthly reports.",
+          "Both client-facing payment pages change."
+        ],
+        "open": [
+          "backend:Invoice",
+          "frontend:PayPage"
+        ]
+      },
+      "permanence": {
+        "rating": "high",
+        "summary": "Migration 033 rewrites every existing invoice and drops `paid`.",
+        "evidence": [
+          "Once a client pays one installment, `partly paid` has no value in the old `paid` column, so rolling back loses it.",
+          "`amount` is renamed `total_cents`."
+        ],
+        "open": [
+          "database:invoices:migrated"
+        ]
+      },
+      "data": {
+        "rating": "high",
+        "summary": "Money: the PR splits invoice totals into installments and decides when an invoice counts as paid.",
+        "evidence": [
+          "Rounding puts leftover cents on the last installment.",
+          "A wrong status could tell a client they still owe money they paid."
+        ],
+        "open": [
+          "backend:splitInvoice",
+          "architecture:A3"
+        ]
+      },
+      "contracts": {
+        "rating": "high",
+        "summary": "The invoice API drops `paid` and renames `amount`, which the mobile app and CSV export read.",
+        "evidence": [
+          "Two foundational decisions that later work builds on: derived status and whole cents."
+        ],
+        "open": [
+          "architecture:A1",
+          "backend:InvoiceStatus"
+        ]
+      },
+      "complexity": {
+        "rating": "medium",
+        "summary": "One function derives status from payments; rescheduling keeps the original plan.",
+        "evidence": [
+          "1,450 lines of logic, of which the status function and the split are the hard part.",
+          "No concurrency beyond one transaction per payment."
+        ]
+      },
+      "gaps": {
+        "rating": "medium",
+        "summary": "The status and split rules have tests; refunds and reminder time zones have none.",
+        "evidence": [
+          "A test runs every combination of installment states through the status function.",
+          "Refunds on a partly paid invoice are not handled yet."
+        ],
+        "open": [
+          "verification"
+        ]
+      }
+    },
+    "focus": [
+      {
+        "title": "Migration 033 and the `invoices` table",
+        "why": "It rewrites live data on deploy. Check every old `paid` and `sent_at` pair maps to the right status.",
+        "open": "database:invoices:migrated"
+      },
+      {
+        "title": "Invoice status is derived, not stored by callers",
+        "why": "Every later payment feature builds on this one function.",
+        "open": "architecture:A1"
+      },
+      {
+        "title": "`splitInvoice` and its rounding",
+        "why": "Confirm the installments always add up to the total, in cents.",
+        "open": "backend:splitInvoice"
+      }
+    ],
+    "skim": [
+      {
+        "title": "`StatusPill` and `PlanEditor`",
+        "why": "Display only, covered by catalog states and easy to change later.",
+        "open": "frontend:StatusPill"
+      },
+      {
+        "title": "Installment reminders",
+        "why": "A new job that sends nothing until a plan exists.",
+        "open": "backend:installment-reminders"
+      }
+    ],
+    "level": "critical",
+    "rule": [
+      {
+        "step": "start",
+        "level": "high",
+        "rating": "high",
+        "factors": [
+          "reach",
+          "permanence",
+          "data",
+          "contracts"
+        ]
+      },
+      {
+        "step": "compound",
+        "level": "critical",
+        "factors": [
+          "reach",
+          "permanence",
+          "data",
+          "contracts"
+        ]
+      }
+    ]
+  },
   "database": {
     "summary": "Two new tables (a payment plan and its installments), a status column that replaces the paid checkbox, and one rename on invoices. Migrations 031 to 034.",
     "tables": [

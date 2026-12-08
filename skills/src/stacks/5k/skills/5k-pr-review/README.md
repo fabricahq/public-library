@@ -5,6 +5,7 @@ See a pull request from 5,000 feet before you read its lines. The agent reads th
 | Section | What it shows |
 | --- | --- |
 | Overview | What users can now do, grouped by the system's own things |
+| Blast radius | How much attention the change needs, from what getting it wrong would cost, with the factors behind the verdict and where to spend your time |
 | Database | Each table created or changed, from real schema dumps at the base and the head |
 | Backend | New and changed types, views, rules, store interfaces, and API operations |
 | Frontend | New and changed components, bottom-up, with live previews in each state |

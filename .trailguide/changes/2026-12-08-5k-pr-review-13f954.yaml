@@ -1,0 +1,3 @@
+summary: Adds a Blast radius section below Overview, a minimal-to-critical verdict on how much review the pull request needs, with the six factors behind it, where to spend the review and what is safe to skim; scan.py blast gathers the facts behind the ratings.
+skills:
+  skills/5k-pr-review: minor
