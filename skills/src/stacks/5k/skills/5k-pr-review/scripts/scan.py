@@ -15,6 +15,10 @@ writing about it. Each subcommand prints JSON; the agent turns it into the snaps
   duplicates  Definitions the PR adds that already live elsewhere: string literals repeated across files, class
             lists that nearly match one another (copies that drifted), and, given a checked-out tree, copied
             blocks found by jscpd. Each hit touches a line the PR adds; the agent checks it by hand.
+  blast     Facts that bear on a PR's blast radius: lines of logic apart from tests and generated files, risky
+            migration statements, paths in sensitive areas (auth, permissions, secrets, money, deploy), and
+            how many files depend on each changed file, with the lowest rating each fact suggests per factor.
+  blast-level  Turn the snapshot's blastRadius factor ratings into its level, with the steps that got there.
   rescan    Do a rescan's mechanical steps in one go: what changed since the snapshot's scan.head, then the
             stats, schema and component steps that need redoing, and update the snapshot's head, stats and
             scan.history.
@@ -721,6 +725,9 @@ def cmd_rescan(o):
         # A copy the commits added, or one they folded into a shared home, changes the duplicate cards and the
         # Repetition red flag.
         todo["principles"] = {"rerun": "scan.py duplicates", "filesChanged": sorted(f for k in ("component", "ts", "go", "css") for f in ch["sinceByKind"].get(k, []))}
+    if snap.get("blastRadius"):
+        # New commits can widen or narrow what a mistake would reach, so the ratings are checked every time.
+        todo["blastRadius"] = {"rerun": "scan.py blast, then scan.py blast-level", "commits": ch["sinceCommits"]}
     scan["head"] = head_full
     snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1))
     print(json.dumps({"head": ch["head"], "moved": True, "commits": ch["sinceCommits"],
@@ -840,6 +847,15 @@ def cmd_verify(o):
             if i.get("status") == "changed" and not i.get("changes"):
                 bad.append(f"{sec}.{n}: changed, but its `changes` don't say what the PR changes in it")
     checked.append("changes")
+    br = snap.get("blastRadius")
+    if br:
+        try:
+            level, rule = blast_level(br.get("factors") or {})
+            if (br.get("level"), br.get("rule")) != (level, rule):
+                bad.append(f"blastRadius.level: the factors give {level}, the snapshot says {br.get('level')}; run scan.py blast-level")
+        except ValueError as e:
+            bad.append(f"blastRadius: {e}")
+        checked.append("blastRadius")
     hist = history(o)
     if scan.get("history") != hist:
         mine = scan.get("history") or []
@@ -857,6 +873,262 @@ def cmd_verify(o):
     print(json.dumps({"ok": not bad, "checked": checked, "mismatches": bad, "behind": stale}, indent=1))
     if bad:
         sys.exit(1)
+
+
+# ---- blast radius ---------------------------------------------------------------------------------------
+
+# What getting the PR wrong would cost, rated per factor by the agent and turned into one level by blast_level.
+# Impact factors say how far a mistake would spread; likelihood factors say how likely one is to get through.
+BLAST_IMPACT = ("reach", "permanence", "data", "contracts")
+BLAST_LIKELIHOOD = ("complexity", "gaps")
+BLAST_RATINGS = ("none", "low", "medium", "high")
+BLAST_LEVELS = ("minimal", "low", "moderate", "high", "critical")
+
+
+def blast_level(factors):
+    """The level a PR's factor ratings give, and the steps that got there, so the page can show its working.
+
+    1. Start at the worst impact factor: none is minimal, low is low, medium is moderate, high is high.
+    2. Two or more impact factors rated high make it critical.
+    3. Below critical, likelihood moves it one step: up when complexity and verification gaps are both high,
+       down when both are low or none. Never down while permanence or data and security is high, since a
+       test doesn't bring back lost data or undo a leak.
+    """
+    missing = [k for k in BLAST_IMPACT + BLAST_LIKELIHOOD if (factors.get(k) or {}).get("rating") not in BLAST_RATINGS]
+    if missing:
+        raise ValueError(f"rate each factor {', '.join(BLAST_RATINGS)}: {', '.join(missing)} not rated")
+    r = {k: BLAST_RATINGS.index(factors[k]["rating"]) for k in BLAST_IMPACT + BLAST_LIKELIHOOD}
+    worst = max(r[k] for k in BLAST_IMPACT)
+    level = worst
+    rule = [{"step": "start", "level": BLAST_LEVELS[level], "rating": BLAST_RATINGS[worst], "factors": [k for k in BLAST_IMPACT if r[k] == worst]}]
+    high = [k for k in BLAST_IMPACT if r[k] == 3]
+    if len(high) >= 2:
+        level = 4
+        rule.append({"step": "compound", "level": BLAST_LEVELS[level], "factors": high})
+    else:
+        both = (r["complexity"], r["gaps"])
+        if min(both) == 3:
+            level += 1
+            rule.append({"step": "up", "level": BLAST_LEVELS[level], "factors": list(BLAST_LIKELIHOOD)})
+        elif max(both) <= 1 and level > 0:
+            held = [k for k in ("permanence", "data") if r[k] == 3]
+            if held:
+                rule.append({"step": "held", "level": BLAST_LEVELS[level], "factors": held})
+            else:
+                level -= 1
+                rule.append({"step": "down", "level": BLAST_LEVELS[level], "factors": list(BLAST_LIKELIHOOD)})
+    return BLAST_LEVELS[level], rule
+
+
+def cmd_blast_level(o):
+    """Write the level the snapshot's blastRadius factors give, with its steps, into the snapshot."""
+    snap = json.loads(Path(o.snapshot).read_text())
+    br = snap.get("blastRadius")
+    if not br:
+        raise SystemExit("the snapshot has no blastRadius; rate its factors first")
+    try:
+        br["level"], br["rule"] = blast_level(br.get("factors") or {})
+    except ValueError as e:
+        raise SystemExit(f"blastRadius: {e}")
+    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+    print(json.dumps({"level": br["level"], "rule": br["rule"]}, indent=1))
+
+
+# Statements in a migration's up half that a revert can't simply undo, or that can fail on rows already there.
+RISKY_SQL = [
+    (r"\bdrop\s+(table|column|type|schema|view|materialized\s+view)\b", "drops", {"permanence": "high", "data": "high"}),
+    (r"\brename\s+(column\s+)?\w+\s+to\b|\brename\s+to\b", "renames", {"contracts": "medium", "permanence": "medium"}),
+    (r"\balter\s+column\s+\w+\s+(set\s+data\s+)?type\b", "changes a column's type", {"permanence": "high", "data": "medium"}),
+    (r"^\s*(update|delete\s+from|insert\s+into)\b", "rewrites existing rows", {"permanence": "high", "data": "high"}),
+    (r"\btruncate\b", "empties a table", {"permanence": "high", "data": "high"}),
+    (r"\bset\s+not\s+null\b|\badd\s+constraint\b|\bcreate\s+unique\s+index\b", "adds a rule existing rows must meet", {"data": "medium"}),
+    (r"\b(create|alter|drop)\s+policy\b|\b(grant|revoke)\b|\brow\s+level\s+security\b", "changes who can read or write", {"data": "high"}),
+]
+# Areas where a mistake costs more than usual: a pattern for a path's words, or for the whole path with "path:".
+SENSITIVE = [
+    ("auth", r"auth\w*|login|logout|sessions?|oauth|tokens?|passwords?|credentials?|csrf|jwt|sso|saml|signin|signup", {"data": "medium"}),
+    ("permissions", r"permissions?|polic(y|ies)|rbac|acls?|roles?|capabilit\w*|grants?|access", {"data": "medium"}),
+    ("secrets", r"secrets?|crypto\w*|encrypt\w*|decrypt\w*|vault|kms", {"data": "medium"}),
+    ("money", r"billing|payments?|invoices?|charges?|stripe|prices?|pricing|subscriptions?|refunds?|payouts?", {"data": "medium"}),
+    ("deploy", r"path:(^|/)(\.github/|dockerfile|docker-compose|procfile|fly\.toml)|(^|/)(deploy|infra|terraform|helm|k8s)/|\.tf$", {"reach": "medium"}),
+]
+
+
+def sensitive_topics(f):
+    words = path_words(f)
+    return [name for name, pat, _ in SENSITIVE
+            if (re.search(pat[5:], f, re.I) if pat.startswith("path:") else any(re.fullmatch(pat, w) for w in words))]
+
+
+def path_words(f):
+    """A path's words, lowercased, with camelCase split, so AuthProvider.tsx yields auth and provider."""
+    return [w for w in re.split(r"[/_.\-\s]+", re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", f).lower()) if w]
+
+
+def goose_down_line(text):
+    """The first line of a goose migration's down half, which never runs going forward, or None."""
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.strip().startswith("-- +goose Down"):
+            return n
+    return None
+
+
+def ts_dependents(repo, head, f, tree):
+    """Files at head that import f, from relative specifiers resolved exactly, and aliased ones (@/lib/x) by
+    their tail."""
+    p = Path(f)
+    stem = p.parent.name if p.stem == "index" else p.stem
+    if not stem:
+        return []
+    target = str(p.with_suffix(""))
+    out = git(repo, "grep", "-I", "-n", "-E", rf"""(from|import\(|require\()\s*['"][^'"]*\b{re.escape(stem)}(\.[cm]?[jt]sx?)?['"]""",
+              head, "--", "*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.vue", "*.svelte", check=False)
+    deps = set()
+    for line in out.splitlines():
+        _, path, _, src = (line.split(":", 3) + ["", "", ""])[:4]
+        if path == f or path not in tree:
+            continue
+        for spec in re.findall(r"""(?:from|import\(|require\()\s*['"]([^'"]+)['"]""", src):
+            spec = re.sub(r"\.[cm]?[jt]sx?$", "", spec)
+            if spec.startswith("."):
+                res = os.path.normpath(str(Path(path).parent / spec))
+                hit = res == target or (p.stem == "index" and res == str(p.parent))
+            else:
+                rest = spec.split("/", 1)[1] if spec[:1] in "@~#" and "/" in spec else spec
+                hit = target.endswith("/" + rest) or target == rest or (p.stem == "index" and str(p.parent).endswith(rest))
+            if hit:
+                deps.add(path)
+                break
+    return sorted(deps)
+
+
+def go_module(repo, head, f, tree):
+    """The import path of f's package: the nearest go.mod's module plus the folder below it."""
+    d = Path(f).parent
+    while True:
+        mod = str(d / "go.mod") if str(d) != "." else "go.mod"
+        if mod in tree:
+            m = re.search(r"^module\s+(\S+)", git(repo, "show", f"{head}:{mod}"), re.M)
+            if not m:
+                return None
+            rel = os.path.relpath(Path(f).parent, d)
+            return m.group(1) if rel == "." else f"{m.group(1)}/{rel}"
+        if str(d) == ".":
+            return None
+        d = d.parent
+
+
+def kind_of_path(f, o):
+    return next((k for k, test in KINDS if test(f, o)), "other")
+
+
+def blast(o):
+    """Facts that bear on how far a mistake in the PR would spread. The agent rates the factors; these are the
+    evidence and the floors it should explain if it rates lower."""
+    o.head = o.head or "HEAD"
+    rows = [l.split("\t") for l in git(o.repo, "diff", "--name-status", "-M", f"{o.base}..{o.head}").splitlines() if l]
+    status = {r[-1]: r[0][0] for r in rows}
+    kinds = classify(list(status), o)
+    kind_of = {f: k for k, fs in kinds.items() for f in fs}
+    size = {}
+    for line in git(o.repo, "diff", "--numstat", "-M", f"{o.base}..{o.head}").splitlines():
+        a, d, f = line.split("\t", 2)
+        f = re.sub(r"\{[^}]*=> ([^}]*)\}", r"\1", f).replace("//", "/") if "=>" in f else f
+        f = f.split(" => ")[-1]
+        k = kind_of.get(f, "other")
+        bucket = {"test": "tests", "generated": "generated", "docs": "docs", "lockfile": "generated", "catalog": "tests"}.get(k, "logic")
+        s = size.setdefault(bucket, {"files": 0, "additions": 0, "deletions": 0})
+        s["files"] += 1
+        if a != "-":
+            s["additions"] += int(a); s["deletions"] += int(d)
+    hints = []
+    hint = lambda factor, at_least, why: hints.append({"factor": factor, "atLeast": at_least, "why": why})
+    migrations = []
+    # A down migration never runs going forward, whether it is its own file or the second half of a goose one.
+    mig_files = [f for f in kinds.get("migration", []) if status[f] != "D" and not re.search(r"[._-]down\.sql$", f)]
+    blobs = read_blobs(o.repo, o.head, mig_files)
+    added = added_lines(o.repo, o.base, o.head, mig_files) if mig_files else {}
+    for f in mig_files:
+        text = blobs[f]
+        down = goose_down_line(text)
+        lines = text.splitlines()
+        risky = []
+        for n in sorted(added.get(f, ())):
+            if down and n >= down or n > len(lines):
+                continue
+            sql = lines[n - 1]
+            if sql.strip().startswith("--"):
+                continue
+            for pat, what, floors in RISKY_SQL:
+                if re.search(pat, sql, re.I):
+                    risky.append({"line": n, "what": what, "sql": sql.strip()[:160]})
+                    for factor, at in floors.items():
+                        hint(factor, at, f"{f}:{n} {what}")
+                    break
+        migrations.append({"file": f, "status": "added" if status[f] == "A" else "changed", "risky": risky})
+    sensitive = []
+    for f in status:
+        # A test of an auth path proves the area rather than changing it.
+        topics = [] if kind_of.get(f) in ("test", "catalog", "docs", "generated") else sensitive_topics(f)
+        if topics:
+            sensitive.append({"file": f, "topics": topics})
+            for name, _, floors in SENSITIVE:
+                if name in topics:
+                    for factor, at in floors.items():
+                        hint(factor, at, f"{f} touches {name}")
+    tree = set(git(o.repo, "ls-tree", "-r", "--name-only", o.head).splitlines())
+    fan, seen_pkgs = [], set()
+    for f, s in status.items():
+        k = kind_of.get(f)
+        if s not in ("M", "R") or k not in ("go", "ts", "component"):
+            continue
+        if k == "go":
+            pkg = go_module(o.repo, o.head, f, tree)
+            if not pkg or pkg in seen_pkgs:
+                continue
+            seen_pkgs.add(pkg)
+            out = git(o.repo, "grep", "-l", "-F", f'"{pkg}"', o.head, "--", "*.go", check=False)
+            deps = sorted({l.split(":", 1)[1] for l in out.splitlines() if ":" in l})
+            entry = {"file": str(Path(f).parent) + "/", "package": pkg}
+        else:
+            deps = ts_dependents(o.repo, o.head, f, tree)
+            entry = {"file": f}
+        # Tests and catalog states that use the file show it is covered, not that a mistake would reach users.
+        tested = [x for x in deps if kind_of_path(x, o) in ("test", "catalog")]
+        deps = [x for x in deps if x not in tested]
+        fan.append({**entry, "dependents": len(deps), "testDependents": len(tested), "examples": deps[:5]})
+    fan.sort(key=lambda x: -x["dependents"])
+    top = fan[0]["dependents"] if fan else 0
+    if top >= 20:
+        hint("reach", "high", f"{fan[0]['file']} has {top} dependents")
+    elif top >= 5:
+        hint("reach", "medium", f"{fan[0]['file']} has {top} dependents")
+    logic = size.get("logic", {"additions": 0, "deletions": 0})
+    churn = logic["additions"] + logic["deletions"]
+    if churn >= 800:
+        hint("complexity", "medium", f"{churn} lines of logic change")
+    tests = size.get("tests", {}).get("additions", 0)
+    if churn >= 200 and not tests:
+        hint("gaps", "medium", f"{churn} lines of logic change and no test lines")
+    only = sorted({kind_of.get(f, "other") for f in status})
+    floors = {}
+    for h in hints:
+        if BLAST_RATINGS.index(h["atLeast"]) > BLAST_RATINGS.index(floors.get(h["factor"], {}).get("atLeast", "none")):
+            floors[h["factor"]] = h
+    return {"base": o.base, "head": git(o.repo, "rev-parse", "--short", o.head).strip(),
+            "size": size, "byKind": {k: len(v) for k, v in kinds.items()},
+            "docsAndTestsOnly": bool(status) and set(only) <= {"docs", "test", "catalog"},
+            "deleted": sorted(f for f, s in status.items() if s == "D"), "renamed": sorted(f for f, s in status.items() if s == "R"),
+            "migrations": migrations, "sensitive": sensitive, "fanIn": fan[:o.max_files],
+            "fanInNote": "Dependents are files that import a changed file (TypeScript and JavaScript) or its package (Go); "
+                         "same-package Go use, dynamic imports and reflection aren't counted.",
+            "floors": {k: {"atLeast": v["atLeast"], "why": v["why"]} for k, v in floors.items()}, "hints": hints[:60]}
+
+
+def cmd_blast(o):
+    if not o.base:
+        sys.exit("scan.py blast: --base is required")
+    print(json.dumps(blast(o), indent=1))
 
 
 # ---- snapshot and publish -------------------------------------------------------------------------------
@@ -1066,6 +1338,8 @@ def main():
     p.add_argument("--schema-diff", help="schema-diff.json from scan.py schema --all at the head"); p.add_argument("--frontend", help="the frontend's folder, to check components")
     p.add_argument("--props", help="props.cjs output at the head, keyed by component")
     p = sub.add_parser("history", parents=[common]); p.add_argument("--snapshot", required=True)
+    p = sub.add_parser("blast", parents=[common]); p.add_argument("--max-files", type=int, default=15, help="the most changed files to list by dependents")
+    p = sub.add_parser("blast-level"); p.add_argument("--snapshot", required=True)
     p = sub.add_parser("started"); p.add_argument("--snapshot", required=True); p.add_argument("--note", help="a few words on what the rescan will do")
     p = sub.add_parser("progress"); p.add_argument("--snapshot", required=True); p.add_argument("--step", required=True, help="what the agent is doing now, as a sentence")
     p = sub.add_parser("snapshot"); p.add_argument("--page", required=True, help="a page render.py wrote"); p.add_argument("--out", required=True)
@@ -1073,6 +1347,7 @@ def main():
     p.add_argument("--snapshot", required=True); p.add_argument("--dry-run", action="store_true")
     o = ap.parse_args()
     {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components, "duplicates": cmd_duplicates,
+     "blast": cmd_blast, "blast-level": cmd_blast_level,
      "snapshot": cmd_snapshot, "history": cmd_history, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "publish": cmd_publish}[o.cmd](o)
 
 

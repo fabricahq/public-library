@@ -11,7 +11,7 @@ import sys
 
 REQUIRED = ["schemaVersion", "pr"]
 SKILL = pathlib.Path(__file__).resolve().parent.parent
-SECTIONS = ["overview", "database", "backend", "frontend", "architecture", "principles", "verification", "deadCode", "media"]
+SECTIONS = ["overview", "blastRadius", "database", "backend", "frontend", "architecture", "principles", "verification", "deadCode", "media"]
 
 
 def with_shell(page, where):
