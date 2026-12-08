@@ -29,6 +29,9 @@ writing about it. Each subcommand prints JSON; the agent turns it into the snaps
   started   Mark the snapshot as being rescanned, so a page rendered from it tells viewers an agent has started.
   progress  Add a step to that mark's log, which the page's Rescan dropdown shows.
   snapshot  Take the snapshot back out of a page render.py wrote, such as the published one, to rescan from.
+  relativize  Make a preview build's paths into the app's public folder, such as /vendor/icon.svg, relative, so
+            they resolve under previews/ beside the canvas rather than at the site root, and copy in any public
+            file the build lacks.
   publish   Say which files under a folder a republish must send: the ones new or changed since the snapshot's
             last publish, and the ones gone, recorded by hash in the snapshot's scan.published. It first
             rewrites each U+FFFD in .js, .mjs, .cjs, .json and .css files as an escape, which the Artifact
@@ -931,6 +934,62 @@ def cmd_publish(o):
                       "files": files}, indent=1))
 
 
+# A path a built file asks for from the site root: after a quote, a backtick or `url(`, a slash and a name, up to
+# the first character that can't be part of a static path, such as a closing quote, a query or a template's `${`.
+ROOT_PATH_RE = re.compile(r"""(?P<lead>["'`]|\burl\(\s*)(?P<path>/[\w.~%@+-][^"'`()\s?#$\\]*)""")
+ROOT_PATH_FILES = {".js", ".mjs", ".cjs", ".css", ".html"}
+
+
+def cmd_relativize(o):
+    """Make a build's paths into its public folder resolve wherever the build is published. An app asks for the
+    files of its public folder from the site root, such as `/vendor/icons/smile.svg`, and the bundler copies them
+    into the build as they are. Published under previews/ beside the canvas, the build no longer sits at the site
+    root, so each such path misses: the image is empty and the fetch fails. The bundler rewrites the paths it
+    sees in imports and stylesheets, but not ones the app writes as strings, as an <img src> often is.
+
+    Copies each file of the public folder the build lacks, then rewrites each path whose first name is one the
+    public folder holds, in the build's scripts, stylesheets and pages, as a path relative to where it is read
+    from: a stylesheet's own folder, a page's own folder, and for a script the folder of the page that loads it
+    (--entry). It rewrites a path only when it names a file the build has, or ends in a slash and names a folder
+    the build has, as `/vendor/icons/${name}.svg` does, so a route such as `/docs` that shares a folder's name is
+    left alone. Running it again changes nothing."""
+    build, public = Path(o.build), Path(o.public)
+    copied = []
+    if public.is_dir():
+        for f in sorted(public.rglob("*")):
+            dest = build / f.relative_to(public)
+            if f.is_file() and not dest.exists():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, dest)
+                copied.append(dest.relative_to(build).as_posix())
+    names = {f.name for f in public.iterdir()} if public.is_dir() else set()
+    entry_dir = (build / o.entry).parent
+    rewrote, paths = {}, set()
+    for f in sorted(build.rglob("*")):
+        if not f.is_file() or f.suffix not in ROOT_PATH_FILES:
+            continue
+        text = f.read_text(encoding="utf-8", errors="surrogateescape")
+        base = f.parent if f.suffix in (".css", ".html") else entry_dir
+        prefix = os.path.relpath(build, base).replace(os.sep, "/") + "/"
+        n = 0
+
+        def fix(m):
+            nonlocal n
+            path = m.group("path")
+            target = build / path.lstrip("/")
+            if path[1:].split("/")[0] not in names or not (target.is_file() or (path.endswith("/") and target.is_dir())):
+                return m.group(0)
+            n += 1
+            paths.add(path)
+            return m.group("lead") + prefix + path[1:]
+
+        out = ROOT_PATH_RE.sub(fix, text)
+        if n:
+            f.write_text(out, encoding="utf-8", errors="surrogateescape")
+            rewrote[f.relative_to(build).as_posix()] = n
+    print(json.dumps({"copied": len(copied), "rewrote": rewrote, "paths": sorted(paths)}, indent=1))
+
+
 # How each kind of text file spells U+FFFD as an escape that means the same character.
 FFFD_ESCAPES = {".js": "\\uFFFD", ".mjs": "\\uFFFD", ".cjs": "\\uFFFD", ".json": "\\uFFFD", ".css": "\\FFFD "}
 FFFD = "\ufffd".encode()
@@ -1069,11 +1128,14 @@ def main():
     p = sub.add_parser("started"); p.add_argument("--snapshot", required=True); p.add_argument("--note", help="a few words on what the rescan will do")
     p = sub.add_parser("progress"); p.add_argument("--snapshot", required=True); p.add_argument("--step", required=True, help="what the agent is doing now, as a sentence")
     p = sub.add_parser("snapshot"); p.add_argument("--page", required=True, help="a page render.py wrote"); p.add_argument("--out", required=True)
+    p = sub.add_parser("relativize"); p.add_argument("--build", required=True, help="the preview build, as it will be published")
+    p.add_argument("--public", required=True, help="the app's public folder, whose files the app asks for from the site root")
+    p.add_argument("--entry", default="index.html", help="the page in the build that loads its scripts, relative to the build")
     p = sub.add_parser("publish"); p.add_argument("--root", required=True, help="the folder holding the page's files at their published paths")
     p.add_argument("--snapshot", required=True); p.add_argument("--dry-run", action="store_true")
     o = ap.parse_args()
     {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components, "duplicates": cmd_duplicates,
-     "snapshot": cmd_snapshot, "history": cmd_history, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "publish": cmd_publish}[o.cmd](o)
+     "snapshot": cmd_snapshot, "history": cmd_history, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "relativize": cmd_relativize, "publish": cmd_publish}[o.cmd](o)
 
 
 if __name__ == "__main__":
