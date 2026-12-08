@@ -119,7 +119,7 @@ body.can-update .fresh-update { display: inline-block; }
 .pv-tab:hover { color: var(--ink); }
 .pv-tab[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
 .pv-tab .pill { margin-left: 6px; }
-.pv-stage { display: block; width: 100%; height: 160px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); }
+.pv-stage { display: block; width: 100%; height: 600px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); }
 .pv-code-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .pv-code-head .hint { font-weight: 400; }
 .pv-code-head button { margin-left: auto; border: 0; background: none; font: inherit; font-weight: 400; color: var(--muted); cursor: pointer; }
@@ -1834,10 +1834,14 @@ function highlightCode(code) {
 }
 /* A frame on the canvas's own origin grows to its content; one elsewhere keeps a height that fits most states.
    It is measured at no height at all, since a page that fills its viewport would otherwise read as tall as
-   the frame already is and the frame would creep taller each time it is measured. While it is measured, its
+   the frame already is and the frame would creep taller each time it is measured. A state starts in a frame
+   at least as tall as a short page, because a menu placed from the window's height when it first renders, as
+   one kept on screen with innerHeight is, would land above the frame's top in a shorter one and stay there
+   once the frame grew. While it is measured, its
    parent holds its height and both windows keep their scroll, since a box that collapses for an instant would
    pull the window it sits in back to the top: a hover's transition would then move the component away from
    the pointer, and the click would miss it. */
+const PV_START = 600;
 function fitStage(f) {
   const fit = () => {
     const hold = f.parentElement;
@@ -1909,7 +1913,7 @@ document.addEventListener('click', async e => {
     const it = PV_ITEMS[t.dataset.pvItem]; const pv = it?.preview; if (!pv) return;
     const st = pv.states[+t.dataset.pvState]; const pane = t.closest('.pv-tabs').parentElement;
     pane.querySelectorAll('[data-pv-state]').forEach(b => b.setAttribute('aria-selected', String(b === t)));
-    const f = pane.querySelector('iframe.pv-stage'); f.dataset.preview = stateUrl(pv, st, true); f.title = `${it.title}, ${st.title}`; f.src = previewSrc(f.dataset.preview);
+    const f = pane.querySelector('iframe.pv-stage'); f.style.height = Math.max(f.offsetHeight, PV_START) + 'px'; f.dataset.preview = stateUrl(pv, st, true); f.title = `${it.title}, ${st.title}`; f.src = previewSrc(f.dataset.preview);
     const open = pane.querySelector('[data-pv-open]'); if (open) open.href = previewSrc(stateUrl(pv, st));
     pane.querySelector('[data-pv-code]').innerHTML = stateCodeHtml(pv, st);
     return;
