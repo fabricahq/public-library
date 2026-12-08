@@ -1,6 +1,8 @@
 // Walks every state of the given components in a built preview page, several pages at once, and screenshots
 // each component's first state in both themes, clipped to what it draws. Serves the folder to the browser
-// through Playwright's routing, so no server listens.
+// through Playwright's routing, so no server listens. It serves the folder below the site root, as the canvas
+// does under previews/, so a path the build asks for from the root, such as /vendor/icon.svg, fails here too and
+// shows in the state's errors rather than only on the published canvas (scan.py relativize fixes those).
 // Usage: node walk.cjs <built preview dir> <states.json> <thumbs dir> [concurrency]
 //   On a rescan, list only the components whose states or source changed, and keep the other thumbnails.
 //   Each page settles once it has loaded, its fonts and images are ready and WALK_SETTLE_MS (default 300) has
@@ -13,9 +15,11 @@ const { chromium } = require('playwright');
 const [dir, statesFile, thumbs, conc = '6'] = process.argv.slice(2);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
 const root = path.resolve(dir);
+const BASE = '/previews/walk/';
 const serve = (ctx) => ctx.route('http://preview.local/**', (r) => {
   let p = decodeURIComponent(new URL(r.request().url()).pathname); if (p.endsWith('/')) p += 'index.html';
-  const f = path.join(root, p);
+  if (!p.startsWith(BASE)) return r.fulfill({ status: 404, body: 'not found' });
+  const f = path.join(root, p.slice(BASE.length));
   if (!f.startsWith(root) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'not found' });
   r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
 });
@@ -33,7 +37,7 @@ const settle = (p) => p.evaluate(async (quiet) => {
   });
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 }, SETTLE);
-const url = (c, s, theme) => `http://preview.local/index.html?c=${encodeURIComponent(c)}&s=${encodeURIComponent(s)}&shot=1&theme=${theme}`;
+const url = (c, s, theme) => `http://preview.local${BASE}index.html?c=${encodeURIComponent(c)}&s=${encodeURIComponent(s)}&shot=1&theme=${theme}`;
 
 (async () => {
   const want = JSON.parse(fs.readFileSync(statesFile, 'utf8'));
@@ -51,7 +55,8 @@ const url = (c, s, theme) => `http://preview.local/index.html?c=${encodeURICompo
   const worker = async () => {
     const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
-    p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
+    p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errs.push(m.text().slice(0, 200)); });
+    p.on('response', (res) => { if (res.status() === 404) errs.push(`not found: ${new URL(res.url()).pathname}`); });
     for (let job; (job = jobs.shift());) {
       errs.length = 0;
       await p.goto(url(job.comp, job.id, job.theme)); await settle(p);

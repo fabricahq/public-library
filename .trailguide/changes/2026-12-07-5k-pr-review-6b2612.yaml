@@ -1,0 +1,3 @@
+summary: Preview builds now resolve files the app asks for from its public folder by a root path, such as /vendor/icon.svg, through a new scan.py relativize step, and walk.cjs serves builds below the site root so a path that would miss on the canvas shows in the state's errors.
+skills:
+  skills/5k-pr-review: minor
