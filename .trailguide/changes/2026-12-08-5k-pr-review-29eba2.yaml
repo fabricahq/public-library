@@ -1,0 +1,3 @@
+summary: A component preview no longer opens clipped when the component places itself from the window height, as a menu kept on screen does.
+skills:
+  skills/5k-pr-review: patch
