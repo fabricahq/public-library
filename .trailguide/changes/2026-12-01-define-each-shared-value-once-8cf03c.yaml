@@ -1,0 +1,3 @@
+summary: 'New rule: when reviewing, search for the literals a change adds, and give a value one home that every user imports when its copies must agree (styles, tokens, constants, enum values, shared copy), leaving values that only happen to match separate.'
+rules:
+  practices/code-design/define-each-shared-value-once: new
