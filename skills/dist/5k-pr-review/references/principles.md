@@ -46,12 +46,10 @@ From John Ousterhout, *A Philosophy of Software Design*, 2nd edition: the book's
 
 These sit beside Ousterhout's red flags and go into the same `principles.redFlags` list in the snapshot.
 
-### Implicit mode
+### Unnamed provider
 
-**Question:** Does the presence of a detail (a domain, bucket, URL, key, field or flag) silently select which mode or backend runs instead of naming that choice explicitly (for example, "domain is set, so email uses SES", or "bucket is set, so files go to S3")?
+When a feature uses a swappable provider (email, storage, auth, queues, payments), its config should name the provider and keep provider-specific names, rules, and parsing in that provider's package instead of assuming one provider is permanent (for example, inferring SES from a mail domain being set, or spelling SES settings into generic bootstrap code).
 
-- Check env vars, config files, feature flags, struct fields and constructor options, not only env vars.
-- Only flag code that already chooses between behaviors (including a real provider vs. a local or no-op fallback). Do not flag a true on/off toggle with no alternative implementation or backend, and do not ask for a provider selector where only one behavior exists today.
-- Conflating "which implementation runs" with "how to configure it" creates partial-config ambiguity, silent fallbacks and generic code owning provider-specific details. Check whether a sibling feature already names the same kind of choice (such as a `*_PROVIDER` or `*_MODE` setting) and cite that precedent.
-- Check whether the code that implements the chosen backend owns its own setting names, rules, defaults and parsing, or whether generic bootstrap or caller code spells them out.
-- **Where findings go:** Record it as a red flag named `Implicit mode` in `principles.redFlags` (`seen: true`), with an `issue` diagram, a `fix` separating selection from configuration (naming the mode or provider and moving implementation-specific settings to their owner), and a `handoff` citing any sibling precedent. When the implicit mode decides behavior in production, note that impact in `summary` and `where` (treat it as a medium-priority design finding rather than cosmetic naming), and reflect leaked provider ownership in Principle 8 (Separate general-purpose and special-purpose code) and Principle 9 (Different layers should have different abstractions) where it applies.
+- Check env vars, config files, feature flags, struct fields, and constructor options; skip simple on/off toggles with no provider behind them.
+- Cite any sibling feature that already names its provider (such as `*_PROVIDER` or `*_MODE`).
+- **Where findings go:** Record it in `principles.redFlags` as `Unnamed provider` (`seen: true`) with an `issue` diagram, a `fix` that names the provider and moves its settings into its own package, and a `handoff` citing any sibling precedent. When it controls production behavior, note that impact in `summary` and `where` (medium-priority design finding, not cosmetic naming), and reflect leaked provider settings in Principles 8 and 9 where applicable.
