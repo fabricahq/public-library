@@ -1,0 +1,3 @@
+summary: Architecture reviewer now flags implicit modes inferred from a detail's presence, cites sibling precedents, and checks backend-specific setting ownership.
+skills:
+  skills/5k-code-review: minor

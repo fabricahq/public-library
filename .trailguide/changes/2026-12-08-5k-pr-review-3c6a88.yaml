@@ -1,0 +1,3 @@
+summary: Design principles now include an Implicit mode red flag for backends or modes inferred from a detail's presence and leaked provider-specific settings.
+skills:
+  skills/5k-pr-review: minor
