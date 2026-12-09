@@ -1,0 +1,3 @@
+summary: Architecture reviewer now checks that swappable providers are named in config and own their provider-specific settings rather than being assumed permanent.
+skills:
+  skills/5k-code-review: minor

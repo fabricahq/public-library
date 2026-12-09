@@ -41,3 +41,15 @@ From John Ousterhout, *A Philosophy of Software Design*, 2nd edition: the book's
 | Hard to pick name | 125 | No precise, intuitive name fits. |
 | Hard to describe | 133 | Complete documentation must be long. |
 | Nonobvious code | 150 | Behavior or meaning can't be understood easily. |
+
+## Additional red flags
+
+These sit beside Ousterhout's red flags and go into the same `principles.redFlags` list in the snapshot.
+
+### Unnamed provider
+
+When a feature uses a swappable provider (email, storage, auth, queues, payments), its config should name the provider and keep provider-specific names, rules, and parsing in that provider's package instead of assuming one provider is permanent (for example, inferring SES from a mail domain being set, or spelling SES settings into generic bootstrap code).
+
+- Check env vars, config files, feature flags, struct fields, and constructor options; skip simple on/off toggles with no provider behind them.
+- Cite any sibling feature that already names its provider (such as `*_PROVIDER` or `*_MODE`).
+- **Where findings go:** Record it in `principles.redFlags` as `Unnamed provider` (`seen: true`) with an `issue` diagram, a `fix` that names the provider and moves its settings into its own package, and a `handoff` citing any sibling precedent. When it controls production behavior, note that impact in `summary` and `where` (medium-priority design finding, not cosmetic naming), and reflect leaked provider settings in Principles 8 and 9 where applicable.

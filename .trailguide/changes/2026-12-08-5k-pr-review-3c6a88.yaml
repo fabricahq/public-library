@@ -1,0 +1,3 @@
+summary: Design principles now include an Unnamed provider red flag when config for a swappable provider assumes one provider is permanent or leaks its settings into generic code.
+skills:
+  skills/5k-pr-review: minor
