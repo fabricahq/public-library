@@ -124,9 +124,11 @@
       * {
         box-sizing: border-box;
       }
+      /* Name the ink on body too: WebKit can keep a stale inherited color after the theme changes. */
       body {
         margin: 0;
         overflow: hidden;
+        color: var(--ink);
       }
       button,
       textarea {
@@ -356,10 +358,12 @@
         color: var(--pending-ink);
       }
       .canvas-footer { position:absolute; inset:auto 0 0; height:var(--canvas-footer-height); background:var(--surface); border-top:1px solid var(--line); z-index:4; }
+      /* The legend, next button and zoom tools sit on the footer's vertical center. */
       .legend {
         z-index:4;
         position: absolute;
-        bottom: 25px;
+        top: 50%;
+        transform: translateY(-50%);
         height: 36px;
         left: 32px;
         display: flex;
@@ -373,7 +377,8 @@
       .tools {
         z-index:4;
         position: absolute;
-        bottom: 23px;
+        top: 50%;
+        transform: translateY(-50%);
         right: 30px;
         display: flex;
         gap: 4px;
@@ -398,9 +403,9 @@
       .next {
         z-index:4;
         position: absolute;
-        bottom: 25px;
+        top: 50%;
         left: 50%;
-        transform: translateX(-50%);
+        transform: translate(-50%, -50%);
         border: 1px solid var(--frontier-border);
         border-radius: 22px;
         padding: 10px 17px;
@@ -494,6 +499,7 @@
         padding: 0 3px;
       }
       .panel h2 {
+        color: var(--ink);
         font-size: 20px;
         font-weight: 550;
         letter-spacing: -0.025em;
@@ -558,6 +564,17 @@
         font-weight: 400;
         line-height: 1.55;
       }
+      .recommendation-body { color: var(--secondary-ink); font-size: 12px; line-height: 1.55; }
+      .panel .rich-text p { margin: 0 0 10px; color: inherit; font-size: inherit; line-height: inherit; }
+      .panel .rich-text > :last-child { margin-bottom: 0; }
+      .panel .rich-text :is(ul, ol) { margin: 0 0 10px; padding-left: 1.3em; }
+      .panel .rich-text li { margin: 3px 0; padding-left: 2px; }
+      .panel .rich-text li::marker { color: var(--muted); }
+      .panel .rich-text :is(h1, h2, h3, h4, h5, h6) { margin: 14px 0 6px; color: var(--ink); font-size: 1em; font-weight: 600; letter-spacing: normal; line-height: inherit; }
+      .panel .rich-text code { font-family: var(--k5-mono); font-size: .88em; padding: 1px 4px; border-radius: 4px; background: var(--hover); }
+      .panel .rich-text pre { margin: 0 0 10px; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--hover); font-size: .85em; }
+      .panel .rich-text pre code { padding: 0; background: none; }
+      .panel .rich-text .markdown-table { overflow: auto; margin: 0 0 10px; }
       section.recommendation p.recommendation-summary {
         font-weight: 600;
       }
@@ -1004,8 +1021,8 @@
           #canvas { height:calc(100% - 100px); }
           #artifactLayer { bottom:100px; }
           .canvas-footer { height:100px; }
-          .legend { left:12px; right:12px; bottom:8px; height:auto; flex-wrap:wrap; justify-content:center; gap:4px 12px; }
-          .tools { bottom:44px; right:12px; }
+          .legend { left:12px; right:12px; top:auto; bottom:8px; transform:none; height:auto; flex-wrap:wrap; justify-content:center; gap:4px 12px; }
+          .tools { top:auto; bottom:44px; transform:none; right:12px; }
         }
       }
       @media(max-width:999px) {
@@ -1036,6 +1053,7 @@
         .connection-popover.menu { position:fixed; top:calc(var(--toolbar-height) + 6px); left:12px; right:12px; width:auto; max-width:none; }
         .legend {
           left: 50%;
+          top: auto;
           transform: translateX(-50%);
           bottom: 13px;
           gap: 12px;
@@ -1047,10 +1065,13 @@
         .tools {
         z-index:4;
           right: 16px;
+          top: auto;
+          transform: none;
           bottom: 40px;
         }
         .next {
         z-index:4;
+          top: auto;
           bottom: 45px;
           left: 20px;
           transform: none;
@@ -1135,8 +1156,10 @@
       </div>
     </header>
 <section class="confidence-toolbar" aria-label="Question controls">
+<div class="view-title"><strong id="viewHeading">Question tree</strong><span id="viewHint">Explore how decisions connect</span></div>
 <button type="button" id="confidenceGroups" class="confidence-select" aria-haspopup="dialog" aria-expanded="false" aria-controls="confidenceGroupMenu">Filter questions</button>
 <button id="resetConfidence" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8a6 6 0 1 1 .6 5M4 3v5h5"/></svg>Reset</button><div class="confidence-summary"><span id="confidenceCount" role="status" aria-live="polite"></span></div>
+<div class="confidence-views" role="group" aria-label="Display questions as"><button id="treeView" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="2" width="5" height="4" rx="1"/><path d="M10 6v4M4 13v-3h12v3"/><rect x="1.5" y="13" width="5" height="4" rx="1"/><rect x="13.5" y="13" width="5" height="4" rx="1"/></svg>Tree</button><button id="matrixView" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/></svg>Matrix</button></div>
 <div id="completionControls" class="completion-controls" hidden><span class="completion-label" role="status" aria-live="polite"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="m6 10 2.5 2.5L14 7"/></svg>Interview complete</span><button id="openNextSteps" class="secondary" aria-haspopup="dialog" aria-controls="completionNextSteps">Next steps <span aria-hidden="true">→</span></button></div>
 </section>
     <section id="interviewStatus" class="interview-status" aria-label="Interview progress" hidden>
@@ -1145,7 +1168,7 @@
       <button class="secondary" id="copyNextStep" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 9h11v11H9zM15 5V3H3v12h2"/></svg><span>Copy spec prompt</span></button>
       <button class="text-btn delivery-help-link" id="reconnectHelp" data-delivery-help aria-haspopup="dialog" aria-controls="deliveryHelp" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.01"/></svg><span>How to reconnect</span></button>
     </section>
-    <main id="workspace" aria-label="Design workspace"><section class="workspace-viewbar" aria-label="Question display"><div><strong id="viewHeading">Question tree</strong><span id="viewHint">Explore how decisions connect</span></div><div class="confidence-views" role="group" aria-label="Display questions as"><button id="treeView" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="2" width="5" height="4" rx="1"/><path d="M10 6v4M4 13v-3h12v3"/><rect x="1.5" y="13" width="5" height="4" rx="1"/><rect x="13.5" y="13" width="5" height="4" rx="1"/></svg>Tree</button><button id="matrixView" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/></svg>Matrix</button></div></section>
+    <main id="workspace" aria-label="Design workspace">
     <svg
       id="canvas"
       xmlns="http://www.w3.org/2000/svg"
@@ -1753,7 +1776,7 @@
           : s === "review" ? ["This answer needs another look", deps(n).every(id => settled(get(id))) ? "This question or a prerequisite changed. Check whether your answer still holds." : "Review the earlier questions first, then confirm whether this answer still holds."] : null;
         const noticeContent = notice ? `<aside class="decision-notice" aria-label="${esc(notice[0])}"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.4"/><path d="M10 5.5v4.8l3 1.7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><strong>${esc(notice[0])}</strong><span>${esc(notice[1])}</span></div></aside>` : "";
         const editorAction = answerSubmission(n, custom ? drafts[n.id] : recommendationText(n), directDelivery() || listening ? "Send answer →" : "Save answer");
-        const recommendationBody = `${n.agentRecommendationSummary ? `<p class="recommendation-summary">${esc(n.agentRecommendationSummary)}</p>` : ""}${n.agentRecommendation ? `<p>${esc(n.agentRecommendation)}</p>` : ""}<button class="content-copy" id="copyRecommendation">${copyIcon()}<span>Copy full recommendation</span></button>`;
+        const recommendationBody = `${n.agentRecommendationSummary ? `<p class="recommendation-summary">${esc(n.agentRecommendationSummary)}</p>` : ""}${n.agentRecommendation ? `<div class="recommendation-body rich-text">${richText(n.agentRecommendation)}</div>` : ""}<button class="content-copy" id="copyRecommendation">${copyIcon()}<span>Copy full recommendation</span></button>`;
         const recommendation = hasRecommendation && !editing && !matchesRecommendation ? `<details class="answer-recommendation" id="answerRecommendation"><summary><span>${agent.icon}${esc(agent.name)} recommendation</span></summary><section class="recommendation">${recommendationBody}<div class="recommendation-actions"><button class="recommendation-action" id="useRecommendation">Edit with this recommendation</button></div></section></details>` : "";
         const tabs = hasRecommendation ? `<div class="answer-tabs" role="tablist" aria-label="Answer choice"><button id="recommendationTab" role="tab" aria-selected="${!custom}" aria-controls="answerChoice" tabindex="${custom ? -1 : 0}" ${sending ? "disabled" : ""}><span title="${esc(agent.name)}">${agent.icon}</span>Recommendation</button><button id="customTab" role="tab" aria-selected="${custom}" aria-controls="answerChoice" tabindex="${custom ? 0 : -1}" ${sending ? "disabled" : ""}>My answer</button></div>` : "";
         const editor = editing ? `<div class="answer-composer">${hasRecommendation ? "" : `<h3>${text ? "Edit your answer" : "Your answer"}</h3>`}${tabs}<span class="edit-status" id="editStatus" role="status">${custom && (drafts[n.id] || "").trim() !== (text || "").trim() ? "Unsaved changes" : ""}</span><div id="answerChoice" ${hasRecommendation ? `role="tabpanel" aria-labelledby="${custom ? "customTab" : "recommendationTab"}"` : ""}>${custom ? `<div class="editor"><textarea id="draft" aria-label="Your answer" placeholder="Write your answer…">${esc(drafts[n.id] || "")}</textarea>${drafts[n.id]?.trim() && draftContexts[n.id]?.baseRevision < session.revision ? `<div class="warning">The design changed. Review the current question and earlier answers. Your draft is preserved. <button class="text-btn" id="refreshDraftContext">I’ve reviewed the changes</button></div>` : ""}</div>` : `<div class="recommendation chosen-recommendation">${recommendationBody}<div class="recommendation-options"><button class="text-btn" id="buildRecommendation" ${sending ? "disabled" : ""}>${drafts[n.id]?.trim() && !drafts[n.id].trim().startsWith(recommendationText(n).trim()) ? "Add recommendation to my answer" : "Build on this"}</button><button class="text-btn" id="writeOwnAnswer" ${sending ? "disabled" : ""}>Write my own answer</button></div></div>`}</div><div class="buttons"><button class="primary" id="send" ${editorAction.disabled ? "disabled" : ""}>${editorAction.label}</button>${text ? `<button class="answer-back" id="cancelAnswer" ${sending ? "disabled" : ""}>Cancel</button>` : ""}</div></div>` : "";
@@ -1867,7 +1890,7 @@
         const active = document.activeElement?.id === "draft",
           start = active ? $("draft").selectionStart : 0,
           end = active ? $("draft").selectionEnd : 0;
-        $("panel").innerHTML = `<div class="panel-head"><div class="meta"><span>${esc(n.id)}</span>${newQuestionMark(n)}${n.answer && answerMode(n) !== "saved" ? '<span>Editing answer</span>' : statusMark(n)}</div><button id="closePanel" aria-label="Close question">×</button></div><h2>${esc(n.title)}</h2><p class="question-details">${esc(n.question)}</p><button class="content-copy" id="copyQuestion">${copyIcon()}<span>Copy full question</span></button>${questionHelpContent()}${confidenceOutsideNotice(n)}${responseContent(n)}${clearedAnswerContent(n)}${confidenceDetails(n)}${answerMode(n) !== "saved" && n.answer ? "" : questionNavigation()}`;
+        $("panel").innerHTML = `<div class="panel-head"><div class="meta"><span>${esc(n.id)}</span>${newQuestionMark(n)}${n.answer && answerMode(n) !== "saved" ? '<span>Editing answer</span>' : statusMark(n)}</div><button id="closePanel" aria-label="Close question">×</button></div><h2>${esc(n.title)}</h2><div class="question-details rich-text">${richText(n.question)}</div><button class="content-copy" id="copyQuestion">${copyIcon()}<span>Copy full question</span></button>${questionHelpContent()}${confidenceOutsideNotice(n)}${responseContent(n)}${clearedAnswerContent(n)}${confidenceDetails(n)}${answerMode(n) !== "saved" && n.answer ? "" : questionNavigation()}`;
         renderQuestionHelp(n);
         $("closePanel").onclick = closePanel;
         if ($("clearAnswer")) $("clearAnswer").onclick = () => clearAnswer(n);
@@ -2150,6 +2173,8 @@
           renderPanel();
         }
       }
+      // Questions and recommendations use the same escaped Markdown subset as documents: paragraphs, lists, bold, italic and code.
+      function richText(text) { return documentMarkup(String(text ?? '')); }
       // Escape source before applying a small, display-only Markdown subset.
       // The Source view always exposes the exact file contents.
       function documentMarkup(text, outline = []) {
