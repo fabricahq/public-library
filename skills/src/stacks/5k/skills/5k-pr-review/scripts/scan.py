@@ -24,14 +24,15 @@ writing about it. Each subcommand prints JSON; the agent turns it into the snaps
             scan.history.
             Prints what still needs writing, by section; when that list is empty, render and publish.
   verify    Check the snapshot's facts against the head, recomputed from scratch: head, stats, scan.history,
-            each shown table's columns, which components are new or changed, and their properties, and that
-            every screenshot, recording and preview build records the commit it was made at. Run it before
+            each shown table's columns, which components are new or changed, and their properties, the shape
+            of each section added on request and that it was built at the head, and that every screenshot, recording and preview build records the commit it was made at. Run it before
             every publish; it exits non-zero and lists each mismatch, and lists under `behind` what was made
             before the head.
   history   Record the PR's commits, each with how many commits behind the head it is, in scan.history, so
             the page can say how old each screenshot, recording and preview build is.
-  started   Mark the snapshot as being rescanned, so a page rendered from it tells viewers an agent has started.
-  progress  Add a step to that mark's log, which the page's Rescan dropdown shows.
+  started   Mark the snapshot as being rescanned, or with --change as making a page change a reader asked for,
+            so a page rendered from it tells viewers an agent has started.
+  progress  Add a step to that mark's log, which the page's Rescan dropdown, or its chat, shows.
   snapshot  Take the snapshot back out of a page render.py wrote, such as the published one, to rescan from.
   publish   Say which files under a folder a republish must send: the ones new or changed since the snapshot's
             last publish, and the ones gone, recorded by hash in the snapshot's scan.published. It first
@@ -728,6 +729,9 @@ def cmd_rescan(o):
     if snap.get("blastRadius"):
         # New commits can widen or narrow what a mistake would reach, so the ratings are checked every time.
         todo["blastRadius"] = {"rerun": "scan.py blast, then scan.py blast-level", "commits": ch["sinceCommits"]}
+    if snap.get("custom"):
+        # A section added on request was built from the code at its own head; redo it with its recipe.
+        todo["custom"] = [{"id": c.get("id"), "title": c.get("title"), "builtAt": c.get("head"), "recipe": c.get("recipe")} for c in snap["custom"]]
     scan["head"] = head_full
     snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1))
     print(json.dumps({"head": ch["head"], "moved": True, "commits": ch["sinceCommits"],
@@ -759,6 +763,62 @@ def foreign_previews(snap):
         if url and (re.match(r"[a-z][a-z0-9+.-]*:", url, re.I) or url.startswith("//") or not url.startswith("previews/")):
             bad.append(f"frontend.{n}.preview.url: frames {url}, which the canvas can't load; publish the build under "
                        "previews/ beside the page, point url there, and link the deployed one with live")
+    return bad
+
+
+CUSTOM_BLOCKS = {"text": "text", "list": "items", "table": "rows", "findings": "items", "ratings": "items"}
+SEVERITIES = ("high", "medium", "low", "info")
+BUILT_IN = {"overview", "blastRadius", "database", "backend", "frontend", "architecture", "principles", "verification", "deadCode", "media"}
+
+
+def custom_problems(custom, head):
+    """Sections the agent added on request (`custom`): each needs the shape the page draws, the request it
+    answers, the recipe Make permanent hands on, and the head it was built at, which must be the PR's."""
+    if not isinstance(custom, list):
+        return ["custom: must be a list of sections"]
+    bad, seen = [], set()
+    for k, c in enumerate(custom):
+        where = f"custom[{k}]"
+        if not isinstance(c, dict):
+            bad.append(f"{where}: must be an object"); continue
+        cid = c.get("id")
+        if not isinstance(cid, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", cid):
+            bad.append(f"{where}.id: give a lowercase slug such as security-posture")
+        elif cid in seen or cid in BUILT_IN:
+            bad.append(f"{where}.id: {cid} is taken")
+        else:
+            where = f"custom.{cid}"
+        seen.add(cid)
+        for f in ("title", "summary"):
+            if not str(c.get(f) or "").strip():
+                bad.append(f"{where}.{f}: missing")
+        if not str((c.get("request") or {}).get("text") or "").strip():
+            bad.append(f"{where}.request.text: quote the reader's request")
+        rec = c.get("recipe") or {}
+        if not any(rec.get(f) for f in ("gather", "judge", "commands")):
+            bad.append(f"{where}.recipe: record what you read or ran and how you judged it, for Make permanent")
+        if not c.get("head"):
+            bad.append(f"{where}.head: set the commit you built it at")
+        elif len(str(c["head"])) < 7 or not head.startswith(str(c["head"])):
+            bad.append(f"{where}.head: built at {c['head']}, the PR is at {head[:7]}; redo it with its recipe at the head")
+        blocks = c.get("blocks")
+        if not isinstance(blocks, list) or not blocks:
+            bad.append(f"{where}.blocks: give at least one block"); continue
+        for n, b in enumerate(blocks):
+            t = (b or {}).get("type")
+            if t not in CUSTOM_BLOCKS:
+                bad.append(f"{where}.blocks[{n}].type: {t!r} is not one of {', '.join(CUSTOM_BLOCKS)}"); continue
+            if not b.get(CUSTOM_BLOCKS[t]):
+                bad.append(f"{where}.blocks[{n}]: a {t} block needs `{CUSTOM_BLOCKS[t]}`")
+            if t == "table":
+                cols = len(b.get("columns") or [])
+                if not cols or any(not isinstance(r, list) or len(r) != cols for r in b.get("rows") or []):
+                    bad.append(f"{where}.blocks[{n}]: every row needs one cell per column")
+            for i, it in enumerate(b.get("items") or [] if t in ("findings", "ratings") else []):
+                if t == "findings" and (it.get("severity") not in SEVERITIES or not it.get("title")):
+                    bad.append(f"{where}.blocks[{n}].items[{i}]: a finding needs a title and a severity ({', '.join(SEVERITIES)})")
+                if t == "ratings" and (it.get("rating") not in ("none", "low", "medium", "high") or not it.get("label")):
+                    bad.append(f"{where}.blocks[{n}].items[{i}]: a rating needs a label and a rating (none, low, medium, high)")
     return bad
 
 
@@ -856,6 +916,9 @@ def cmd_verify(o):
         except ValueError as e:
             bad.append(f"blastRadius: {e}")
         checked.append("blastRadius")
+    if "custom" in snap:
+        bad += custom_problems(snap.get("custom"), head)
+        checked.append("custom")
     hist = history(o)
     if scan.get("history") != hist:
         mine = scan.get("history") or []
@@ -1141,30 +1204,35 @@ def cmd_snapshot(o):
     if not m:
         raise SystemExit(f"{o.page} has no 5K PR review snapshot")
     data = json.loads(m.group(1).replace("<\\/", "</"))
-    data.pop("renderedAt", None); data.pop("rescan", None)
+    data.pop("renderedAt", None); data.pop("rescan", None); data.pop("change", None)
     Path(o.out).write_text(json.dumps(data, ensure_ascii=False, indent=1))
     print(json.dumps({"out": o.out, "scan": data.get("scan"), "sections": [k for k in data if isinstance(data[k], (dict, list)) and k not in ("pr", "scan", "people", "personas", "catalog", "demos")]}))
 
 
 def cmd_started(o):
-    """Mark a rescan as under way. Render and republish the page alone right after, so its Rescan button
-    shows that an agent has started; scan.py publish clears the mark for the finished page."""
+    """Mark a rescan, or with --change a page change a reader asked for, as under way. Render and republish
+    the page alone right after, so its Rescan button, or its chat, shows that an agent has started;
+    scan.py publish clears the mark for the finished page."""
     snap = json.loads(Path(o.snapshot).read_text())
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    snap["rescan"] = {"status": "running", "startedAt": now, "log": [{"at": now, "text": "The agent started" + (f": {o.note}." if o.note else ".")}]}
+    key = "change" if o.change else "rescan"
+    snap[key] = {"status": "running", "startedAt": now, "log": [{"at": now, "text": "The agent started" + (f": {o.note}." if o.note else ".")}]}
+    if o.change:
+        snap[key]["request"] = o.change
     Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
-    print(json.dumps(snap["rescan"]))
+    print(json.dumps(snap[key]))
 
 
 def cmd_progress(o):
     """Add one step to a running rescan's log. Render and republish the page alone after it, for a step
     worth the reader's notice, such as rebuilding previews; each republish reloads the page."""
     snap = json.loads(Path(o.snapshot).read_text())
-    if not (snap.get("rescan") or {}).get("status") == "running":
-        raise SystemExit("no rescan is marked running; run scan.py started first")
-    snap["rescan"].setdefault("log", []).append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "text": o.step})
+    key = "change" if o.change else "rescan"
+    if not (snap.get(key) or {}).get("status") == "running":
+        raise SystemExit(f"no {'page change' if o.change else 'rescan'} is marked running; run scan.py started{' --change' if o.change else ''} first")
+    snap[key].setdefault("log", []).append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "text": o.step})
     Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
-    print(json.dumps(snap["rescan"]["log"][-1]))
+    print(json.dumps(snap[key]["log"][-1]))
 
 
 def cmd_publish(o):
@@ -1195,7 +1263,7 @@ def cmd_publish(o):
     files.update({p: None for p in before if p not in now})
     if not o.dry_run:
         scan["published"] = now
-        snap.pop("rescan", None)
+        snap.pop("rescan", None); snap.pop("change", None)
         Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
     print(json.dumps({"send": len([v for v in files.values() if v]), "remove": len([v for v in files.values() if v is None]),
                       "unchanged": len(now) - len([p for p in files if p in now]), "firstPublish": not before,
@@ -1341,7 +1409,9 @@ def main():
     p = sub.add_parser("blast", parents=[common]); p.add_argument("--max-files", type=int, default=15, help="the most changed files to list by dependents")
     p = sub.add_parser("blast-level"); p.add_argument("--snapshot", required=True)
     p = sub.add_parser("started"); p.add_argument("--snapshot", required=True); p.add_argument("--note", help="a few words on what the rescan will do")
+    p.add_argument("--change", metavar="REQUEST", help="mark a page change the reader asked for, quoting the request, instead of a rescan")
     p = sub.add_parser("progress"); p.add_argument("--snapshot", required=True); p.add_argument("--step", required=True, help="what the agent is doing now, as a sentence")
+    p.add_argument("--change", action="store_true", help="log the running page change, not a rescan")
     p = sub.add_parser("snapshot"); p.add_argument("--page", required=True, help="a page render.py wrote"); p.add_argument("--out", required=True)
     p = sub.add_parser("publish"); p.add_argument("--root", required=True, help="the folder holding the page's files at their published paths")
     p.add_argument("--snapshot", required=True); p.add_argument("--dry-run", action="store_true")

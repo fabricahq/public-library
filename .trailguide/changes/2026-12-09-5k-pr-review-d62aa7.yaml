@@ -1,0 +1,3 @@
+summary: The page's chat can ask the agent to add a section the page doesn't show, such as a security posture analysis, and each added section has Make permanent, a prompt that makes it part of the skill.
+skills:
+  skills/5k-pr-review: minor
