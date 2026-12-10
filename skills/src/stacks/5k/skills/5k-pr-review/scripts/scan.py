@@ -981,7 +981,9 @@ def ts_dependents(repo, head, f, tree):
     if not stem:
         return []
     target = str(p.with_suffix(""))
-    out = git(repo, "grep", "-I", "-n", "-E", rf"""(from|import\(|require\()\s*['"][^'"]*\b{re.escape(stem)}(\.[cm]?[jt]sx?)?['"]""",
+    # Git's -E is the platform's regex: macOS's has no \b, so a pattern that relies on one matches nothing there.
+    # Find lines that name the stem with -F, which behaves the same everywhere, and match specifiers below.
+    out = git(repo, "grep", "-I", "-n", "-F", "-e", stem,
               head, "--", "*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.vue", "*.svelte", check=False)
     deps = set()
     for line in out.splitlines():
