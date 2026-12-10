@@ -1,0 +1,3 @@
+summary: Pages declare UTF-8, so arrows and separators such as ↗, → and · no longer show as â†— when the page is served without a charset.
+skills:
+  skills/5k-pr-review: patch

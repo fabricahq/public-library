@@ -126,12 +126,12 @@ def cmd_checkout(o):
     name, digest = lock_digest(tree)
     stamp = tree / ".5k-pr-review-installed"
     installed = False
-    if name and (not stamp.exists() or stamp.read_text() != digest) and not o.no_install:
+    if name and (not stamp.exists() or stamp.read_text(encoding='utf-8') != digest) and not o.no_install:
         tool = {"bun.lock": ["bun", "install", "--frozen-lockfile"], "bun.lockb": ["bun", "install", "--frozen-lockfile"],
                 "package-lock.json": ["npm", "ci"], "pnpm-lock.yaml": ["pnpm", "install", "--frozen-lockfile"],
                 "yarn.lock": ["yarn", "install", "--frozen-lockfile"]}[name]
         subprocess.run(tool, cwd=tree, check=True, capture_output=True)
-        stamp.write_text(digest)
+        stamp.write_text(digest, encoding='utf-8')
         installed = True
     print(json.dumps({"tree": str(tree), "ref": git(str(tree), "rev-parse", "--short", "HEAD").strip(), "installed": installed}))
 
@@ -175,15 +175,15 @@ def build_db(o, ref, name):
     sqls = [migration_sql(blobs[f], o.format) for f in files]
     # A database built from the same migrations is the same database: keep it and its dump, so a rescan after
     # the head moved rebuilds the head alone, and one whose migrations didn't change rebuilds neither.
-    digest = hashlib.sha256(json.dumps([Path(o.setup).read_text() if o.setup else "", files, sqls]).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps([Path(o.setup).read_text(encoding='utf-8') if o.setup else "", files, sqls]).encode()).hexdigest()
     cache = Path(o.out) / f".{name}.digest"; dump_file = Path(o.out) / f".{name}.sql"
     exists = run_psql(["-d", "postgres", "-At", "-c", f"SELECT 1 FROM pg_database WHERE datname = '{name}'"]).strip() == "1"
-    if not o.rebuild and exists and cache.exists() and cache.read_text() == digest and dump_file.exists():
-        return files, dump_file.read_text(), True
+    if not o.rebuild and exists and cache.exists() and cache.read_text(encoding='utf-8') == digest and dump_file.exists():
+        return files, dump_file.read_text(encoding='utf-8'), True
     run_psql(["-d", "postgres", "-c", f'DROP DATABASE IF EXISTS "{name}"'])
     run_psql(["-d", "postgres", "-c", f'CREATE DATABASE "{name}"'])
     if o.setup:
-        run_psql(["-d", name], Path(o.setup).read_text())
+        run_psql(["-d", name], Path(o.setup).read_text(encoding='utf-8'))
     # One psql for every migration; when one fails, find which on a fresh database, one file at a time.
     try:
         run_psql(["-d", name], "\n;\n".join(sqls))
@@ -191,14 +191,14 @@ def build_db(o, ref, name):
         run_psql(["-d", "postgres", "-c", f'DROP DATABASE IF EXISTS "{name}"'])
         run_psql(["-d", "postgres", "-c", f'CREATE DATABASE "{name}"'])
         if o.setup:
-            run_psql(["-d", name], Path(o.setup).read_text())
+            run_psql(["-d", name], Path(o.setup).read_text(encoding='utf-8'))
         for f, sql in zip(files, sqls):
             try:
                 run_psql(["-d", name], sql)
             except SystemExit as e:
                 raise SystemExit(f"{ref}:{f}: {e}")
     dump = subprocess.run(shlex.split(os.environ.get("PR_REVIEW_PG_DUMP", "pg_dump")) + ["-s", "-O", "-x", "-d", name], capture_output=True, text=True, check=True).stdout
-    dump_file.write_text(dump); cache.write_text(digest)
+    dump_file.write_text(dump, encoding='utf-8'); cache.write_text(digest, encoding='utf-8')
     return files, dump, False
 
 
@@ -265,7 +265,7 @@ def schema(o):
     with ThreadPoolExecutor(2) as ex:
         fb, fh = ex.submit(build_db, o, o.base, f"{tag}_base"), ex.submit(build_db, o, o.head, f"{tag}_head")
         (bf, bd, base_kept), (hf, hd, head_kept) = fb.result(), fh.result()
-    (out / "schema-base.sql").write_text(bd); (out / "schema-head.sql").write_text(hd)
+    (out / "schema-base.sql").write_text(bd, encoding='utf-8'); (out / "schema-head.sql").write_text(hd, encoding='utf-8')
     a, b = parse_dump(bd), parse_dump(hd)
     tables = {}
     for name in sorted(set(a) | set(b)):
@@ -283,7 +283,7 @@ def schema(o):
                           "changed": [f for f in hf if f in bf and subprocess.run(["git", "-C", o.repo, "diff", "--quiet", o.base, o.head, "--", f]).returncode]},
            "tables": tables,
            "functions": {k: v for k, v in diff_dicts(parse_functions(bd), parse_functions(hd)).items() if v["status"] != "same"}}
-    (out / "schema-diff.json").write_text(json.dumps(res, indent=1))
+    (out / "schema-diff.json").write_text(json.dumps(res, indent=1), encoding='utf-8')
     return res
 
 
@@ -313,7 +313,7 @@ def stats(o):
 
 def knip_findings(tree, config):
     if config:
-        Path(tree, "knip.json").write_text(Path(config).read_text())
+        Path(tree, "knip.json").write_text(Path(config).read_text(encoding='utf-8'), encoding='utf-8')
     r = subprocess.run(["bunx", "knip@5", "--reporter", "json"], cwd=tree, capture_output=True, text=True)
     if config:
         Path(tree, "knip.json").unlink()
@@ -351,16 +351,16 @@ def cached(cache, tree, key, fn):
     dirty = git(str(tree), "status", "--porcelain", "--untracked-files=no")
     f = Path(cache) / f"{hashlib.sha256((sha + key).encode()).hexdigest()[:20]}.json"
     if f.exists() and not dirty:
-        return json.loads(f.read_text())
+        return json.loads(f.read_text(encoding='utf-8'))
     res = fn()
     if not dirty:
-        Path(cache).mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(res))
+        Path(cache).mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(res), encoding='utf-8')
     return res
 
 
 def cmd_deadcode(o):
     res = {}
-    cfg = Path(o.knip_config).read_text() if o.knip_config else ""
+    cfg = Path(o.knip_config).read_text(encoding='utf-8') if o.knip_config else ""
     jobs = {}
     # Base and head, and knip and the Go tools, run at once; each tree's findings come from the cache when
     # that tree's commit was run before with the same options.
@@ -576,7 +576,7 @@ def jscpd_blocks(o, added):
         report = Path(out, "jscpd-report.json")
         if r.returncode != 0 or not report.exists():
             return {"error": f"jscpd exited {r.returncode}: " + ((r.stderr or r.stdout).strip()[-400:] or "no output")}
-        data = json.loads(report.read_text())
+        data = json.loads(report.read_text(encoding='utf-8'))
     finally:
         shutil.rmtree(out, ignore_errors=True)
     hits = []
@@ -641,12 +641,12 @@ def behind(hist, commit):
 def cmd_history(o):
     """Record the PR's commits on the snapshot (`scan.history`), so the page can say how far behind the head
     each screenshot, recording and preview build is. A scan runs it once; scan.py rescan does it itself."""
-    snap = json.loads(Path(o.snapshot).read_text())
+    snap = json.loads(Path(o.snapshot).read_text(encoding='utf-8'))
     scan = snap.setdefault("scan", {})
     o.head = o.head or "HEAD"
     o.base = o.base or scan.get("base") or snap["pr"]["base"]
     scan["history"] = history(o)
-    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
     stale = [(w, c, behind(scan["history"], c)) for w, c in captured(snap) if c != "unknown"]
     print(json.dumps({"history": len(scan["history"]), "head": scan["history"][:1],
                       "behind": [{"where": w, "commit": c, "behind": b if b is not None else "not in the PR"}
@@ -659,7 +659,7 @@ def cmd_rescan(o):
     for each section what changed under it, so the agent writes only that. Prose stays the agent's: nothing
     here rewrites a description."""
     snap_path = Path(o.snapshot)
-    snap = json.loads(snap_path.read_text())
+    snap = json.loads(snap_path.read_text(encoding='utf-8'))
     scan = snap.setdefault("scan", {})
     if not scan.get("head"):
         raise SystemExit("the snapshot has no scan.head; scan the PR in full")
@@ -676,7 +676,7 @@ def cmd_rescan(o):
         # snapshot's head with its history.
         snap["pr"]["headSha"] = ch["head"]
         scan["head"] = head_full
-        snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+        snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
         print(json.dumps({"head": ch["head"], "moved": False, "todo": {}, "next": "render and republish the page alone"}, indent=1))
         return
     snap["pr"]["headSha"] = ch["head"]
@@ -706,7 +706,7 @@ def cmd_rescan(o):
         todo["database"] = {"migrationsChanged": ch["sinceByKind"].get("migration", []), "note": "pass --migrations-format to diff the schema here"}
     if redo["frontend"] and o.frontend:
         comps = components(o)
-        (out / "components.json").write_text(json.dumps(comps, indent=1))
+        (out / "components.json").write_text(json.dumps(comps, indent=1), encoding='utf-8')
         shown = items(snap, "frontend")
         since = set(ch["sinceByKind"].get("component", []))
         root = o.frontend.rstrip("/") + "/"
@@ -729,7 +729,7 @@ def cmd_rescan(o):
         # New commits can widen or narrow what a mistake would reach, so the ratings are checked every time.
         todo["blastRadius"] = {"rerun": "scan.py blast, then scan.py blast-level", "commits": ch["sinceCommits"]}
     scan["head"] = head_full
-    snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+    snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
     print(json.dumps({"head": ch["head"], "moved": True, "commits": ch["sinceCommits"],
                       "redo": redo, "todo": todo}, indent=1))
 
@@ -766,7 +766,7 @@ def cmd_verify(o):
     """Facts the snapshot states that a script can recompute, checked at the head from scratch rather than from
     the last scan, so an incremental rescan can't leave a stale fact on the page unnoticed. Prose is not
     checked; the agent rereads the items rescan lists."""
-    snap = json.loads(Path(o.snapshot).read_text())
+    snap = json.loads(Path(o.snapshot).read_text(encoding='utf-8'))
     o.head = o.head or "HEAD"
     scan = snap.get("scan") or {}
     o.base = o.base or scan.get("base") or snap["pr"]["base"]
@@ -781,7 +781,7 @@ def cmd_verify(o):
             bad.append(f"stats.{k}: the snapshot says {st[k]}, the diff says {v}")
     checked.append("stats")
     if o.schema_diff:
-        diff = json.loads(Path(o.schema_diff).read_text())
+        diff = json.loads(Path(o.schema_diff).read_text(encoding='utf-8'))
         if not str(diff.get("head", "")) or git(o.repo, "rev-parse", diff["head"]).strip() != head:
             bad.append(f"database: {o.schema_diff} was built at {diff.get('head')}, not the head; run scan.py schema --all again")
         tables = diff["tables"]
@@ -825,7 +825,7 @@ def cmd_verify(o):
                 bad.append(f"frontend.{n}: on the canvas as {i.get('status')}, but its source doesn't change in the PR")
         checked.append("frontend")
     if o.props:
-        props = json.loads(Path(o.props).read_text())
+        props = json.loads(Path(o.props).read_text(encoding='utf-8'))
         every = {**items(snap, "backend"), **items(snap, "frontend")}
         for n, got in props.items():
             i = every.get(n)
@@ -922,7 +922,7 @@ def blast_level(factors):
 
 def cmd_blast_level(o):
     """Write the level the snapshot's blastRadius factors give, with its steps, into the snapshot."""
-    snap = json.loads(Path(o.snapshot).read_text())
+    snap = json.loads(Path(o.snapshot).read_text(encoding='utf-8'))
     br = snap.get("blastRadius")
     if not br:
         raise SystemExit("the snapshot has no blastRadius; rate its factors first")
@@ -930,7 +930,7 @@ def cmd_blast_level(o):
         br["level"], br["rule"] = blast_level(br.get("factors") or {})
     except ValueError as e:
         raise SystemExit(f"blastRadius: {e}")
-    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
     print(json.dumps({"level": br["level"], "rule": br["rule"]}, indent=1))
 
 
@@ -1136,34 +1136,34 @@ def cmd_blast(o):
 def cmd_snapshot(o):
     """The snapshot a page carries, as render.py embedded it, so a rescan in a fresh session starts from the
     published page rather than from nothing."""
-    page = Path(o.page).read_text()
+    page = Path(o.page).read_text(encoding='utf-8')
     m = re.search(r'<script type="application/json" id="pr-data">(.*?)</script>', page, re.S)
     if not m:
         raise SystemExit(f"{o.page} has no 5K PR review snapshot")
     data = json.loads(m.group(1).replace("<\\/", "</"))
     data.pop("renderedAt", None); data.pop("rescan", None)
-    Path(o.out).write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    Path(o.out).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
     print(json.dumps({"out": o.out, "scan": data.get("scan"), "sections": [k for k in data if isinstance(data[k], (dict, list)) and k not in ("pr", "scan", "people", "personas", "catalog", "demos")]}))
 
 
 def cmd_started(o):
     """Mark a rescan as under way. Render and republish the page alone right after, so its Rescan button
     shows that an agent has started; scan.py publish clears the mark for the finished page."""
-    snap = json.loads(Path(o.snapshot).read_text())
+    snap = json.loads(Path(o.snapshot).read_text(encoding='utf-8'))
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     snap["rescan"] = {"status": "running", "startedAt": now, "log": [{"at": now, "text": "The agent started" + (f": {o.note}." if o.note else ".")}]}
-    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
     print(json.dumps(snap["rescan"]))
 
 
 def cmd_progress(o):
     """Add one step to a running rescan's log. Render and republish the page alone after it, for a step
     worth the reader's notice, such as rebuilding previews; each republish reloads the page."""
-    snap = json.loads(Path(o.snapshot).read_text())
+    snap = json.loads(Path(o.snapshot).read_text(encoding='utf-8'))
     if not (snap.get("rescan") or {}).get("status") == "running":
         raise SystemExit("no rescan is marked running; run scan.py started first")
     snap["rescan"].setdefault("log", []).append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "text": o.step})
-    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
     print(json.dumps(snap["rescan"]["log"][-1]))
 
 
@@ -1175,7 +1175,7 @@ def cmd_publish(o):
     listed under `escaped`, and lists other files that still hold one under `unescaped`; a dry run writes
     nothing but hashes what a real run would send."""
     root = Path(o.root)
-    snap = json.loads(Path(o.snapshot).read_text())
+    snap = json.loads(Path(o.snapshot).read_text(encoding='utf-8'))
     scan = snap.setdefault("scan", {})
     before = scan.get("published") or {}
     now, escaped, unescaped = {}, {}, {}
@@ -1196,7 +1196,7 @@ def cmd_publish(o):
     if not o.dry_run:
         scan["published"] = now
         snap.pop("rescan", None)
-        Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1))
+        Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
     print(json.dumps({"send": len([v for v in files.values() if v]), "remove": len([v for v in files.values() if v is None]),
                       "unchanged": len(now) - len([p for p in files if p in now]), "firstPublish": not before,
                       **({"escaped": escaped} if escaped else {}), **({"unescaped": unescaped} if unescaped else {}),
