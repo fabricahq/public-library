@@ -1,0 +1,3 @@
+summary: Blast radius counts TypeScript and JavaScript dependents on macOS too; it reported 0 there because macOS Git's regex has no \b.
+skills:
+  skills/5k-pr-review: patch
