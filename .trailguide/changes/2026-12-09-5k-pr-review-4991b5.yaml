@@ -1,0 +1,3 @@
+summary: 'Live previews load when the page is opened as a plain file: SKILL.md asks for a classic bundle without module scripts or crossorigin, built from inside the frontend so Tailwind keeps its classes; walk.cjs opens builds over file:// and flags unstyled states, and scan.py verify takes --root and fails a module or crossorigin preview build.'
+skills:
+  skills/5k-pr-review: minor
