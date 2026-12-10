@@ -762,6 +762,37 @@ def foreign_previews(snap):
     return bad
 
 
+# What a preview page asks of the browser that a page opened as a plain file can't get: browsers give a file://
+# page no origin, so Chrome and Safari refuse its module scripts and every request marked crossorigin, and the
+# frame stays blank. A classic script and a stylesheet without crossorigin load over file://, HTTP and Artifacts.
+PLAIN_FILE_BLOCKERS = (
+    (re.compile(r"<script\b[^>]*\btype\s*=\s*[\"']?module\b", re.I), '<script type="module">'),
+    (re.compile(r"<link\b[^>]*\brel\s*=\s*[\"']?modulepreload\b", re.I), '<link rel="modulepreload">'),
+    (re.compile(r"<(?:script|link)\b[^>]*\scrossorigin\b", re.I), "a crossorigin attribute"),
+)
+
+
+def plain_file_previews(snap, root):
+    """Preview builds a reader who opens the page as a plain file would see blank: a preview whose url names a
+    file root doesn't have, and each page under root/previews/ that loads a module script or marks a request
+    crossorigin, as Vite does by default. A page lists once per kind, at its first line that has it."""
+    bad = []
+    for n, i in items(snap, "frontend").items():
+        url = str((i.get("preview") or {}).get("url") or "")
+        if url.startswith("previews/") and not (root / re.split(r"[?#]", url)[0]).is_file():
+            bad.append(f"frontend.{n}.preview.url: {root / re.split(r'[?#]', url)[0]} doesn't exist; publish the build there")
+    for page in sorted((root / "previews").rglob("*.html")):
+        text = page.read_text(encoding='utf-8', errors='replace')
+        for pattern, what in PLAIN_FILE_BLOCKERS:
+            m = pattern.search(text)
+            if m:
+                line = text.count("\n", 0, m.start()) + 1
+                bad.append(f"{page.relative_to(root).as_posix()}:{line}: has {what}, which browsers refuse in a page opened as a "
+                           "plain file, so its frames stay blank; build a classic script and stylesheet without crossorigin "
+                           "(see Previews in SKILL.md)")
+    return bad
+
+
 def cmd_verify(o):
     """Facts the snapshot states that a script can recompute, checked at the head from scratch rather than from
     the last scan, so an incremental rescan can't leave a stale fact on the page unnoticed. Prose is not
@@ -841,6 +872,12 @@ def cmd_verify(o):
                     bad.append(f"props.{n}.{x}: in the source, not on the canvas")
         checked.append("props")
     bad += foreign_previews(snap)
+    framed = [n for n, i in items(snap, "frontend").items() if str((i.get("preview") or {}).get("url") or "").startswith("previews/")]
+    if getattr(o, "root", None):
+        bad += plain_file_previews(snap, Path(o.root))
+    elif framed:
+        bad.append(f"previews: {len(framed)} frame a build under previews/; pass --root, the folder that holds the page's "
+                   "files at their published paths, so verify can check the build loads as a plain file")
     checked.append("previews")
     for sec in ("backend", "frontend"):
         for n, i in items(snap, sec).items():
@@ -1339,6 +1376,7 @@ def main():
     p = sub.add_parser("verify", parents=[common]); p.add_argument("--snapshot", required=True)
     p.add_argument("--schema-diff", help="schema-diff.json from scan.py schema --all at the head"); p.add_argument("--frontend", help="the frontend's folder, to check components")
     p.add_argument("--props", help="props.cjs output at the head, keyed by component")
+    p.add_argument("--root", help="the folder holding the page's files at their published paths, to check the preview build")
     p = sub.add_parser("history", parents=[common]); p.add_argument("--snapshot", required=True)
     p = sub.add_parser("blast", parents=[common]); p.add_argument("--max-files", type=int, default=15, help="the most changed files to list by dependents")
     p = sub.add_parser("blast-level"); p.add_argument("--snapshot", required=True)
