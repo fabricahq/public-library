@@ -25,7 +25,7 @@ def with_shell(page, where):
         raise ValueError(f'{where} must mark the 5k shell with exactly one {mark}')
     for css in (SKILL / '5k-shell.css', SKILL.parent.parent / 'shared' / '5k-shell' / '5k-shell.css'):
         if css.is_file():
-            return page.replace(mark, css.read_text().rstrip())
+            return page.replace(mark, css.read_text(encoding='utf-8').rstrip())
     raise FileNotFoundError(f'{SKILL} has no 5k-shell.css; reinstall the skill')
 
 
@@ -34,7 +34,7 @@ def main() -> int:
         print(__doc__, file=sys.stderr)
         return 2
     snap_path, out_path = map(pathlib.Path, sys.argv[1:])
-    data = json.loads(snap_path.read_text())
+    data = json.loads(snap_path.read_text(encoding='utf-8'))
     missing = [k for k in REQUIRED if k not in data]
     if missing:
         print(f"snapshot is missing {', '.join(missing)}", file=sys.stderr)
@@ -43,7 +43,7 @@ def main() -> int:
         print("snapshot has no sections", file=sys.stderr)
         return 1
     page_path = SKILL / "assets" / "canvas.html"
-    template = with_shell(page_path.read_text(), page_path)
+    template = with_shell(page_path.read_text(encoding='utf-8'), page_path)
     # A rescan the page asked for ends when it loads a page rendered after the request.
     data["renderedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     pr = data["pr"]
@@ -52,7 +52,7 @@ def main() -> int:
     # tool refuses in a page, the way JSON allows inside a string.
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/").replace("\ufffd", "\\ufffd")
     page = template.replace("__PR_TITLE__", html.escape(title)).replace("__PR_DATA__", payload)
-    out_path.write_text(page)
+    out_path.write_text(page, encoding='utf-8')
     print(f"wrote {out_path} ({out_path.stat().st_size:,} bytes)")
     return 0
 
