@@ -1,0 +1,3 @@
+summary: Correctness and security reviewers now run on GPT-6.3 Astra instead of GPT-6.2 Astra, and the model picker and cost estimate include GPT-6.3 Astra.
+skills:
+  skills/5k-code-review: minor

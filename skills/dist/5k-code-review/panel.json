@@ -14,7 +14,7 @@
       "summary": "Traces concrete inputs through the new logic to find wrong results",
       "agent": {
         "harness": "codex",
-        "model": "gpt-6.2-astra",
+        "model": "gpt-6.3-astra",
         "effort": "high"
       },
       "focus": "focus/check-correctness.md",
@@ -24,7 +24,7 @@
       "summary": "Checks trust boundaries, secrets, injection, and tenant isolation",
       "agent": {
         "harness": "codex",
-        "model": "gpt-6.2-astra",
+        "model": "gpt-6.3-astra",
         "effort": "high"
       },
       "focus": "focus/check-security.md",
@@ -152,6 +152,16 @@
       "id": "claude-haiku-5-5",
       "name": "Haiku 5.5",
       "harness": "claude-code"
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "name": "GPT-6.3 Astra",
+      "harness": "codex",
+      "price": {
+        "input": 8.0,
+        "cached_input": 0.4,
+        "output": 40.0
+      }
     },
     {
       "id": "gpt-6.2-astra",
