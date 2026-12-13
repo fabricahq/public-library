@@ -564,7 +564,8 @@ class PureHelpers(unittest.TestCase):
 class PanelRun(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        root = Path(self.temp.name)
+        # Resolved, because git reports real paths: on macOS the temp folder sits behind the /var -> /private/var link.
+        root = Path(self.temp.name).resolve()
         self.bin = root / 'bin'
         self.bin.mkdir()
         self.repo = root / 'repo'

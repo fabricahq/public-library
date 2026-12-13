@@ -5,8 +5,8 @@ Review a change with a panel of nine focused reviewers instead of one generalist
 | Reviewer | Checks | Runs on |
 | --- | --- | --- |
 | check-acceptance-criteria | Checks the change against the known acceptance criteria and product decisions | Claude Opus, high effort |
-| check-correctness | Traces concrete inputs through the new logic to find wrong results | Codex, GPT-6.2 Astra, high effort |
-| check-security | Checks trust boundaries, secrets, injection, and tenant isolation | Codex, GPT-6.2 Astra, high effort |
+| check-correctness | Traces concrete inputs through the new logic to find wrong results | Codex, GPT-6.3 Astra, high effort |
+| check-security | Checks trust boundaries, secrets, injection, and tenant isolation | Codex, GPT-6.3 Astra, high effort |
 | check-rules | Checks the change against the repository's written rules: Trail Guide rules, AGENTS.md, CLAUDE.md, and style guides | Claude Opus |
 | check-docs | Checks that the docs still match the code after this change | Claude Opus |
 | check-supportability | Checks that failures surface, can be traced, and can be recovered | Codex, GPT-6.2 Sol, high effort |
