@@ -64,7 +64,7 @@ jobs:
       matrix:
         os: [linux, macos]
     runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC)[matrix.os] }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
@@ -77,6 +77,20 @@ jobs:
           for test in skills/src/stacks/5k/skills/5k-pr-review/tests/test_*.py; do
             python3 "$test"
           done
+      - name: Install browser test dependencies
+        working-directory: .github/scripts/5k-pr-review
+        run: |
+          node --version
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      # walk.cjs opens each preview build over file://, as a reader who opens the page from disk does.
+      - name: Test walk.cjs on preview builds in a real browser
+        working-directory: .github/scripts/5k-pr-review
+        env:
+          NODE_PATH: ${{ github.workspace }}/.github/scripts/5k-pr-review/node_modules
+        run: |
+          npm test
+          npm run test:browser
   retro-5k:
     name: 5k-retro
     runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC).linux }}

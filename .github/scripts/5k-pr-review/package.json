@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "description": "Browser test dependencies for the bundled 5k-pr-review scripts.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 ../../../skills/src/stacks/5k/skills/5k-pr-review/tests/test_*.cjs",
+    "test:browser": "node --test --test-concurrency=1 ../../../skills/src/stacks/5k/skills/5k-pr-review/tests/browser/test_*.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.60.0"
+  }
+}
