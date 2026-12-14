@@ -12,4 +12,6 @@ OpenAI and Claude are trademarks of their respective owners. The marks identify 
 
 ## Question help icons
 
-The "Walk me through it" button uses the unmodified [person-walking](https://fontawesome.com/icons/person-walking?s=solid) solid icon from Font Awesome Free 6.7.2, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The embedded SVG keeps Font Awesome's attribution comment. The "Wait, what?" button's thinking face is drawn for this skill and falls under the library's license.
+The "Walk me through it" button uses the unmodified [person-walking](https://fontawesome.com/icons/person-walking?s=solid) solid icon from Font Awesome Free 6.7.2, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The embedded SVG keeps Font Awesome's attribution comment.
+
+The "Wait, what?" button uses the unmodified thinking face emoji, [`1f914.svg`](https://github.com/jdecked/twemoji/blob/b6b55fef1e86/assets/svg/1f914.svg), from Twemoji, copyright Twitter, Inc. and other contributors, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The embedded SVG keeps a comment naming its source and license.
