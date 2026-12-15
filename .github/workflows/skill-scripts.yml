@@ -56,9 +56,14 @@ jobs:
         run: |
           python3 --version
           python3 skills/src/stacks/5k/skills/5k-code-review/tests/test_code_review.py
+  # scan.py shells out to Git, whose regex flavor is the platform's, so test it on macOS as well as Linux.
   pr-review-5k:
-    name: 5k-pr-review
-    runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC).linux }}
+    name: 5k-pr-review (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [linux, macos]
+    runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC)[matrix.os] }}
     timeout-minutes: 5
     env:
       PYTHONDONTWRITEBYTECODE: "1"
