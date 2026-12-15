@@ -33,6 +33,9 @@ writing about it. Each subcommand prints JSON; the agent turns it into the snaps
   started   Mark the snapshot as being rescanned, or with --change as making a page change a reader asked for,
             so a page rendered from it tells viewers an agent has started.
   progress  Add a step to that mark's log, which the page's Rescan dropdown, or its chat, shows.
+  wait      Take the next request a page served by `render.py serve` posted: block until one arrives, print it,
+            and mark it taken; exit 3 after --timeout seconds with none, to be run again.
+  done      End a rescan or page change on a locally served page, where no publish clears its mark.
   snapshot  Take the snapshot back out of a page render.py wrote, such as the published one, to rescan from.
   publish   Say which files under a folder a republish must send: the ones new or changed since the snapshot's
             last publish, and the ones gone, recorded by hash in the snapshot's scan.published. It first
@@ -1237,6 +1240,43 @@ def cmd_progress(o):
     print(json.dumps(snap[key]["log"][-1]))
 
 
+def cmd_wait(o):
+    """Take the next request the page posted to `render.py serve`: block until one is in the snapshot's inbox,
+    print it, and mark it taken. While this runs, the page says an agent is waiting. With no request after
+    --timeout seconds, print {"timeout": true} and exit 3, so the agent runs it again."""
+    from render import inbox, requests, taken
+    files = inbox(o.snapshot)
+    mine = f"{os.getpid()} {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}"
+    files["waiting"].write_text(mine, encoding="utf-8")
+    try:
+        deadline = time.time() + o.timeout
+        while True:
+            reqs, n = requests(files), taken(files)
+            if len(reqs) > n:
+                files["cursor"].write_text(str(n + 1), encoding="utf-8")
+                print(json.dumps({**reqs[n], "stillQueued": len(reqs) - n - 1}, ensure_ascii=False, indent=1))
+                return
+            if time.time() >= deadline:
+                print(json.dumps({"timeout": True, "next": "run scan.py wait again"}))
+                sys.exit(3)
+            time.sleep(0.5)
+    finally:
+        try:
+            if files["waiting"].read_text(encoding="utf-8") == mine:
+                files["waiting"].unlink()
+        except OSError:
+            pass
+
+
+def cmd_done(o):
+    """End a rescan or page change on a page served locally, where no publish clears its mark: the page,
+    which reloads when the snapshot changes, then shows it finished."""
+    snap = json.loads(Path(o.snapshot).read_text(encoding="utf-8"))
+    ended = [k for k in ("rescan", "change") if snap.pop(k, None) is not None]
+    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps({"ended": ended}))
+
+
 def cmd_publish(o):
     """The files a republish sends: every file under root, at its path relative to root, whose hash differs
     from the one recorded at the last publish, and null for each recorded file root no longer has, since a
@@ -1414,13 +1454,15 @@ def main():
     p.add_argument("--change", metavar="REQUEST", help="mark a page change the reader asked for, quoting the request, instead of a rescan")
     p = sub.add_parser("progress"); p.add_argument("--snapshot", required=True); p.add_argument("--step", required=True, help="what the agent is doing now, as a sentence")
     p.add_argument("--change", action="store_true", help="log the running page change, not a rescan")
+    p = sub.add_parser("wait"); p.add_argument("--snapshot", required=True); p.add_argument("--timeout", type=float, default=600, help="seconds to wait before exiting 3")
+    p = sub.add_parser("done"); p.add_argument("--snapshot", required=True)
     p = sub.add_parser("snapshot"); p.add_argument("--page", required=True, help="a page render.py wrote"); p.add_argument("--out", required=True)
     p = sub.add_parser("publish"); p.add_argument("--root", required=True, help="the folder holding the page's files at their published paths")
     p.add_argument("--snapshot", required=True); p.add_argument("--dry-run", action="store_true")
     o = ap.parse_args()
     {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components, "duplicates": cmd_duplicates,
      "blast": cmd_blast, "blast-level": cmd_blast_level,
-     "snapshot": cmd_snapshot, "history": cmd_history, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "publish": cmd_publish}[o.cmd](o)
+     "snapshot": cmd_snapshot, "history": cmd_history, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "wait": cmd_wait, "done": cmd_done, "publish": cmd_publish}[o.cmd](o)
 
 
 if __name__ == "__main__":

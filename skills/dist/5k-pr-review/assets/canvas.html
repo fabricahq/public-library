@@ -634,7 +634,6 @@ body.chat-resizing { cursor: col-resize; user-select: none; }
 .cx-perm pre { white-space: pre-wrap; font-family: var(--mono); font-size: 12px; line-height: 1.5; max-height: min(52vh, 460px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 4px 0 0; }
 .cx-perm .about-foot { gap: 8px; align-items: center; }
 .cx-perm .about-foot [data-msg] { margin-right: auto; font-size: 12.5px; color: var(--muted); }
-.cx-change-btn { display: none; } body.can-change .cx-change-btn { display: inline-block; }
 /* The chat's two modes: ask about the PR, or ask the agent to change this page. */
 .chat-mode { display: inline-flex; margin-left: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; gap: 2px; background: var(--surface); }
 .chat-head .chat-mode button { margin: 0; padding: 3px 9px; font-size: 12px; font-weight: 500; color: var(--muted); border-radius: 6px; display: inline-block; }
@@ -1027,6 +1026,37 @@ function openSettings(section = 'personas') {
 $('#prNum').textContent = `${pr.repo.split('/')[1]} #${pr.number}`;
 $('#prTitle').textContent = pr.title;
 $('#prLink').href = pr.url;
+/* The agent channel: how this page reaches the agent that built it, for Rescan, Update to latest and Change
+   the page. Published on claude.ai, a comment the platform delivers to the session watching the page. Served by
+   render.py serve, a request the server queues beside the snapshot until any agent takes it with scan.py wait;
+   the page then reloads whenever the snapshot changes. Opened as a plain file, there is none. */
+var agentP, LOCAL = null;
+function agentChannel() {
+  return agentP ||= (async () => {
+    const c = await capability('comments');
+    if (c) return {
+      kind: 'claude',
+      state: async () => { try { return await c.canSendToClaude(); } catch (e) { return 'off'; } },
+      send: async (text, el) => { let anchor; try { anchor = await c.anchorFor(el || $('#prTitle')); } catch (e) { anchor = await c.anchorFor($('#prTitle')); } await c.sendToClaude({ anchor, text }); },
+    };
+    if (!/^https?:$/.test(location.protocol)) return null;
+    try { const r = await fetch('agent/status', { cache: 'no-store' }); if (!r.ok) return null; LOCAL = await r.json(); } catch (e) { return null; }
+    const first = LOCAL.version;
+    setInterval(async () => {
+      try { const r = await fetch('agent/status', { cache: 'no-store' }); if (!r.ok) return; LOCAL = await r.json(); if (LOCAL.version !== first) location.reload(); } catch (e) {}
+    }, 3000);
+    return {
+      kind: 'local',
+      // A request waits in the inbox for whichever agent runs scan.py wait next, so sending always works.
+      state: async () => 'available',
+      send: async (text, el, kind) => {
+        const r = await fetch('agent/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, text }) });
+        if (!r.ok) throw Object.assign(new Error('not sent'), { code: 'failed' });
+        LOCAL = { ...LOCAL, waiting: (await r.json()).waiting };
+      },
+    };
+  })();
+}
 /* Rescan asks the agent that built this canvas, through a comment on the PR title, to rebuild the snapshot at
    the PR's latest head and republish. It shows only where this page can send comments. While a rescan is out
    the button spins and a dropdown under it logs what has happened: when it was asked for, when the agent
@@ -1076,18 +1106,17 @@ $('#prLink').href = pr.url;
   logBtn.addEventListener('click', () => { const open = logBox.hidden; logBox.hidden = !open; logBtn.setAttribute('aria-expanded', String(open)); });
   document.addEventListener('click', e => { if (!logBox.hidden && !wrap.contains(e.target)) { logBox.hidden = true; logBtn.setAttribute('aria-expanded', 'false'); } });
   wrap.addEventListener('keydown', e => { if (e.key === 'Escape' && !logBox.hidden) { e.stopPropagation(); logBox.hidden = true; logBtn.setAttribute('aria-expanded', 'false'); logBtn.focus(); } });
-  setTimeout(() => capability('comments').then(c => { if (c) wrap.hidden = false; }));
+  setTimeout(() => agentChannel().then(a => { if (a) wrap.hidden = false; }));
   btn.addEventListener('click', async () => {
-    const c = await capability('comments'); if (!c || btn.disabled) return;
-    let state = 'off'; try { state = await c.canSendToClaude(); } catch (e) {}
+    const a = await agentChannel(); if (!a || btn.disabled) return;
+    const state = await a.state();
     if (state !== 'available') {
       say(state === 'no_session' ? 'No agent is watching' : 'Rescan not available', state === 'no_session' ? 'No agent session is watching this page right now. Try again later.' : 'Only editors of this page can ask for a rescan.');
       setTimeout(() => say(idle, idleTitle), 3000); return;
     }
     busy(true); say('Sending…', '');
     try {
-      const anchor = await c.anchorFor($('#prTitle'));
-      await c.sendToClaude({ anchor, text: `Rescan #${pr.number}: follow the 5k-pr-review skill's Rescan steps to rebuild this canvas at the PR's latest head, redoing only what changed since ${pr.headSha}, and republish this page.` });
+      await a.send(`Rescan #${pr.number}: follow the 5k-pr-review skill's Rescan steps to rebuild this canvas at the PR's latest head, redoing only what changed since ${pr.headSha}, and republish this page.`, $('#prTitle'), 'rescan');
       pending = { at: Date.now() }; setPending(pending); draw();
       logBox.hidden = false; logBtn.setAttribute('aria-expanded', 'true');
     } catch (e) {
@@ -1819,22 +1848,21 @@ function updateAsked(what, commit) {
 }
 /* Update to latest asks, through a comment sent to Claude, for one screenshot, recording or preview build to be
    made again at the PR's latest commit. Like Rescan, the buttons show only where this page can send comments. */
-setTimeout(() => capability('comments').then(c => { if (c) document.body.classList.add('can-update'); }));
+setTimeout(() => agentChannel().then(a => { if (a) document.body.classList.add('can-update'); }));
 document.addEventListener('click', async e => {
   const btn = e.target.closest('.fresh-update'); if (!btn || btn.disabled) return;
-  const c = await capability('comments'); if (!c) return;
+  const a = await agentChannel(); if (!a) return;
   const what = btn.dataset.update, commit = btn.dataset.updateCommit, label = btn.textContent;
   const flash = text => { btn.textContent = text; setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 3000); };
-  let state = 'off'; try { state = await c.canSendToClaude(); } catch (err) {}
+  const state = await a.state();
   if (state !== 'available') {
     btn.disabled = true; btn.title = state === 'no_session' ? 'No agent session is watching this page right now. Try again later.' : 'Only editors of this page can ask for an update.';
     flash(state === 'no_session' ? 'No agent is watching' : 'Not available'); return;
   }
   btn.disabled = true; btn.textContent = 'Sending…';
   try {
-    let anchor; try { anchor = await c.anchorFor(btn.closest('.media-card, .fresh-row, .node') || $('#prTitle')); } catch (err) { anchor = await c.anchorFor($('#prTitle')); }
     const b = behindBy(commit);
-    await c.sendToClaude({ anchor, text: `Update to latest: make ${what} again at the PR's latest commit and republish this page. It was made at ${b === null ? 'an unrecorded commit' : commit}${b > 0 ? `, ${b} commit${b === 1 ? '' : 's'} behind ${D.pr?.headSha}` : ''}. Follow the 5k-pr-review skill's Update to latest steps.` });
+    await a.send(`Update to latest: make ${what} again at the PR's latest commit and republish this page. It was made at ${b === null ? 'an unrecorded commit' : commit}${b > 0 ? `, ${b} commit${b === 1 ? '' : 's'} behind ${D.pr?.headSha}` : ''}. Follow the 5k-pr-review skill's Update to latest steps.`, btn.closest('.media-card, .fresh-row, .node'), 'update');
     try { localStorage.setItem(updateKey(what), JSON.stringify({ at: Date.now(), commit: commit || '' })); } catch (err) {}
     btn.textContent = 'Update requested'; btn.title = 'Asked for; the page reloads when the agent republishes it';
   } catch (err) { flash(err?.code === 'consent_required' || err?.code === 'forbidden' ? 'Sending not allowed' : "Couldn't send"); }
@@ -2565,7 +2593,7 @@ function cxStatusHtml() {
   if (cxPending) out.push({ at: cxPending.at, text: 'Sent to the agent.' });
   for (const e of (cxRunning && cxRunning.log) || []) out.push({ at: Date.parse(e.at) || 0, text: e.text });
   if (cxPending && !cxRunning && Date.now() - cxPending.at >= 60 * 1000)
-    out.push({ at: cxPending.at + 60 * 1000, warn: true, text: 'No agent has started after a minute. One busy with other work starts when it finishes; if no session is watching this page, none will.' });
+    out.push({ at: cxPending.at + 60 * 1000, warn: true, text: LOCAL && !LOCAL.waiting ? 'No agent has taken it yet. It stays queued until an agent runs scan.py wait on this page\'s snapshot.' : 'No agent has started after a minute. One busy with other work starts when it finishes; if no session is watching this page, none will.' });
   out.sort((a, b) => a.at - b.at);
   const what = cxPending?.request || cxRunning?.request || '';
   return `<div class="cx-status"><b>Changing the page</b>${what ? `<span>${esc(what)}</span>` : ''}<ol>${out.map(e => `<li${e.warn ? ' class="warn"' : ''}><time>${esc(clock(e.at))}</time><span>${esc(e.text)}</span></li>`).join('')}</ol><span class="hint">The page reloads when the agent publishes a step or the new version.</span></div>`;
@@ -2589,7 +2617,14 @@ function changeMessage({ request, plan, target }) {
   return [`Page change for #${pr.number}: ${request}`, '',
     target ? `Change the section "${target.title}" (custom id ${target.id}).` : 'Add it as a new section.',
     ...(plan ? ['', 'Plan drafted on the page:', plan] : []), '',
-    "Follow the 5k-pr-review skill's Page changes steps: build it from the repository at the scanned head, record it in the snapshot's custom sections with its recipe, and republish this page."].join('\n');
+    "Follow the 5k-pr-review skill's Page changes steps: build it from the repository at the scanned head, record it in the snapshot's custom sections with its recipe, and update this page."].join('\n');
+}
+/* The same request as a prompt to paste into any agent, saying where the page's snapshot is. */
+function changePrompt(req) {
+  const where = LOCAL?.snapshot ? `The page is served by render.py serve from the snapshot ${LOCAL.snapshot}: edit that file, run scan.py done on it, and the page reloads by itself.`
+    : location.protocol === 'file:' ? `The page is the file ${decodeURI(location.pathname)}. Take its snapshot out with scan.py snapshot, change it, and render the page again.`
+    : 'The page is a published claude.ai Artifact: read it with the Artifact tool, take its snapshot out with scan.py snapshot, and republish it.';
+  return `${changeMessage(req)}\n\nThe review is of ${pr.repo}#${pr.number} at ${pr.headSha}. ${where}`;
 }
 
 function initChat() {
@@ -2600,11 +2635,11 @@ function initChat() {
     starters: CHAT_STARTERS, placeholder: 'Ask about this PR', submit: 'Ask',
   };
   const CHANGE = {
-    ctx: 'The agent that built this page makes the change from the code and republishes it for everyone who opens it.',
+    ctx: 'The agent that built this page makes the change from the code and updates the page. Where no agent can be reached, copy the request as a prompt for any agent.',
     empty: 'Ask for something this page doesn\'t show yet, such as a new analysis. Claude drafts a plan here first; nothing is sent until you choose Send to the agent.',
     starters: CHANGE_STARTERS, placeholder: 'What should this page show?', submit: 'Draft',
   };
-  panel.innerHTML = `<div class="chat-head">${CHAT_ICON}<span>Chat</span><div class="chat-mode" role="group" aria-label="Chat mode" hidden><button type="button" data-mode="ask" aria-pressed="true">Ask</button><button type="button" data-mode="change" aria-pressed="false">Change the page</button></div><button data-chat-close aria-label="Close chat">${WIN_ICONS.close}</button></div>
+  panel.innerHTML = `<div class="chat-head">${CHAT_ICON}<span>Chat</span><div class="chat-mode" role="group" aria-label="Chat mode"><button type="button" data-mode="ask" aria-pressed="true">Ask</button><button type="button" data-mode="change" aria-pressed="false">Change the page</button></div><button data-chat-close aria-label="Close chat">${WIN_ICONS.close}</button></div>
     <div class="chat-ctx"></div>
     <div class="chat-log" aria-live="polite"><div class="cx-slot"></div><div class="chat-empty"><p></p><div class="chat-starters"></div></div></div>
     <form class="ask-form"><textarea rows="1" aria-label="Your message" autocomplete="off" data-1p-ignore data-lpignore="true"></textarea><button type="submit"></button></form>
@@ -2632,8 +2667,10 @@ function initChat() {
   });
   ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; });
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
-  /* Change the page shows only where this page can send comments, like Rescan. */
-  setTimeout(() => capability('comments').then(c => { if (c) { $('.chat-mode', panel).hidden = false; document.body.classList.add('can-change'); } }));
+  /* Change the page works wherever the page is open: it sends to the agent where it can reach one, and
+     otherwise copies the request as a prompt. Start the reader's own connection early, so a local page
+     starts watching for the agent's updates. */
+  agentChannel();
   const offerAgent = async question => {
     const c = await capability('comments'); if (!c) return;
     let state = 'off'; try { state = await c.canSendToClaude(); } catch (e) {}
@@ -2648,18 +2685,11 @@ function initChat() {
       } catch (e) { foot.textContent = e?.code === 'not_granted' ? 'Sending was not allowed.' : 'Could not send it.'; }
     });
   };
-  /* Why a change can't be sent from here, or null when it can. */
-  const cantSend = async () => {
-    const c = await capability('comments'); if (!c) return 'Changing the page needs it open on claude.ai, where the agent that built it can be reached.';
-    let state = 'off'; try { state = await c.canSendToClaude(); } catch (e) {}
-    return state === 'available' ? null : state === 'no_session' ? 'No agent is watching this page right now, so nothing can change it. Try again later.' : 'Only editors of this page can ask for changes to it.';
-  };
   const sendChange = async (req, acts) => {
-    const c = await capability('comments');
+    const a = await agentChannel();
     acts.innerHTML = '<span class="hint">Sending…</span>';
     try {
-      const anchor = await c.anchorFor($('#prTitle'));
-      await c.sendToClaude({ anchor, text: changeMessage(req) });
+      await a.send(changeMessage(req), $('#prTitle'), 'change');
       cxPending = { at: Date.now(), request: req.request, target: req.target?.id || null }; cxDone = null; cxWrite(cxPending);
       acts.innerHTML = '<span class="hint">Sent. Its progress shows at the top of this chat.</span>'; acts.nextElementSibling?.remove();
       drawStatus(); setInterval(drawStatus, 10 * 1000); log.scrollTop = 0;
@@ -2667,9 +2697,10 @@ function initChat() {
       acts.innerHTML = `<span class="hint">${e?.code === 'consent_required' || e?.code === 'forbidden' || e?.code === 'not_granted' ? 'Sending was not allowed.' : 'Could not send it.'}</span>`;
     }
   };
+  /* Claude in the page drafts a plan where it can; then the reader sends it to the agent, or copies it as a
+     prompt for any agent, which works wherever the page is open. */
   const draftChange = async (q, out) => {
-    const why = await cantSend();
-    if (why) { out.className = 'ask-a err'; out.textContent = why; return; }
+    const a = await agentChannel(), state = a ? await a.state() : 'none';
     const req = { request: q, plan: '', target };
     const sample = await capability('sample');
     if (sample) {
@@ -2678,10 +2709,16 @@ function initChat() {
         req.plan = res.text.trim();
       } catch (err) { /* send the request alone */ }
     }
+    const can = state === 'available';
+    const note = can ? (a.kind === 'local' && !LOCAL?.waiting ? 'No agent is waiting right now. The request is queued until an agent runs <code>scan.py wait</code>; or copy it as a prompt.' : 'The agent builds it from the code and updates this page, usually within a few minutes. Afterwards, Make permanent on the new section gives you a prompt that adds it to the skill.')
+      : state === 'no_session' ? 'No agent is watching this page right now. Copy it as a prompt for any agent, or try again later.'
+      : state === 'none' ? 'This page can\'t reach an agent from here. Copy it as a prompt for your coding agent, or serve the page with <code>render.py serve</code>.'
+      : 'Only editors of this page can send changes to its agent. Copy it as a prompt instead.';
     out.className = 'ask-a';
-    out.innerHTML = `<div class="cx-plan">${req.plan ? mdBlock(req.plan) : `<p>${esc(q)}</p>`}<div class="cx-plan-acts"><button type="button" class="tool-btn primary" data-send>Send to the agent</button><button type="button" class="tool-btn" data-edit>Edit the request</button></div><p class="hint">The agent builds it from the code and republishes this page, usually within a few minutes. Afterwards, Make permanent on the new section gives you a prompt that adds it to the skill.</p></div>`;
+    out.innerHTML = `<div class="cx-plan">${req.plan ? mdBlock(req.plan) : `<p>${esc(q)}</p>`}<div class="cx-plan-acts">${can ? '<button type="button" class="tool-btn primary" data-send>Send to the agent</button>' : ''}<button type="button" class="tool-btn${can ? '' : ' primary'}" data-copy-change>Copy as prompt</button><button type="button" class="tool-btn" data-edit>Edit the request</button></div><p class="hint">${note}</p></div>`;
     const acts = $('.cx-plan-acts', out);
-    $('[data-send]', out).addEventListener('click', () => sendChange(req, acts));
+    $('[data-send]', out)?.addEventListener('click', () => sendChange(req, acts));
+    $('[data-copy-change]', out).addEventListener('click', async ev => { const b = ev.currentTarget; b.textContent = (await copyText(changePrompt(req))) ? 'Copied' : "Couldn't copy"; setTimeout(() => { b.textContent = 'Copy as prompt'; }, 1500); });
     $('[data-edit]', out).addEventListener('click', () => { ta.value = q; ta.dispatchEvent(new Event('input')); ta.focus(); });
     log.scrollTop = log.scrollHeight;
   };
