@@ -71,6 +71,7 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .main { position: relative; overflow: hidden; min-width: 0; }
 .viewport { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
 .viewport.dragging { cursor: grabbing; }
+body.panning { user-select: none; -webkit-user-select: none; }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .edges path { fill: none; stroke: var(--connector); stroke-width: 1.5; }
@@ -1377,9 +1378,12 @@ function mountBoard(build, opts = {}) {
   viewport.addEventListener('gesturechange', e => { e.preventDefault(); if (gesture == null) return; const r = viewport.getBoundingClientRect(); zoomAt((gesture * e.scale) / cam.k, e.clientX - r.left, e.clientY - r.top); });
   viewport.addEventListener('gestureend', () => { gesture = null; });
   let drag = null;
-  viewport.addEventListener('pointerdown', e => { if (e.target.closest('.node')) return; drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; viewport.setPointerCapture(e.pointerId); viewport.classList.add('dragging'); });
+  /* Panning must not start a text selection: without preventDefault the browser selects table text as the pointer
+     sweeps over nodes, and body.panning keeps it off until the pointer is released. */
+  viewport.addEventListener('pointerdown', e => { if (e.target.closest('.node') || e.button !== 0) return; e.preventDefault(); getSelection().removeAllRanges(); drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; viewport.setPointerCapture(e.pointerId); viewport.classList.add('dragging'); document.body.classList.add('panning'); });
   viewport.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; cam.x = drag.cx + dx; cam.y = drag.cy + dy; setCam(); });
-  viewport.addEventListener('pointerup', () => { drag = null; viewport.classList.remove('dragging'); });
+  const endPan = () => { drag = null; viewport.classList.remove('dragging'); document.body.classList.remove('panning'); };
+  viewport.addEventListener('pointerup', endPan); viewport.addEventListener('pointercancel', endPan);
   world.addEventListener('click', e => { const n = e.target.closest('.node'); if (!n) return; if (n._dragged) { n._dragged = false; return; } selectNode(n.dataset.id); });
   world.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('node')) { e.preventDefault(); selectNode(e.target.dataset.id); } });
 }
