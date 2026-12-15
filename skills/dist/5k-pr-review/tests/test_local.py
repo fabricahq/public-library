@@ -45,9 +45,9 @@ class Local(unittest.TestCase):
         with urllib.request.urlopen(f'http://127.0.0.1:{self.port}{path}') as r:
             return r.read().decode('utf-8')
 
-    def post(self, body, headers=None):
-        req = urllib.request.Request(f'http://127.0.0.1:{self.port}/agent/request', data=json.dumps(body).encode(),
-                                     headers={'Content-Type': 'application/json', **(headers or {})}, method='POST')
+    def post(self, body, headers=None, raw=None):
+        req = urllib.request.Request(f'http://127.0.0.1:{self.port}/agent/request', data=raw if raw is not None else json.dumps(body).encode(),
+                                     headers={'Content-Type': 'application/json', 'Origin': f'http://127.0.0.1:{self.port}', **(headers or {})}, method='POST')
         with urllib.request.urlopen(req) as r:
             return json.loads(r.read())
 
@@ -90,18 +90,59 @@ class Local(unittest.TestCase):
             agent.kill() if agent.poll() is None else None
         self.assertFalse(json.loads(self.get('/agent/status'))['waiting'])
 
-    def test_other_sites_and_other_kinds_are_refused(self):
-        for body, headers in (({'kind': 'change', 'text': 'x'}, {'Origin': 'https://example.com'}), ({'kind': 'shell', 'text': 'x'}, None), ({'kind': 'change'}, None)):
+    def test_other_sites_hosts_and_shapes_are_refused(self):
+        rebound = {'Host': f'attacker.example:{self.port}', 'Origin': f'http://attacker.example:{self.port}'}
+        for body, headers, raw in (({'kind': 'change', 'text': 'x'}, {'Origin': 'https://example.com'}, None), ({'kind': 'change', 'text': 'x'}, rebound, None),
+                                   ({'kind': 'shell', 'text': 'x'}, None, None), ({'kind': 'change'}, None, None), (None, None, b'[]'), (None, None, b'null'),
+                                   ({'kind': 'change', 'text': 'x' * 20001}, None, None)):
             with self.assertRaises(urllib.error.HTTPError):
-                self.post(body, headers)
+                self.post(body, headers, raw)
+        req = urllib.request.Request(f'http://127.0.0.1:{self.port}/', headers={'Host': f'attacker.example:{self.port}'})
+        with self.assertRaises(urllib.error.HTTPError):
+            urllib.request.urlopen(req)
         self.assertEqual(json.loads(self.get('/agent/status'))['queued'], 0)
 
-    def test_done_clears_a_local_change_mark(self):
+    def test_line_separators_in_a_request_dont_break_the_inbox(self):
+        self.post({'kind': 'change', 'text': 'one\u2028two\u2029three\x85four'})
+        self.post({'kind': 'rescan', 'text': 'next'})
+        self.assertEqual(json.loads(self.get('/agent/status'))['queued'], 2)
+        self.assertEqual(json.loads(self.wait().stdout)['text'], 'one\u2028two\u2029three\x85four')
+
+    def test_only_the_pages_own_files_are_served(self):
+        Path(self.dir.name, 'media').mkdir()
+        Path(self.dir.name, 'media', 'a.png').write_bytes(b'png')
+        outside = Path(tempfile.mkdtemp()); (outside / 'secret.txt').write_text('secret')
+        Path(self.dir.name, 'media', 'link.txt').symlink_to(outside / 'secret.txt')
+        self.post({'kind': 'change', 'text': 'x'})
+        self.assertEqual(self.get('/media/a.png'), 'png')
+        for path in ('/media/link.txt', '/snap.requests.jsonl', '/snap.requests.cursor', '/media/'):
+            with self.assertRaises(urllib.error.HTTPError, msg=path):
+                self.get(path)
+
+    def test_previews_load_from_another_origin(self):
+        page = self.get('/')
+        local = json.loads(page.split('id="pr-data">', 1)[1].split('</script>', 1)[0].replace('<\\/', '</'))['local']
+        self.assertNotEqual(local['previews'], f'http://127.0.0.1:{self.port}')
+        Path(self.dir.name, 'previews').mkdir(); Path(self.dir.name, 'previews', 'index.html').write_text('hi')
+        with urllib.request.urlopen(local['previews'] + '/previews/index.html') as r:
+            self.assertEqual(r.read(), b'hi')
+        with urllib.request.urlopen(f'http://127.0.0.1:{self.port}/previews/index.html') as r:
+            self.assertEqual(r.headers['Content-Security-Policy'], 'sandbox')
+
+    def test_two_agents_never_take_the_same_request(self):
+        for k in range(4):
+            self.post({'kind': 'change', 'text': f'request {k}'})
+        agents = [subprocess.Popen([sys.executable, str(SCRIPTS / 'scan.py'), 'wait', '--snapshot', str(self.snap), '--timeout', '5'],
+                                   stdout=subprocess.PIPE, text=True) for _ in range(4)]
+        got = sorted(json.loads(a.communicate(timeout=20)[0])['text'] for a in agents)
+        self.assertEqual(got, [f'request {k}' for k in range(4)])
+
+    def test_done_ends_only_a_rescan(self):
         run = lambda *a: subprocess.run([sys.executable, str(SCRIPTS / 'scan.py'), *a, '--snapshot', str(self.snap)], capture_output=True, text=True, check=True)
-        run('started', '--change', 'Add a section')
-        self.assertIn('change', json.loads(self.snap.read_text(encoding='utf-8')))
-        self.assertEqual(json.loads(run('done').stdout)['ended'], ['change'])
-        self.assertNotIn('change', json.loads(self.snap.read_text(encoding='utf-8')))
+        run('started', '--change', 'Add a section', '--id', 'r1'); run('started')
+        self.assertEqual(json.loads(run('done').stdout)['ended'], ['rescan'])
+        data = json.loads(self.snap.read_text(encoding='utf-8'))
+        self.assertNotIn('rescan', data); self.assertEqual(data['change']['id'], 'r1')
 
 
 if __name__ == '__main__':

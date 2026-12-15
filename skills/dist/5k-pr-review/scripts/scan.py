@@ -35,7 +35,9 @@ writing about it. Each subcommand prints JSON; the agent turns it into the snaps
   progress  Add a step to that mark's log, which the page's Rescan dropdown, or its chat, shows.
   wait      Take the next request a page served by `render.py serve` posted: block until one arrives, print it,
             and mark it taken; exit 3 after --timeout seconds with none, to be run again.
-  done      End a rescan or page change on a locally served page, where no publish clears its mark.
+  done      End a rescan on a locally served page, where no publish clears its mark.
+  handled   Record how a page change ended, by its request id: the section it added or changed, or why nothing
+            changed. The page reads it to tell the reader; it also ends the change's running mark.
   snapshot  Take the snapshot back out of a page render.py wrote, such as the published one, to rescan from.
   publish   Say which files under a folder a republish must send: the ones new or changed since the snapshot's
             last publish, and the ones gone, recorded by hash in the snapshot's scan.published. It first
@@ -650,7 +652,7 @@ def cmd_history(o):
     o.head = o.head or "HEAD"
     o.base = o.base or scan.get("base") or snap["pr"]["base"]
     scan["history"] = history(o)
-    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
+    write_snapshot(Path(o.snapshot), snap)
     stale = [(w, c, behind(scan["history"], c)) for w, c in captured(snap) if c != "unknown"]
     print(json.dumps({"history": len(scan["history"]), "head": scan["history"][:1],
                       "behind": [{"where": w, "commit": c, "behind": b if b is not None else "not in the PR"}
@@ -680,7 +682,11 @@ def cmd_rescan(o):
         # snapshot's head with its history.
         snap["pr"]["headSha"] = ch["head"]
         scan["head"] = head_full
-        snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
+        # No file changed, so a section added on request holds at the new head as it is.
+        for c in snap.get("custom") or []:
+            if isinstance(c, dict):
+                c["head"] = head_full
+        write_snapshot(snap_path, snap)
         print(json.dumps({"head": ch["head"], "moved": False, "todo": {}, "next": "render and republish the page alone"}, indent=1))
         return
     snap["pr"]["headSha"] = ch["head"]
@@ -736,7 +742,7 @@ def cmd_rescan(o):
         # A section added on request was built from the code at its own head; redo it with its recipe.
         todo["custom"] = [{"id": c.get("id"), "title": c.get("title"), "builtAt": c.get("head"), "recipe": c.get("recipe")} for c in snap["custom"]]
     scan["head"] = head_full
-    snap_path.write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
+    write_snapshot(snap_path, snap)
     print(json.dumps({"head": ch["head"], "moved": True, "commits": ch["sinceCommits"],
                       "redo": redo, "todo": todo}, indent=1))
 
@@ -775,10 +781,13 @@ BUILT_IN = {"overview", "blastRadius", "database", "backend", "frontend", "archi
 
 
 def custom_problems(custom, head):
-    """Sections the agent added on request (`custom`): each needs the shape the page draws, the request it
-    answers, the recipe Make permanent hands on, and the head it was built at, which must be the PR's."""
+    """Sections the agent added on request (`custom`): each needs the shape the page draws, with the types it
+    expects, the request it answers, the recipe Make permanent hands on, and the head it was built at, which
+    must be the PR's."""
     if not isinstance(custom, list):
         return ["custom: must be a list of sections"]
+    strs = lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v)
+    text = lambda v: isinstance(v, str) and v.strip()
     bad, seen = [], set()
     for k, c in enumerate(custom):
         where = f"custom[{k}]"
@@ -791,38 +800,78 @@ def custom_problems(custom, head):
             bad.append(f"{where}.id: {cid} is taken")
         else:
             where = f"custom.{cid}"
-        seen.add(cid)
+        if isinstance(cid, str):
+            seen.add(cid)
         for f in ("title", "summary"):
-            if not str(c.get(f) or "").strip():
+            if not text(c.get(f)):
                 bad.append(f"{where}.{f}: missing")
-        if not str((c.get("request") or {}).get("text") or "").strip():
+        req = c.get("request")
+        if not isinstance(req, dict) or not text(req.get("text")):
             bad.append(f"{where}.request.text: quote the reader's request")
-        rec = c.get("recipe") or {}
-        if not any(rec.get(f) for f in ("gather", "judge", "commands")):
+        rec = c.get("recipe")
+        if not isinstance(rec, dict) or any(f in rec and not strs(rec[f]) for f in ("gather", "judge", "commands")):
+            bad.append(f"{where}.recipe: an object whose gather, judge and commands are lists of strings")
+        elif not any(rec.get(f) for f in ("gather", "judge", "commands")):
             bad.append(f"{where}.recipe: record what you read or ran and how you judged it, for Make permanent")
-        if not c.get("head"):
+        if not isinstance(c.get("head"), str) or not c["head"]:
             bad.append(f"{where}.head: set the commit you built it at")
-        elif len(str(c["head"])) < 7 or not head.startswith(str(c["head"])):
+        elif len(c["head"]) < 7 or not head.startswith(c["head"]):
             bad.append(f"{where}.head: built at {c['head']}, the PR is at {head[:7]}; redo it with its recipe at the head")
         blocks = c.get("blocks")
         if not isinstance(blocks, list) or not blocks:
             bad.append(f"{where}.blocks: give at least one block"); continue
         for n, b in enumerate(blocks):
-            t = (b or {}).get("type")
+            at = f"{where}.blocks[{n}]"
+            t = b.get("type") if isinstance(b, dict) else None
             if t not in CUSTOM_BLOCKS:
-                bad.append(f"{where}.blocks[{n}].type: {t!r} is not one of {', '.join(CUSTOM_BLOCKS)}"); continue
-            if not b.get(CUSTOM_BLOCKS[t]):
-                bad.append(f"{where}.blocks[{n}]: a {t} block needs `{CUSTOM_BLOCKS[t]}`")
+                bad.append(f"{at}.type: {t!r} is not one of {', '.join(CUSTOM_BLOCKS)}"); continue
+            for f in ("title", "note"):
+                if f in b and not isinstance(b[f], str):
+                    bad.append(f"{at}.{f}: must be a string")
+            if t == "text":
+                if not text(b.get("text")):
+                    bad.append(f"{at}: a text block needs `text`, a string")
+                continue
             if t == "table":
-                cols = len(b.get("columns") or [])
-                if not cols or any(not isinstance(r, list) or len(r) != cols for r in b.get("rows") or []):
-                    bad.append(f"{where}.blocks[{n}]: every row needs one cell per column")
-            for i, it in enumerate(b.get("items") or [] if t in ("findings", "ratings") else []):
-                if t == "findings" and (it.get("severity") not in SEVERITIES or not it.get("title")):
-                    bad.append(f"{where}.blocks[{n}].items[{i}]: a finding needs a title and a severity ({', '.join(SEVERITIES)})")
-                if t == "ratings" and (it.get("rating") not in ("none", "low", "medium", "high") or not it.get("label")):
-                    bad.append(f"{where}.blocks[{n}].items[{i}]: a rating needs a label and a rating (none, low, medium, high)")
+                cols, rows = b.get("columns"), b.get("rows")
+                if not strs(cols) or not cols or not isinstance(rows, list) or not rows \
+                        or any(not strs(r) or len(r) != len(cols) for r in rows):
+                    bad.append(f"{at}: a table needs `columns` and `rows`, strings with one cell per column")
+                continue
+            items = b.get("items")
+            if not isinstance(items, list) or not items:
+                bad.append(f"{at}: a {t} block needs `items`, a list"); continue
+            for i, it in enumerate(items):
+                ia = f"{at}.items[{i}]"
+                if t == "list" and isinstance(it, str):
+                    continue
+                if not isinstance(it, dict):
+                    bad.append(f"{ia}: must be {'a string or ' if t == 'list' else ''}an object"); continue
+                if "open" in it and not strs(it["open"]):
+                    bad.append(f"{ia}.open: a list of window ids")
+                if t == "list" and not text(it.get("text")):
+                    bad.append(f"{ia}: a list item needs `text`")
+                if t == "findings" and (it.get("severity") not in SEVERITIES or not text(it.get("title"))
+                                        or any(f in it and not isinstance(it[f], str) for f in ("detail", "file"))):
+                    bad.append(f"{ia}: a finding needs a title and a severity ({', '.join(SEVERITIES)}); detail and file are strings")
+                if t == "ratings" and (it.get("rating") not in ("none", "low", "medium", "high") or not text(it.get("label"))
+                                       or ("summary" in it and not isinstance(it["summary"], str)) or ("evidence" in it and not strs(it["evidence"]))):
+                    bad.append(f"{ia}: a rating needs a label and a rating (none, low, medium, high); summary is a string and evidence a list of strings")
     return bad
+
+
+def write_snapshot(path, snap):
+    """Write the snapshot whole or not at all: to a temporary file beside it, then renamed over it, so a page
+    that `render.py serve` renders while it is written never reads half of it."""
+    path = Path(path)
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(snap, ensure_ascii=False, indent=1))
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def cmd_verify(o):
@@ -996,7 +1045,7 @@ def cmd_blast_level(o):
         br["level"], br["rule"] = blast_level(br.get("factors") or {})
     except ValueError as e:
         raise SystemExit(f"blastRadius: {e}")
-    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
+    write_snapshot(Path(o.snapshot), snap)
     print(json.dumps({"level": br["level"], "rule": br["rule"]}, indent=1))
 
 
@@ -1209,7 +1258,7 @@ def cmd_snapshot(o):
     if not m:
         raise SystemExit(f"{o.page} has no 5K PR review snapshot")
     data = json.loads(m.group(1).replace("<\\/", "</"))
-    data.pop("renderedAt", None); data.pop("rescan", None); data.pop("change", None)
+    data.pop("renderedAt", None); data.pop("rescan", None); data.pop("change", None); data.pop("local", None)
     Path(o.out).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
     print(json.dumps({"out": o.out, "scan": data.get("scan"), "sections": [k for k in data if isinstance(data[k], (dict, list)) and k not in ("pr", "scan", "people", "personas", "catalog", "demos")]}))
 
@@ -1224,7 +1273,9 @@ def cmd_started(o):
     snap[key] = {"status": "running", "startedAt": now, "log": [{"at": now, "text": "The agent started" + (f": {o.note}." if o.note else ".")}]}
     if o.change:
         snap[key]["request"] = o.change
-    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
+        if o.id:
+            snap[key]["id"] = o.id
+    write_snapshot(Path(o.snapshot), snap)
     print(json.dumps(snap[key]))
 
 
@@ -1236,45 +1287,63 @@ def cmd_progress(o):
     if not (snap.get(key) or {}).get("status") == "running":
         raise SystemExit(f"no {'page change' if o.change else 'rescan'} is marked running; run scan.py started{' --change' if o.change else ''} first")
     snap[key].setdefault("log", []).append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "text": o.step})
-    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
+    write_snapshot(Path(o.snapshot), snap)
     print(json.dumps(snap[key]["log"][-1]))
 
 
 def cmd_wait(o):
     """Take the next request the page posted to `render.py serve`: block until one is in the snapshot's inbox,
-    print it, and mark it taken. While this runs, the page says an agent is waiting. With no request after
-    --timeout seconds, print {"timeout": true} and exit 3, so the agent runs it again."""
+    print it, and mark it taken. Agents take turns on the inbox's lock, so two never get the same request, and
+    a request is marked taken only once it is printed, so one that never reached the agent is offered again.
+    While this runs, the page says an agent is waiting. With no request after --timeout seconds, print
+    {"timeout": true} and exit 3, so the agent runs it again."""
+    import fcntl
     from render import inbox, requests, taken
     files = inbox(o.snapshot)
-    mine = f"{os.getpid()} {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}"
-    files["waiting"].write_text(mine, encoding="utf-8")
+    files["waiting"].mkdir(exist_ok=True)
+    mark = files["waiting"] / str(os.getpid())
+    mark.write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), encoding="utf-8")
     try:
         deadline = time.time() + o.timeout
         while True:
-            reqs, n = requests(files), taken(files)
-            if len(reqs) > n:
-                files["cursor"].write_text(str(n + 1), encoding="utf-8")
-                print(json.dumps({**reqs[n], "stillQueued": len(reqs) - n - 1}, ensure_ascii=False, indent=1))
-                return
+            with open(files["lock"], "a", encoding="utf-8") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                reqs, n = requests(files), taken(files)
+                if len(reqs) > n:
+                    sys.stdout.write(json.dumps({**reqs[n], "stillQueued": len(reqs) - n - 1}, ensure_ascii=False, indent=1) + "\n")
+                    sys.stdout.flush()
+                    files["cursor"].write_text(str(n + 1), encoding="utf-8")
+                    return
             if time.time() >= deadline:
                 print(json.dumps({"timeout": True, "next": "run scan.py wait again"}))
                 sys.exit(3)
             time.sleep(0.5)
     finally:
-        try:
-            if files["waiting"].read_text(encoding="utf-8") == mine:
-                files["waiting"].unlink()
-        except OSError:
-            pass
+        mark.unlink(missing_ok=True)
+
+
+def cmd_handled(o):
+    """Record how a page change ended, by the id its request carried, and end its running mark: the section
+    it added or changed, or a note saying why nothing changed. The page reads these records to tell the reader,
+    so a later rescan or another request can't be taken for this one. Keeps the last 20."""
+    snap = json.loads(Path(o.snapshot).read_text(encoding="utf-8"))
+    if o.section and o.section not in [c.get("id") for c in snap.get("custom") or [] if isinstance(c, dict)]:
+        raise SystemExit(f"no custom section {o.section}; add it before recording the request as handled")
+    rec = {"id": o.id, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **({"section": o.section} if o.section else {}), **({"note": o.note} if o.note else {})}
+    snap["handled"] = ([h for h in snap.get("handled") or [] if h.get("id") != o.id] + [rec])[-20:]
+    if (snap.get("change") or {}).get("id") in (o.id, None):
+        snap.pop("change", None)
+    write_snapshot(o.snapshot, snap)
+    print(json.dumps(rec))
 
 
 def cmd_done(o):
-    """End a rescan or page change on a page served locally, where no publish clears its mark: the page,
-    which reloads when the snapshot changes, then shows it finished."""
+    """End a rescan on a page served locally, where no publish clears its mark: the page, which reloads when
+    the snapshot changes, then shows it finished. A page change ends with scan.py handled instead."""
     snap = json.loads(Path(o.snapshot).read_text(encoding="utf-8"))
-    ended = [k for k in ("rescan", "change") if snap.pop(k, None) is not None]
-    Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"ended": ended}))
+    ended = snap.pop("rescan", None) is not None
+    write_snapshot(o.snapshot, snap)
+    print(json.dumps({"ended": ["rescan"] if ended else []}))
 
 
 def cmd_publish(o):
@@ -1306,7 +1375,7 @@ def cmd_publish(o):
     if not o.dry_run:
         scan["published"] = now
         snap.pop("rescan", None); snap.pop("change", None)
-        Path(o.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding='utf-8')
+        write_snapshot(Path(o.snapshot), snap)
     print(json.dumps({"send": len([v for v in files.values() if v]), "remove": len([v for v in files.values() if v is None]),
                       "unchanged": len(now) - len([p for p in files if p in now]), "firstPublish": not before,
                       **({"escaped": escaped} if escaped else {}), **({"unescaped": unescaped} if unescaped else {}),
@@ -1452,17 +1521,20 @@ def main():
     p = sub.add_parser("blast-level"); p.add_argument("--snapshot", required=True)
     p = sub.add_parser("started"); p.add_argument("--snapshot", required=True); p.add_argument("--note", help="a few words on what the rescan will do")
     p.add_argument("--change", metavar="REQUEST", help="mark a page change the reader asked for, quoting the request, instead of a rescan")
+    p.add_argument("--id", help="with --change, the request id the page's message gives")
     p = sub.add_parser("progress"); p.add_argument("--snapshot", required=True); p.add_argument("--step", required=True, help="what the agent is doing now, as a sentence")
     p.add_argument("--change", action="store_true", help="log the running page change, not a rescan")
     p = sub.add_parser("wait"); p.add_argument("--snapshot", required=True); p.add_argument("--timeout", type=float, default=600, help="seconds to wait before exiting 3")
     p = sub.add_parser("done"); p.add_argument("--snapshot", required=True)
+    p = sub.add_parser("handled"); p.add_argument("--snapshot", required=True); p.add_argument("--id", required=True, help="the request id the page's message gives")
+    p.add_argument("--section", help="the custom section the request added or changed"); p.add_argument("--note", help="why nothing changed, or what was left out")
     p = sub.add_parser("snapshot"); p.add_argument("--page", required=True, help="a page render.py wrote"); p.add_argument("--out", required=True)
     p = sub.add_parser("publish"); p.add_argument("--root", required=True, help="the folder holding the page's files at their published paths")
     p.add_argument("--snapshot", required=True); p.add_argument("--dry-run", action="store_true")
     o = ap.parse_args()
     {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components, "duplicates": cmd_duplicates,
      "blast": cmd_blast, "blast-level": cmd_blast_level,
-     "snapshot": cmd_snapshot, "history": cmd_history, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "wait": cmd_wait, "done": cmd_done, "publish": cmd_publish}[o.cmd](o)
+     "snapshot": cmd_snapshot, "history": cmd_history, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "wait": cmd_wait, "done": cmd_done, "handled": cmd_handled, "publish": cmd_publish}[o.cmd](o)
 
 
 if __name__ == "__main__":

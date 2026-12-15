@@ -784,7 +784,8 @@ function applyTheme(v) {
   document.querySelectorAll('iframe[data-preview]').forEach(f => { f.src = previewSrc(f.dataset.preview); });
 }
 function isDark() { const t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
-function previewSrc(url) { return url + (url.includes('?') ? '&' : '?') + 'theme=' + (isDark() ? 'dark' : 'light'); }
+/* Served by render.py serve, previews load from its second port, another origin, since they run the PR's code. */
+function previewSrc(url) { const at = D.local?.previews && !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(url) ? D.local.previews + '/' + url.replace(/^\.?\//, '') : url; return at + (at.includes('?') ? '&' : '?') + 'theme=' + (isDark() ? 'dark' : 'light'); }
 function setTheme(v) { theme = v; applyTheme(v); try { localStorage.setItem('5k-pr-review-theme', v); } catch (e) {} onThemeChange?.(); }
 try { const saved = localStorage.getItem('5k-pr-review-theme'); if (THEME_ICONS[saved]) { theme = saved; applyTheme(saved); } } catch (e) {}
 /* Which tab a detail window opens on, chosen per section and kept per browser. A window without that tab opens on its first. */
@@ -1041,7 +1042,9 @@ function agentChannel() {
     };
     if (!/^https?:$/.test(location.protocol)) return null;
     try { const r = await fetch('agent/status', { cache: 'no-store' }); if (!r.ok) return null; LOCAL = await r.json(); } catch (e) { return null; }
-    const first = LOCAL.version;
+    // The version this page was rendered from, so a snapshot written before the first check still reloads it.
+    const first = D.local?.version ?? LOCAL.version;
+    if (LOCAL.version !== first) { location.reload(); return null; }
     setInterval(async () => {
       try { const r = await fetch('agent/status', { cache: 'no-store' }); if (!r.ok) return; LOCAL = await r.json(); if (LOCAL.version !== first) location.reload(); } catch (e) {}
     }, 3000);
@@ -1049,8 +1052,8 @@ function agentChannel() {
       kind: 'local',
       // A request waits in the inbox for whichever agent runs scan.py wait next, so sending always works.
       state: async () => 'available',
-      send: async (text, el, kind) => {
-        const r = await fetch('agent/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, text }) });
+      send: async (text, el, kind, id) => {
+        const r = await fetch('agent/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, text, ...(id ? { id } : {}) }) });
         if (!r.ok) throw Object.assign(new Error('not sent'), { code: 'failed' });
         LOCAL = { ...LOCAL, waiting: (await r.json()).waiting };
       },
@@ -2551,52 +2554,59 @@ function openPermanent(c) {
       <h2 id="cxPermTitle">Make “${esc(c.title)}” permanent</h2>
       <p>Paste this prompt to your coding agent. It adds the section to the 5k-pr-review skill, so every later review has it, and opens a pull request on the library.</p>
       <pre tabindex="0"></pre>
-      <div class="about-foot"><span data-msg aria-live="polite"></span><button type="button" class="tool-btn" data-close>Close</button><button type="button" class="tool-btn primary" data-copy>Copy prompt</button></div></div>`;
+      <div class="about-foot"><span data-msg aria-live="polite"></span><button type="button" class="tool-btn" data-close>Close</button><button type="button" class="tool-btn primary" data-copy-permanent>Copy prompt</button></div></div>`;
   $('pre', scrim).textContent = permanentPrompt(c);
   document.body.append(scrim);
   const close = () => { scrim.remove(); back?.focus?.(); };
   scrim.addEventListener('click', async e => {
     if (e.target === scrim || e.target.closest('[data-close]')) return close();
-    if (e.target.closest('[data-copy]')) { const ok = await copyText(permanentPrompt(c)); $('[data-msg]', scrim).textContent = ok ? 'Copied.' : "Couldn't copy. Select the text instead."; }
+    if (e.target.closest('[data-copy-permanent]')) { const ok = await copyText(permanentPrompt(c)); $('[data-msg]', scrim).textContent = ok ? 'Copied.' : "Couldn't copy. Select the text instead."; }
   });
   scrim.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
-  $('[data-copy]', scrim).focus();
+  $('[data-copy-permanent]', scrim).focus();
 }
 document.addEventListener('click', e => {
   const p = e.target.closest('[data-cx-permanent]'); if (p) { const c = CUSTOM.find(x => x.id === p.dataset.cxPermanent); if (c) openPermanent(c); return; }
   const ch = e.target.closest('[data-cx-change]'); if (ch) { const c = CUSTOM.find(x => x.id === ch.dataset.cxChange); if (c) chatApi?.change(c); }
 });
 
-/* A change request is out from the time the reader sends it until the page loads a version rendered after it that
-   isn't still marked running (D.change, written by scan.py started --change and progress). It survives reloads in
-   this browser and gives up after half an hour; a running mark after an hour. */
-const CX_KEY = `5k-pr-review-change:${pr.repo}#${pr.number}`;
-const cxRead = () => { try { return JSON.parse(localStorage.getItem(CX_KEY)); } catch (e) { return null; } };
-const cxWrite = v => { try { v ? localStorage.setItem(CX_KEY, JSON.stringify(v)) : localStorage.removeItem(CX_KEY); } catch (e) {} };
+/* Change requests the reader sent from this browser, each with its own id, which the message carries to the agent.
+   A request ends when the snapshot's `handled` list names its id (scan.py handled), with the section it added or
+   changed or a note saying why nothing changed, so another request or a rescan never ends it. The list survives
+   reloads; a request with no record gives up after half an hour, a running mark (D.change) after an hour. */
+const CX_KEY = `5k-pr-review-changes:${pr.repo}#${pr.number}`;
+const cxRead = () => { try { const v = JSON.parse(localStorage.getItem(CX_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+const cxWrite = v => { try { v.length ? localStorage.setItem(CX_KEY, JSON.stringify(v)) : localStorage.removeItem(CX_KEY); } catch (e) {} };
+const cxId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
 const cxRunning = D.change && D.change.status === 'running' && Date.now() - (Date.parse(D.change.startedAt || '') || 0) < 60 * 60 * 1000 ? D.change : null;
-let cxPending = cxRead(), cxDone = null;
+const HANDLED = new Map((Array.isArray(D.handled) ? D.handled : []).filter(h => h && h.id).map(h => [h.id, h]));
+let cxPending = [], cxDone = [];
 {
-  const rendered = Date.parse(D.renderedAt || '') || 0;
-  if (cxPending && !cxRunning && rendered > cxPending.at) {
-    cxDone = { ...cxPending, section: CUSTOM.find(c => c.id === cxPending.target) || CUSTOM.find(c => (c.request || {}).text === cxPending.request) || CUSTOM[CUSTOM.length - 1] };
-    cxPending = null; cxWrite(null);
-  } else if (cxPending && !cxRunning && Date.now() - cxPending.at > 30 * 60 * 1000) { cxPending = null; cxWrite(null); }
+  for (const p of cxRead()) {
+    const h = HANDLED.get(p.id);
+    if (h) cxDone.push({ ...p, handled: h, section: CUSTOM.find(c => c.id === h.section) || null });
+    else if (cxRunning?.id === p.id || Date.now() - p.at < 30 * 60 * 1000) cxPending.push(p);
+  }
+  cxWrite(cxPending);
 }
 function cxStatusHtml() {
   const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  if (cxDone) {
-    const s = cxDone.section;
-    return `<div class="cx-status done"><b>${s ? 'The page has changed' : 'The agent republished the page'}</b>${s ? `<span>“${esc(s.title)}” is ${cxDone.target ? 'updated' : 'added'}. <a href="#${esc(cxKey(s))}">Open it</a>, or use Make permanent there to add it to the skill.</span>` : '<span>It found nothing to add; its reply is in the comment thread on the PR title.</span>'}</div>`;
-  }
-  if (!cxPending && !cxRunning) return '';
-  const out = [];
-  if (cxPending) out.push({ at: cxPending.at, text: 'Sent to the agent.' });
-  for (const e of (cxRunning && cxRunning.log) || []) out.push({ at: Date.parse(e.at) || 0, text: e.text });
-  if (cxPending && !cxRunning && Date.now() - cxPending.at >= 60 * 1000)
-    out.push({ at: cxPending.at + 60 * 1000, warn: true, text: LOCAL && !LOCAL.waiting ? 'No agent has taken it yet. It stays queued until an agent runs scan.py wait on this page\'s snapshot.' : 'No agent has started after a minute. One busy with other work starts when it finishes; if no session is watching this page, none will.' });
-  out.sort((a, b) => a.at - b.at);
-  const what = cxPending?.request || cxRunning?.request || '';
-  return `<div class="cx-status"><b>Changing the page</b>${what ? `<span>${esc(what)}</span>` : ''}<ol>${out.map(e => `<li${e.warn ? ' class="warn"' : ''}><time>${esc(clock(e.at))}</time><span>${esc(e.text)}</span></li>`).join('')}</ol><span class="hint">The page reloads when the agent publishes a step or the new version.</span></div>`;
+  const done = cxDone.map(d => {
+    const s = d.section, note = d.handled.note ? `<span class="hint">${md(d.handled.note)}</span>` : '';
+    return s ? `<div class="cx-status done"><b>The page has changed</b><span>“${esc(s.title)}” is ${d.target ? 'updated' : 'added'}. <a href="#${esc(cxKey(s))}">Open it</a>, or use Make permanent there to add it to the skill.</span>${note}</div>`
+      : `<div class="cx-status done"><b>Nothing changed</b><span>${esc(d.request)}</span>${note || '<span class="hint">The agent left the page as it was.</span>'}</div>`;
+  });
+  const running = cxRunning && !cxPending.some(p => p.id === cxRunning.id) ? [{ id: cxRunning.id, request: cxRunning.request, at: Date.parse(cxRunning.startedAt) || 0, other: true }] : [];
+  const out = [...cxPending, ...running].map(p => {
+    const lines = p.other ? [] : [{ at: p.at, text: 'Sent to the agent.' }];
+    const mine = cxRunning && (cxRunning.id ? cxRunning.id === p.id : cxPending.length === 1) ? cxRunning : null;
+    for (const e of (mine && mine.log) || []) lines.push({ at: Date.parse(e.at) || 0, text: e.text });
+    if (!mine && !p.other && Date.now() - p.at >= 60 * 1000)
+      lines.push({ at: p.at + 60 * 1000, warn: true, text: LOCAL && !LOCAL.waiting ? 'No agent has taken it yet. It stays queued until an agent runs scan.py wait on this page\'s snapshot.' : 'No agent has started after a minute. One busy with other work starts when it finishes; if no session is watching this page, none will.' });
+    lines.sort((a, b) => a.at - b.at);
+    return `<div class="cx-status"><b>Changing the page</b>${p.request ? `<span>${esc(p.request)}</span>` : ''}<ol>${lines.map(e => `<li${e.warn ? ' class="warn"' : ''}><time>${esc(clock(e.at))}</time><span>${esc(e.text)}</span></li>`).join('')}</ol><span class="hint">The page reloads when the agent publishes a step or the new version.</span></div>`;
+  });
+  return [...done, ...out].join('');
 }
 function changePlanPrompt(q, target) {
   return [
@@ -2613,11 +2623,11 @@ function changePlanPrompt(q, target) {
     `Request: ${q}`,
   ].join('\n');
 }
-function changeMessage({ request, plan, target }) {
-  return [`Page change for #${pr.number}: ${request}`, '',
+function changeMessage({ request, plan, target, id }) {
+  return [`Page change for #${pr.number}: ${request}`, `Request id: ${id}`, '',
     target ? `Change the section "${target.title}" (custom id ${target.id}).` : 'Add it as a new section.',
     ...(plan ? ['', 'Plan drafted on the page:', plan] : []), '',
-    "Follow the 5k-pr-review skill's Page changes steps: build it from the repository at the scanned head, record it in the snapshot's custom sections with its recipe, and update this page."].join('\n');
+    `Follow the 5k-pr-review skill's Page changes steps: build it from the repository at the scanned head, record it in the snapshot's custom sections with its recipe, record how it ended with scan.py handled --id ${id}, and update this page.`].join('\n');
 }
 /* The same request as a prompt to paste into any agent, saying where the page's snapshot is. */
 function changePrompt(req) {
@@ -2658,7 +2668,7 @@ function initChat() {
   };
   const drawStatus = () => { slot.innerHTML = cxStatusHtml(); };
   setMode('ask'); drawStatus();
-  if (cxPending || cxRunning) setInterval(drawStatus, 10 * 1000);
+  let statusTicker = cxPending.length || cxRunning ? setInterval(drawStatus, 10 * 1000) : 0;
   $('[data-chat-close]', panel).addEventListener('click', () => { setChatOpen(false); $('#chatBtn').focus(); });
   panel.addEventListener('click', e => {
     const s = e.target.closest('[data-starter]'); if (s) { ta.value = s.textContent; form.requestSubmit(); return; }
@@ -2689,10 +2699,10 @@ function initChat() {
     const a = await agentChannel();
     acts.innerHTML = '<span class="hint">Sending…</span>';
     try {
-      await a.send(changeMessage(req), $('#prTitle'), 'change');
-      cxPending = { at: Date.now(), request: req.request, target: req.target?.id || null }; cxDone = null; cxWrite(cxPending);
+      await a.send(changeMessage(req), $('#prTitle'), 'change', req.id);
+      cxPending = [...cxPending, { id: req.id, at: Date.now(), request: req.request, target: req.target?.id || null }]; cxDone = []; cxWrite(cxPending);
       acts.innerHTML = '<span class="hint">Sent. Its progress shows at the top of this chat.</span>'; acts.nextElementSibling?.remove();
-      drawStatus(); setInterval(drawStatus, 10 * 1000); log.scrollTop = 0;
+      drawStatus(); if (!statusTicker) statusTicker = setInterval(drawStatus, 10 * 1000); log.scrollTop = 0;
     } catch (e) {
       acts.innerHTML = `<span class="hint">${e?.code === 'consent_required' || e?.code === 'forbidden' || e?.code === 'not_granted' ? 'Sending was not allowed.' : 'Could not send it.'}</span>`;
     }
@@ -2701,7 +2711,7 @@ function initChat() {
      prompt for any agent, which works wherever the page is open. */
   const draftChange = async (q, out) => {
     const a = await agentChannel(), state = a ? await a.state() : 'none';
-    const req = { request: q, plan: '', target };
+    const req = { request: q, plan: '', target, id: cxId() };
     const sample = await capability('sample');
     if (sample) {
       try {
@@ -2748,7 +2758,7 @@ function initChat() {
   initChatResize(panel);
   let saved = ''; try { saved = localStorage.getItem('5k-pr-review-chat') || ''; } catch (e) {}
   // A change out, or one that just landed, opens the chat so its progress shows.
-  if ((saved || cxPending || cxRunning || cxDone) && innerWidth > 820) { $('.app').classList.add('chat-open'); panel.hidden = false; $('#chatBtn').setAttribute('aria-expanded', 'true'); }
+  if ((saved || cxPending.length || cxRunning || cxDone.length) && innerWidth > 820) { $('.app').classList.add('chat-open'); panel.hidden = false; $('#chatBtn').setAttribute('aria-expanded', 'true'); }
   chatApi = { change(c) { setChatOpen(true); setMode('change', c); ta.focus(); } };
 }
 let chatApi = null;
