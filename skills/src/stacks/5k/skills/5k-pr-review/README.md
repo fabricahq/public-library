@@ -14,6 +14,10 @@ See a pull request from 5,000 feet before you read its lines. The agent reads th
 | Verification | What was checked, what was fixed along the way, and what wasn't verified |
 | Dead code | What the change left unused, apart from what was already unused |
 
+Published on claude.ai, the page also has a chat. Ask about the pull request, or switch to **Change the page** and ask for something the page doesn't show, such as a security posture analysis: the agent watching the page builds it from the code and adds it as a section. **Make permanent** on that section gives you a prompt to paste to your coding agent, which makes it a built-in section of this skill.
+
+The same works with any agent, off claude.ai: `render.py serve SNAPSHOT.json` hosts the page locally and queues its requests in a file, and the agent takes each one by running `scan.py wait`. Where no agent can be reached, Change the page copies the request as a prompt instead.
+
 ## Install with Trail Guide
 
 From a project that does not already have a `fabrica` source:

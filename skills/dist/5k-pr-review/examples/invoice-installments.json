@@ -1538,5 +1538,135 @@
         "command": "npx knip --reporter json"
       }
     ]
-  }
+  },
+  "custom": [
+    {
+      "id": "security",
+      "title": "Security posture",
+      "head": "4c1d9e2",
+      "summary": "Who can see and change payment plans, and what a client can do with an installment link. Access is checked on every new operation; one link reveals more than it needs to.",
+      "request": {
+        "text": "Add a dedicated security posture analysis: auth checks, secrets, input validation, with findings by severity",
+        "by": "Dana",
+        "at": "2026-11-18T16:20:00Z"
+      },
+      "blocks": [
+        {
+          "type": "ratings",
+          "title": "At a glance",
+          "items": [
+            {
+              "label": "Access checks",
+              "rating": "low",
+              "summary": "Every new operation checks the caller's org and role.",
+              "evidence": [
+                "`createPaymentPlan` and `cancelPaymentPlan` call `requireRole(\"billing\")`",
+                "`payment_plans` and `installments` have row level security on `org_id`"
+              ],
+              "open": [
+                "database:payment_plans:rules"
+              ]
+            },
+            {
+              "label": "Exposed data",
+              "rating": "medium",
+              "summary": "The public installment link returns the whole plan, not just the installment due.",
+              "evidence": [
+                "`GET /pay/{token}` serializes `PaymentPlan` with every installment"
+              ],
+              "open": [
+                "backend:PaymentPlan"
+              ]
+            },
+            {
+              "label": "Input validation",
+              "rating": "low",
+              "summary": "Amounts and counts are bounded in the handler and by table checks.",
+              "evidence": [
+                "`installments.amount_cents > 0` check",
+                "2 to 24 installments, enforced in `splitInvoice`"
+              ],
+              "open": [
+                "backend:splitInvoice"
+              ]
+            },
+            {
+              "label": "Secrets",
+              "rating": "none",
+              "summary": "No new keys, tokens or configuration secrets."
+            }
+          ]
+        },
+        {
+          "type": "findings",
+          "title": "Findings",
+          "items": [
+            {
+              "severity": "medium",
+              "title": "The pay link shows every installment",
+              "file": "api/pay.go",
+              "detail": "A client forwarding the link to someone else shares the full schedule and amounts. Return only the installment due and the plan's total.",
+              "open": [
+                "backend:PaymentPlan"
+              ]
+            },
+            {
+              "severity": "low",
+              "title": "Pay link tokens never expire",
+              "file": "db/migrations/033_installments.sql",
+              "detail": "`installments.pay_token` has no expiry. A link stays valid after the installment is paid; it only shows a paid state, so the risk is information, not money."
+            },
+            {
+              "severity": "info",
+              "title": "Reminder emails name the amount",
+              "file": "jobs/installment_reminders.go",
+              "detail": "Matches how invoice emails already work."
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "title": "New operations and who may call them",
+          "columns": [
+            "Operation",
+            "Who",
+            "Checked by"
+          ],
+          "rows": [
+            [
+              "`createPaymentPlan`",
+              "Billing role in the invoice's org",
+              "`requireRole` and RLS"
+            ],
+            [
+              "`cancelPaymentPlan`",
+              "Billing role in the invoice's org",
+              "`requireRole` and RLS"
+            ],
+            [
+              "`GET /pay/{token}`",
+              "Anyone with the link",
+              "The token alone"
+            ]
+          ]
+        }
+      ],
+      "recipe": {
+        "gather": [
+          "Listed every new or changed API operation from the operation manifest diff and read each handler's authorization call",
+          "Read the migration's RLS policies and check constraints for the new tables",
+          "Searched the diff for secrets, tokens and new configuration keys",
+          "Read each public (unauthenticated) route's response type"
+        ],
+        "judge": [
+          "Rate each area none, low, medium or high by what a mistake would expose, the way Blast radius rates data and security",
+          "A public route that returns more than its page shows is at least medium"
+        ],
+        "commands": [
+          "git diff BASE..HEAD -- shared/api/operations/",
+          "rg -n 'requireRole|policy' on the changed files"
+        ]
+      }
+    }
+  ]
 }
