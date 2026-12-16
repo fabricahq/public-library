@@ -386,6 +386,28 @@ def claude_event(line, usage):
     return None, None, event.get('session_id')
 
 
+CODEX_MODEL_UNAVAILABLE = 'model not available to this Codex sign-in'
+# How Codex says a model is outside the account's catalog, as with an API-only model under a ChatGPT sign-in.
+CODEX_MODEL_MARKERS = (CODEX_MODEL_UNAVAILABLE, 'model_not_in_accessible_catalog', 'model_not_found',
+                       'not supported when using Codex with a ChatGPT account')
+
+
+def codex_model_unavailable(text):
+    """Whether a Codex failure says the requested model isn't one this sign-in can use."""
+    return any(marker in (text or '') for marker in CODEX_MODEL_MARKERS)
+
+
+def codex_default_model():
+    """The model the person's Codex config picks when `-m` is left out, or None when it names none or can't be read."""
+    try:
+        import tomllib  # Python 3.11 and later.
+        path = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex') / 'config.toml'
+        model = tomllib.loads(path.read_text()).get('model')
+    except (ImportError, OSError, ValueError):
+        return None
+    return model if isinstance(model, str) and model.strip() else None
+
+
 def codex_event(line, usage):
     """Read one --json line from `codex exec`; return (activity, final_text, thread_id)."""
     try:
@@ -403,7 +425,10 @@ def codex_event(line, usage):
         usage['output'] = usage.get('output', 0) + int(totals.get('output_tokens') or 0)
     if kind in ('turn.failed', 'error'):
         error = event.get('error') or {}
-        raise RuntimeError(f"codex failed: {error.get('message') or event.get('message') or line.strip()}")
+        message = error.get('message') or event.get('message') or line.strip()
+        if codex_model_unavailable(line):
+            message = f'{CODEX_MODEL_UNAVAILABLE}: {message}'
+        raise RuntimeError(f'codex failed: {message}')
     if kind == 'item.started' and item.get('type') == 'command_execution':
         return f"$ {item.get('command', '')}"[:160], None, None
     if kind == 'item.completed' and item.get('type') == 'agent_message':
@@ -731,7 +756,9 @@ def claude_command(agent, run_dir, resume=None, read_dirs=()):
 def codex_command(agent, cwd, last_message):
     # No MCP servers from the person's Codex config, matching Claude's --strict-mcp-config.
     command = ['codex', 'exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-C', str(cwd),
-               '-c', 'mcp_servers={}', '-m', agent['model'], '-o', str(last_message)]
+               '-c', 'mcp_servers={}', '-o', str(last_message)]
+    if not agent.get('codex_default'):  # Otherwise the person's Codex config picks the model.
+        command += ['-m', agent['model']]
     if agent.get('effort', 'default') != 'default':
         command += ['-c', f"model_reasoning_effort=\"{agent['effort']}\""]
     return command + ['-']
@@ -1319,7 +1346,8 @@ def report_markdown(state):
     synthesis = state['synthesis'].get('result')
     if synthesis is None:
         return unsynthesized_markdown(state)
-    lines = [f"# 5k-code-review: {state['target']['label']}", '', f"Verdict: **{synthesis['verdict']}**", '']
+    lines = [f"# 5k-code-review: {state['target']['label']}", '', *model_change_lines(state),
+             f"Verdict: **{synthesis['verdict']}**", '']
     lines += [conclusion_line(item) for item in synthesis.get('conclusions', [])] + ['', synthesis['summary'], '']
     for finding in synthesis['findings']:
         where = finding.get('file') or ''
@@ -1356,10 +1384,26 @@ def report_markdown(state):
     return '\n'.join(lines) + '\n'
 
 
+def model_change_lines(state):
+    """A warning for reviewers that ran on another model than planned, so a reader of the report doesn't assume
+    Codex reviewed the change when it fell back to Claude."""
+    changed = [(name, reviewer) for name, reviewer in state['reviewers'].items() if reviewer.get('note')]
+    if not changed:
+        return []
+    lines = ['> [!WARNING]', '> Some reviewers ran on another model than planned:']
+    for name, reviewer in changed:
+        agent = reviewer.get('agent') or {}
+        lines.append(f"> - {name} ran on {agent.get('harness')} {agent.get('model')}: {reviewer['note']}")
+    planned_codex = [r for r in state['reviewers'].values() if (r.get('planned') or {}).get('harness') == 'codex']
+    if planned_codex and all((r.get('agent') or {}).get('harness') != 'codex' for r in planned_codex):
+        lines.append('> - No reviewer ran on Codex, so this review had no second model family.')
+    return lines + ['']
+
+
 def unsynthesized_markdown(state):
     """The report when synthesis didn't finish: say why, then each reviewer's own findings, unverified."""
     synthesis = state['synthesis']
-    lines = [f"# 5k-code-review: {state['target']['label']}", '',
+    lines = [f"# 5k-code-review: {state['target']['label']}", '', *model_change_lines(state),
              f"Synthesis {synthesis['status']}: {synthesis.get('error') or 'no reason recorded'}. "
              'The findings below are each reviewer\'s own, not checked or merged.', '']
     for name, reviewer in state['reviewers'].items():
@@ -1495,11 +1539,11 @@ def serve(state, run_dir, port, token, repo=None, panel=None):
                 if not re.fullmatch(r'[a-z0-9-]+', name):
                     self.send_error(404)
                     return
-                # After a Codex-to-Claude fallback, the session that produced the result logged under fallback/.
-                log = run_dir / 'reviewers' / name / 'fallback' / 'events.jsonl'
-                if not log.exists():
-                    log = run_dir / 'reviewers' / name / 'events.jsonl'
-                if not log.exists():
+                # After a fallback, the session that produced the result logged in the last folder it ran in.
+                folder = run_dir / 'reviewers' / name
+                log = next((path for path in (folder / 'fallback' / 'events.jsonl', folder / 'codex-default' / 'events.jsonl',
+                                              folder / 'events.jsonl') if path.exists()), None)
+                if log is None:
                     self.send_error(404)
                     return
                 body, kind = log.read_bytes()[-200_000:], 'text/plain; charset=utf-8'
@@ -1902,9 +1946,21 @@ def run_panel(args, run_dir, code_dir, state, server, context, files, roster, re
         prompt = reviewer_prompt(name, spec, context, files)
         folder = run_dir / 'reviewers' / name
         result = panel.run_stage(entry, spec['agent'], prompt, validate_review, folder)
-        if result is None and spec['agent']['harness'] == 'codex' and not panel.cancelled.is_set():
+        is_codex = spec['agent']['harness'] == 'codex'
+        error = state.data['reviewers'][name]['error']
+        if result is None and is_codex and codex_model_unavailable(error) and not panel.cancelled.is_set():
+            # This Codex sign-in can't use the roster's model (a ChatGPT sign-in can't reach every model the API
+            # serves). Codex's own default model still gives the panel a second model family, so try that first.
+            planned, default = spec['agent']['model'], codex_default_model()
+            if default != planned:
+                agent = {**spec['agent'], 'model': default or 'Codex default', 'codex_default': True}
+                note = f"ran on your Codex default model: {planned} isn't available to this Codex sign-in"
+                state.update(lambda data: entry(data).update(agent=agent, error=None, note=note))
+                result = panel.run_stage(entry, agent, prompt, validate_review, folder / 'codex-default')
+                if result is None:
+                    error = f"{planned} isn't available, and the Codex default model failed too: {state.data['reviewers'][name]['error']}"
+        if result is None and is_codex and not panel.cancelled.is_set():
             # Codex is installed but its session failed (signed out, out of quota): keep the panel's coverage.
-            error = state.data['reviewers'][name]['error']
             fallback = dict(roster['codex_fallback'])
             state.update(lambda data: entry(data).update(agent=fallback, error=None, note=f'ran on Claude: codex failed ({error})'[:300]))
             result = panel.run_stage(entry, fallback, prompt, validate_review, folder / 'fallback')
