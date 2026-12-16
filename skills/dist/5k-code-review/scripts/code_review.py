@@ -773,6 +773,10 @@ def codex_command(agent, cwd, last_message):
     return command + ['-']
 
 
+AGY_PREAMBLE = ('Use only your file reading, listing, and search tools. Do not run shell or terminal commands, and do not '
+                'start subagents: in this mode they are denied and end the session with no reply.\n\n')
+
+
 def agy_command(agent, read_dirs, prompt):
     # Plan mode researches and outlines without editing, and in print mode anything that would need approval is
     # denied rather than asked about. The terminal sandbox adds OS containment where the machine supports it.
@@ -782,7 +786,8 @@ def agy_command(agent, read_dirs, prompt):
         command += ['--add-dir', str(folder)]
     if agent.get('effort', 'default') != 'default':
         command += ['--effort', agent['effort']]
-    return command + ['-p', prompt]
+    # A denied action ends a headless agy turn with no reply at all, so the prompt says up front what is denied.
+    return command + ['-p', AGY_PREAMBLE + prompt]
 
 
 class Panel:

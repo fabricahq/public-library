@@ -573,7 +573,7 @@ class PureHelpers(unittest.TestCase):
 
     def test_agy_takes_its_prompt_last_and_runs_in_plan_mode(self):
         command = code_review.agy_command({'harness': 'antigravity', 'model': 'gemini-4-carbon', 'effort': 'high'}, ['/run'], 'Review this.')
-        self.assertEqual(command[-2:], ['-p', 'Review this.'])
+        self.assertEqual(command[-2:], ['-p', code_review.AGY_PREAMBLE + 'Review this.'])
         self.assertEqual(command[command.index('--mode') + 1], 'plan')
         self.assertEqual(command[command.index('--add-dir') + 1], '/run')
         self.assertIn('--sandbox', command)
@@ -788,7 +788,7 @@ class PanelRun(unittest.TestCase):
         self.assertTrue(all('Sketch your own approach first' in p for p in prompts.values()))
         agy = next(c for c in self.calls() if c[0] == 'agy')
         self.assertEqual(agy[-2], '-p')
-        self.assertEqual(agy[-1], prompts['skeptic-carbon'])
+        self.assertEqual(agy[-1], code_review.AGY_PREAMBLE + prompts['skeptic-carbon'])
         self.assertIn(str(run_dir), agy[agy.index('--add-dir') + 1])
         carbon = state['reviewers']['skeptic-carbon']
         self.assertEqual(carbon['session'], {'harness': 'antigravity', 'id': 'c-1', 'cwd': str(run_dir / 'worktree')})
