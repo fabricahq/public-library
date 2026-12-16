@@ -560,6 +560,31 @@ class PureHelpers(unittest.TestCase):
             code_review.codex_event(json.dumps(event), {})
         self.assertTrue(code_review.codex_model_unavailable(str(raised.exception)))
         self.assertFalse(code_review.codex_model_unavailable('codex failed: quota'))
+        self.assertFalse(code_review.codex_model_unavailable('The model refused to generate output for this request'))
+
+    def test_codex_on_a_relative_path_entry_is_found_by_its_absolute_path(self):
+        with tempfile.TemporaryDirectory() as temp:
+            shim = Path(temp).resolve() / 'bin' / 'codex'
+            shim.parent.mkdir()
+            shim.write_text('#!/bin/sh\necho "codex-cli 0.178.0"\n')
+            shim.chmod(0o755)
+            before, path = os.getcwd(), os.environ['PATH']
+            self.addCleanup(lambda: (os.chdir(before), os.environ.update(PATH=path), setattr(code_review, '_codex', None)))
+            os.chdir(temp)
+            os.environ['PATH'] = 'bin'
+            code_review._codex = None
+            self.assertEqual(code_review.codex_cli(), (str(shim), '0.178.0'))
+
+    def test_codex_version_reads_the_line_that_names_codex(self):
+        with tempfile.TemporaryDirectory() as temp:
+            shim = Path(temp) / 'codex'
+            for script, want in (('echo "Using Node.js 22.14.0"; echo "codex-cli 0.159.3"', (0, 159, 3)),
+                                 ('echo "codex-cli 0.178.0" >&2', (0, 178, 0)),
+                                 ('echo "Node.js 22.14.0"; exit 1', None),
+                                 ('printf "\\377\\n" >&2; echo "codex-cli 0.178.0"; exit 3', None)):
+                shim.write_text('#!/bin/sh\n' + script + '\n')
+                shim.chmod(0o755)
+                self.assertEqual(code_review.codex_version(str(shim)), want, script)
 
     def test_a_finding_may_name_the_rule_it_breaks(self):
         rule = {'id': 'local:techs/ts/extract-logic', 'file': '.trailguide/rules/techs/ts/extract-logic.md', 'quote': 'Keep logic in plain modules.'}
@@ -586,6 +611,10 @@ class PanelRun(unittest.TestCase):
         root = Path(self.temp.name).resolve()
         self.bin = root / 'bin'
         self.bin.mkdir()
+        # Python by a link in its own folder, so nothing else beside the real one, such as a real codex, is on PATH.
+        self.python = root / 'python'
+        self.python.mkdir()
+        (self.python / 'python3').symlink_to(sys.executable)
         self.repo = root / 'repo'
         self.repo.mkdir()
         self.log = root / 'calls.jsonl'
@@ -609,7 +638,7 @@ class PanelRun(unittest.TestCase):
         path.chmod(0o755)
 
     def run_panel(self, *args, **env):
-        environment = {**os.environ, 'PATH': f"{self.bin}:{os.path.dirname(sys.executable)}:/usr/bin:/bin",
+        environment = {**os.environ, 'PATH': f"{self.bin}:{self.python}:/usr/bin:/bin",
                        'FAKE_LOG': str(self.log), 'FAKE_REVIEW': json.dumps(REVIEW), **env}
         result = subprocess.run([sys.executable, str(SCRIPT), 'run', '--base', 'main', '--no-serve', *args],
                                 cwd=self.repo, env=environment, capture_output=True, text=True, timeout=120)
@@ -622,7 +651,7 @@ class PanelRun(unittest.TestCase):
 
     def test_run_refuses_to_start_when_claude_is_signed_out(self):
         self.install('claude', FAKE_CLAUDE)
-        environment = {**os.environ, 'PATH': f"{self.bin}:{os.path.dirname(sys.executable)}:/usr/bin:/bin",
+        environment = {**os.environ, 'PATH': f"{self.bin}:{self.python}:/usr/bin:/bin",
                        'FAKE_LOG': str(self.log), 'FAKE_SIGNED_OUT': '1'}
         result = subprocess.run([sys.executable, str(SCRIPT), 'run', '--base', 'main', '--no-serve', '--claude-only'],
                                 cwd=self.repo, env=environment, capture_output=True, text=True, timeout=60)
@@ -792,7 +821,7 @@ class PanelRun(unittest.TestCase):
         newer.mkdir()
         (newer / 'codex').write_text(FAKE_CODEX)
         (newer / 'codex').chmod(0o755)
-        path = f"{self.bin}:{newer}:{os.path.dirname(sys.executable)}:/usr/bin:/bin"
+        path = f"{self.bin}:{newer}:{self.python}:/usr/bin:/bin"
         result, state, _ = self.run_panel('--only', 'check-correctness', PATH=path, FAKE_CODEX_OLD=str(self.bin))
         self.assertEqual(result.returncode, 0, result.stderr)
         reviewer = state['reviewers']['check-correctness']
@@ -807,6 +836,7 @@ class PanelRun(unittest.TestCase):
         reviewer = state['reviewers']['check-correctness']
         self.assertEqual((reviewer['status'], reviewer['agent']['harness']), ('done', 'claude-code'))
         self.assertIn(f"Codex 0.159.3 at {self.bin / 'codex'} may be out of date", reviewer['note'])
+        self.assertIn('not supported when using Codex with a ChatGPT account', reviewer['note'])
         self.assertEqual(len([c for c in self.calls() if c[0] == 'codex']), 1)
         report = (run_dir / 'report.md').read_text()
         self.assertIn('[!WARNING]', report)

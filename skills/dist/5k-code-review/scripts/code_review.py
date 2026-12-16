@@ -386,7 +386,7 @@ def claude_event(line, usage):
     return None, None, event.get('session_id')
 
 
-CODEX_MODEL_UNAVAILABLE = 'model refused'
+CODEX_MODEL_UNAVAILABLE = 'model not available to this Codex'
 # How OpenAI refuses a model to Codex: the sign-in may not use it, or the Codex CLI is too old for it. An old CLI
 # gets this for every current model, worded as "not supported when using Codex with a ChatGPT account".
 CODEX_MODEL_MARKERS = (CODEX_MODEL_UNAVAILABLE, 'model_not_in_accessible_catalog', 'model_not_found',
@@ -412,18 +412,26 @@ def codex_cli():
         found = []
         for folder in os.environ.get('PATH', '').split(os.pathsep):
             path = shutil.which('codex', path=folder) if folder else None
+            # Absolute, because sessions start in the run's worktree, where a relative PATH entry points elsewhere.
+            path = os.path.abspath(path) if path else None
             if not path or any(os.path.samefile(path, other) for other, _ in found):
                 continue
-            try:
-                out = subprocess.run([path, '--version'], capture_output=True, text=True, timeout=20,
-                                     stdin=subprocess.DEVNULL).stdout
-            except (OSError, subprocess.TimeoutExpired):
-                out = ''
-            match = re.search(r'(\d+)\.(\d+)\.(\d+)', out)
-            found.append((path, match.group(0) if match else None))
-        number = lambda version: tuple(int(part) for part in version.split('.')) if version else ()  # noqa: E731
-        _codex = max(found, key=lambda item: number(item[1]), default=(None, None))  # First on PATH wins a tie.
+            found.append((path, codex_version(path)))
+        _codex = max(found, key=lambda item: item[1] or (), default=(None, None))  # First on PATH wins a tie.
+        _codex = (_codex[0], '.'.join(map(str, _codex[1])) if _codex[1] else None)
     return _codex
+
+
+def codex_version(path):
+    """The version `path --version` reports as a tuple of numbers, or None when it doesn't say."""
+    try:
+        done = subprocess.run([path, '--version'], capture_output=True, text=True, errors='replace', timeout=10,
+                              stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    # The line that names Codex, on either stream: a wrapper may print other versions, such as Node's, around it.
+    match = re.search(r'^codex(?:-cli)?\s+v?(\d+)\.(\d+)\.(\d+)', done.stdout + '\n' + done.stderr, re.M | re.I)
+    return tuple(map(int, match.groups())) if match and done.returncode == 0 else None
 
 
 def codex_event(line, usage):
@@ -1289,7 +1297,9 @@ def load_roster(only, claude_only, repo=None, panel=None, settings_only=False, o
         if unknown:
             raise PanelError(f"unknown reviewer {', '.join(unknown)}; choose from {', '.join(reviewers)}")
         reviewers = {name: reviewers[name] for name in only}
-    has_codex = codex_cli()[0] is not None
+    # Looked for only when a reviewer would run on it: asking each `codex` on PATH for its version takes time.
+    wants_codex = not claude_only and any(spec['agent']['harness'] == 'codex' for spec in reviewers.values())
+    has_codex = wants_codex and (shutil.which('codex') if settings_only else codex_cli()[0]) is not None
     for spec in reviewers.values():
         spec['planned'] = dict(spec['agent'])
         if spec['agent']['harness'] == 'codex' and (claude_only or not has_codex):
@@ -1403,7 +1413,9 @@ def report_markdown(state):
 def model_change_lines(state):
     """A warning for reviewers that ran on another model than planned, so a reader of the report doesn't assume
     Codex reviewed the change when it fell back to Claude."""
-    changed = [(name, reviewer) for name, reviewer in state['reviewers'].items() if reviewer.get('note')]
+    # Only reviewers that reported: one that failed or was cancelled is listed as not reporting instead.
+    changed = [(name, reviewer) for name, reviewer in state['reviewers'].items()
+               if reviewer.get('note') and reviewer['status'] == 'done']
     if not changed:
         return []
     lines = ['> [!WARNING]', '> Some reviewers ran on another model than planned:']
@@ -1411,7 +1423,7 @@ def model_change_lines(state):
         agent = reviewer.get('agent') or {}
         lines.append(f"> - {name} ran on {agent.get('harness')} {agent.get('model')}: {reviewer['note']}")
     planned_codex = [r for r in state['reviewers'].values() if (r.get('planned') or {}).get('harness') == 'codex']
-    if planned_codex and all((r.get('agent') or {}).get('harness') != 'codex' for r in planned_codex):
+    if planned_codex and not any(r['agent']['harness'] == 'codex' and r['status'] == 'done' for r in planned_codex):
         lines.append('> - No reviewer ran on Codex, so this review had no second model family.')
     return lines + ['']
 
@@ -1737,7 +1749,9 @@ def initial_state(repo, run_dir, target, stat, roster, reviewers):
     return {
         'status': 'running', 'started_at': now(), 'updated_at': now(), 'ended_at': None,
         'repo': str(repo), 'run_dir': str(run_dir), 'target': target, 'diff_stat': stat,
-        'codex': dict(zip(('path', 'version'), codex_cli())),  # Which Codex CLI ran, for telling an old one apart.
+        # Which Codex CLI runs the Codex reviewers, for telling an old one apart.
+        'codex': dict(zip(('path', 'version'), codex_cli())) if any(
+            spec['agent']['harness'] == 'codex' for spec in reviewers.values()) else None,
         'reviewers': {name: entry(spec['agent'], focus=spec['summary'], planned=spec['planned'], note=spec.get('note'),
                                   focus_text=spec['focus_text'], source=spec['source'], icon=spec.get('icon'))
                       for name, spec in reviewers.items()},
@@ -1968,8 +1982,9 @@ def run_panel(args, run_dir, code_dir, state, server, context, files, roster, re
             error = state.data['reviewers'][name]['error']
             if codex_model_unavailable(error):
                 path, version = codex_cli()
-                error = (f"{error}. Codex {version or 'of an unknown version'} at {path} may be out of date, which "
-                         'OpenAI reports this way: update it, and remove any older copy')
+                # The hint goes first so a long error can't push it out of the note.
+                error = (f"Codex {version or 'of an unknown version'} at {path} may be out of date, which OpenAI "
+                         f'reports this way: update it, and remove any older copy. {error}')
             fallback = dict(roster['codex_fallback'])
             state.update(lambda data: entry(data).update(agent=fallback, error=None, note=f'ran on Claude: codex failed ({error})'[:500]))
             result = panel.run_stage(entry, fallback, prompt, validate_review, folder / 'fallback')
