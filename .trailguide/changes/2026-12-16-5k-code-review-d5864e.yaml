@@ -1,0 +1,3 @@
+summary: Adds the skeptic, which questions the approach a change takes and proposes a simpler one, run on Gemini 4 Carbon (through the Antigravity CLI), GPT-6.3 Astra, and Fable 5.2; reviewers can now run on Antigravity, falling back to Claude when agy is missing or fails.
+skills:
+  skills/5k-code-review: minor

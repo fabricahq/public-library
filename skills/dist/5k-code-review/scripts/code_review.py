@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run a panel of reviewer sessions on a change, synthesize their findings, and show progress live.
 
-Each reviewer is a separate headless Claude Code (`claude -p`) or Codex (`codex exec`) session with
-read-only tools. The panel writes everything to a run directory: state.json (what the live page
+Each reviewer is a separate headless Claude Code (`claude -p`), Codex (`codex exec`), or Antigravity
+(`agy -p`) session with read-only tools. The panel writes everything to a run directory: state.json (what the live page
 polls), each reviewer's prompt, event log, and findings, the synthesis, and a standalone report.html.
 """
 import argparse
@@ -39,7 +39,9 @@ ORG_CONFIG_PATH = '5k-code-review'
 ORG_REPO_NAME = '.fabrica'
 USER_SETTINGS = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / '5k-code-review' / 'settings.json'
 ORG_CACHE = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / '5k-code-review' / 'org'
-HARNESSES = ('claude-code', 'codex')
+HARNESSES = ('claude-code', 'codex', 'antigravity')
+# The command each harness runs, so a reviewer whose command isn't installed runs on the fallback agent instead.
+HARNESS_COMMANDS = {'claude-code': 'claude', 'codex': 'codex', 'antigravity': 'agy'}
 NEW_REVIEWER_AGENT = {'harness': 'claude-code', 'model': 'opus', 'effort': 'high'}
 # A finding's severity follows from its impact and likelihood (prompts/severity.md has the same table), so the
 # same facts get the same severity whichever reviewer rated them. Critical and high block merging.
@@ -61,7 +63,9 @@ SYNTHESIS_VERDICTS = ('ready', 'fix-first', 'needs-decision')
 # get file-reading tools only: no shell, no project settings or hooks, no MCP servers. The run directory
 # holds the patch and the base versions of changed files, so reviewers need no Git commands.
 # Codex sessions can run shell commands, inside a sandbox that blocks writes and network access; that is
-# an accepted risk. --claude-only gives the stricter no-shell setup for untrusted pull requests.
+# an accepted risk. Antigravity sessions run in plan mode, where print mode denies anything that needs approval,
+# inside its terminal sandbox where the machine has one. --claude-only gives the stricter no-shell setup for
+# untrusted pull requests.
 CLAUDE_TOOLS = ['Read', 'Grep', 'Glob']
 # Walkthroughs are different: they run the change's code to record a video, so they get a shell and can write
 # files, inside the run's temporary worktree. They run only when a repository opts in, and never on a pull
@@ -411,6 +415,36 @@ def codex_event(line, usage):
     return None, None, None
 
 
+def agy_event(line, usage):
+    """Read one stream-json line from `agy -p`; return (activity, final_text, conversation_id)."""
+    try:
+        event = json.loads(line)
+    except json.JSONDecodeError:
+        return None, None, None
+    if not isinstance(event, dict):
+        return None, None, None
+    kind = event.get('event')
+    if kind == 'init':
+        return None, None, event.get('conversation_id')
+    if kind == 'step_update':
+        step = event.get('step_update') or {}
+        if step.get('step_type') == 'tool' and step.get('tool_name'):
+            return summarize_tool_input(step['tool_name'], step.get('tool_info')), None, step.get('conversation_id')
+        return None, None, step.get('conversation_id')
+    if kind == 'result':
+        result = event.get('result') or {}
+        totals = result.get('usage') or {}
+        usage['input'] = int(totals.get('input_tokens') or 0)
+        usage['cached'] = int(totals.get('cache_read_tokens') or 0)
+        usage['output'] = int(totals.get('output_tokens') or 0) + int(totals.get('thinking_tokens') or 0)
+        status = str(result.get('status') or 'SUCCESS')
+        if status != 'SUCCESS':
+            detail = result.get('error') or result.get('response') or ''
+            raise RuntimeError(f'agy ended with {status}' + (f': {str(detail)[:300]}' if detail else ''))
+        return None, result.get('response') or '', result.get('conversation_id')
+    return None, None, None
+
+
 # ---------------------------------------------------------------------------------------------
 # Run state, shared with the live page.
 
@@ -468,9 +502,10 @@ def model_prices():
 
 
 def price_usage(model, usage, prices):
-    """Set a Codex session's API-equivalent cost from its tokens, or mark it unpriced when the model has no price.
+    """Set a Codex or Antigravity session's API-equivalent cost from its tokens, or mark it unpriced when the model
+    has no price.
 
-    Codex reports tokens but no cost; its input count includes the cached input, which is billed at its own rate.
+    Neither reports a cost, only tokens; the input count includes the cached input, which is billed at its own rate.
     """
     price = prices.get(model)
     if not price:
@@ -651,13 +686,14 @@ class Session:
             if self.cancelled.is_set():
                 raise RuntimeError('cancelled')
             self.process = subprocess.Popen(
-                command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                command, cwd=cwd, stdin=subprocess.PIPE if prompt is not None else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, bufsize=1, start_new_session=True)
         timer = threading.Timer(timeout, self._time_out)
         timer.start()
         try:
-            self.process.stdin.write(prompt)
-            self.process.stdin.close()
+            if prompt is not None:
+                self.process.stdin.write(prompt)
+                self.process.stdin.close()
             with log_path.open('a') as log:
                 for line in self.process.stdout:
                     log.write(line)
@@ -737,6 +773,18 @@ def codex_command(agent, cwd, last_message):
     return command + ['-']
 
 
+def agy_command(agent, read_dirs, prompt):
+    # Plan mode researches and outlines without editing, and in print mode anything that would need approval is
+    # denied rather than asked about. The terminal sandbox adds OS containment where the machine supports it.
+    # agy takes the prompt as the value of -p, which must come last; it does not read one from stdin.
+    command = ['agy', '--output-format', 'stream-json', '--mode', 'plan', '--sandbox', '--model', agent['model']]
+    for folder in read_dirs:
+        command += ['--add-dir', str(folder)]
+    if agent.get('effort', 'default') != 'default':
+        command += ['--effort', agent['effort']]
+    return command + ['-p', prompt]
+
+
 class Panel:
     """What every session in one run shares: where it runs, its limits, and how to stop it."""
 
@@ -767,13 +815,19 @@ class Panel:
         final = {'text': None, 'id': None}
         log_path = folder / 'events.jsonl'
         (folder / f'prompt-{attempt}.md').write_text(prompt)
+        stdin, last_message = prompt, None
         if agent['harness'] == 'claude-code':
-            command, parse, last_message = claude_command(agent, self.run_dir, resume, self.read_dirs), claude_event, None
+            command, parse = claude_command(agent, self.run_dir, resume, self.read_dirs), claude_event
+        elif agent['harness'] == 'antigravity':
+            # agy's workspace is the folder it starts in, so it is also given the run directory (the diff, the
+            # context, and the base files) and any generated output.
+            command, parse, stdin = agy_command(agent, [self.run_dir, *self.read_dirs], prompt), agy_event, None
         else:
             last_message = folder / f'last-message-{attempt}.txt'
             command, parse = codex_command(agent, self.code_dir, last_message), codex_event
-        prices = model_prices() if agent['harness'] == 'codex' else None
-        (folder / f'command-{attempt}.json').write_text(json.dumps(command))  # How this session ran.
+        prices = model_prices() if agent['harness'] != 'claude-code' else None
+        # How this session ran; agy's prompt is in prompt-N.md beside it rather than repeated here.
+        (folder / f'command-{attempt}.json').write_text(json.dumps(command if stdin is not None else [*command[:-1], f'<prompt-{attempt}.md>']))
 
         def on_line(line):
             if '"subtype":"init"' in line.replace(' ', ''):  # Claude's first event names the model it resolved.
@@ -795,7 +849,7 @@ class Panel:
                 activity = activity.replace(f'{self.code_dir}/', '').replace(f'{self.run_dir}/', '')
             report(activity, add_usage(earlier, usage))
 
-        code = session.run(command, prompt, self.code_dir, log_path, self.timeout, on_line)
+        code = session.run(command, stdin, self.code_dir, log_path, self.timeout, on_line)
         if last_message and last_message.exists():
             final['text'] = last_message.read_text() or final['text']
         if code != 0 and not final['text']:
@@ -1242,16 +1296,20 @@ def load_roster(only, claude_only, repo=None, panel=None, settings_only=False, o
     roster['all'] = roster_summary(roster)
     reviewers = roster['reviewers']
     if only:
+        # A family of reviewers that share a focus on different models, such as skeptic-carbon and skeptic-fable,
+        # can be chosen by its shared name.
+        only = [match for name in only for match in
+                ([name] if name in reviewers else [n for n in reviewers if n.startswith(name + '-')] or [name])]
         unknown = [name for name in only if name not in reviewers]
         if unknown:
             raise PanelError(f"unknown reviewer {', '.join(unknown)}; choose from {', '.join(reviewers)}")
         reviewers = {name: reviewers[name] for name in only}
-    has_codex = shutil.which('codex') is not None
     for spec in reviewers.values():
         spec['planned'] = dict(spec['agent'])
-        if spec['agent']['harness'] == 'codex' and (claude_only or not has_codex):
+        harness = spec['agent']['harness']
+        if harness != 'claude-code' and (claude_only or not shutil.which(HARNESS_COMMANDS[harness])):
             spec['agent'] = dict(roster['codex_fallback'])
-            spec['note'] = 'ran on Claude: ' + ('--claude-only' if claude_only else 'codex is not installed')
+            spec['note'] = 'ran on Claude: ' + ('--claude-only' if claude_only else f'{HARNESS_COMMANDS[harness]} is not installed')
     if not settings_only:
         if not shutil.which('claude'):
             raise PanelError('the panel needs Claude Code (`claude`) on PATH')
@@ -1902,11 +1960,13 @@ def run_panel(args, run_dir, code_dir, state, server, context, files, roster, re
         prompt = reviewer_prompt(name, spec, context, files)
         folder = run_dir / 'reviewers' / name
         result = panel.run_stage(entry, spec['agent'], prompt, validate_review, folder)
-        if result is None and spec['agent']['harness'] == 'codex' and not panel.cancelled.is_set():
-            # Codex is installed but its session failed (signed out, out of quota): keep the panel's coverage.
+        harness = spec['agent']['harness']
+        if result is None and harness != 'claude-code' and not panel.cancelled.is_set():
+            # Codex or agy is installed but its session failed (signed out, out of quota): keep the panel's coverage.
             error = state.data['reviewers'][name]['error']
             fallback = dict(roster['codex_fallback'])
-            state.update(lambda data: entry(data).update(agent=fallback, error=None, note=f'ran on Claude: codex failed ({error})'[:300]))
+            failed = f'ran on Claude: {HARNESS_COMMANDS[harness]} failed ({error})'[:300]
+            state.update(lambda data: entry(data).update(agent=fallback, error=None, note=failed))
             result = panel.run_stage(entry, fallback, prompt, validate_review, folder / 'fallback')
         if result:
             add_snippets(result['findings'])
