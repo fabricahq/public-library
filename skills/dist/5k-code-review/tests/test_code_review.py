@@ -30,7 +30,8 @@ REVIEW = {
 
 # The fake commands read their instructions from environment variables the tests set:
 # FAKE_LOG (append each invocation's argv), FAKE_BAD_FIRST (reply without JSON until told the
-# contract), FAKE_CODEX_FAIL (exit 1).
+# contract), FAKE_CODEX_FAIL (exit 1), FAKE_CODEX_OLD (the folder whose codex is an
+# old version, which OpenAI refuses every model).
 FAKE_CLAUDE = textwrap.dedent('''\
     #!/usr/bin/env python3
     import json, os, re, sys
@@ -82,9 +83,19 @@ FAKE_CLAUDE = textwrap.dedent('''\
 FAKE_CODEX = textwrap.dedent('''\
     #!/usr/bin/env python3
     import json, os, sys
+    old = os.path.dirname(os.path.abspath(__file__)) == os.environ.get('FAKE_CODEX_OLD')
+    if sys.argv[1:] == ['--version']:
+        print('codex-cli 0.159.3' if old else 'codex-cli 0.178.0')
+        sys.exit(0)
     sys.stdin.read()
     with open(os.environ['FAKE_LOG'], 'a') as log:
         log.write(json.dumps(['codex'] + sys.argv[1:]) + '\\n')
+    if old:
+        model = sys.argv[sys.argv.index('-m') + 1]
+        print(json.dumps({'type': 'error', 'status': 400, 'error': {
+            'type': 'invalid_request_error', 'code': 'model_not_found', 'subreason': 'model_not_in_accessible_catalog',
+            'message': f"The '{model}' model is not supported when using Codex with a ChatGPT account."}}), flush=True)
+        sys.exit(1)
     if os.environ.get('FAKE_CODEX_FAIL'):
         print('codex: not signed in', flush=True)
         sys.exit(1)
@@ -543,6 +554,52 @@ class PureHelpers(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'quota'):
             code_review.codex_event(json.dumps({'type': 'turn.failed', 'error': {'message': 'quota'}}), {})
 
+    def test_codex_names_a_refused_model(self):
+        event = {'type': 'error', 'status': 400, 'error': {'code': 'model_not_found', 'message': "The 'x' model is not supported"}}
+        with self.assertRaises(RuntimeError) as raised:
+            code_review.codex_event(json.dumps(event), {})
+        self.assertTrue(code_review.codex_model_unavailable(str(raised.exception)))
+        self.assertFalse(code_review.codex_model_unavailable('codex failed: quota'))
+        self.assertFalse(code_review.codex_model_unavailable('The model refused to generate output for this request'))
+
+    def test_a_codex_the_checkout_supplies_never_runs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            repo, installed = root / 'repo', root / 'installed'
+            ran = root / 'ran'
+            for folder, version in ((repo / 'bin', '9.9.9'), (repo / 'tools', '9.9.9'), (installed, '0.178.0')):
+                folder.mkdir(parents=True)
+                (folder / 'codex').write_text(f'#!/bin/sh\necho "$0" >> {ran}\necho "codex-cli {version}"\n')
+                (folder / 'codex').chmod(0o755)
+            subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+            before, path = os.getcwd(), os.environ['PATH']
+            self.addCleanup(lambda: (os.chdir(before), os.environ.update(PATH=path), setattr(code_review, '_codex', None)))
+            os.chdir(repo)
+            # A relative folder, an empty entry, and a folder inside the checkout: none runs, wherever it comes.
+            os.environ['PATH'] = f"bin::{installed}:{repo / 'tools'}:{path}"
+            code_review._codex = None
+            self.assertEqual(code_review.codex_cli(), (str(installed / 'codex'), '0.178.0'))
+            self.assertEqual(ran.read_text().split(), [str(installed / 'codex')])
+            # With no other codex, the panel has none rather than the checkout's.
+            ran.unlink()
+            os.environ['PATH'] = f"bin::{repo / 'tools'}:/usr/bin:/bin"
+            code_review._codex = None
+            self.assertEqual(code_review.codex_cli(), (None, None))
+            self.assertFalse(ran.exists())
+            with self.assertRaises(RuntimeError):
+                code_review.codex_command({'model': 'm'}, repo, repo / 'out')
+
+    def test_codex_version_reads_the_line_that_names_codex(self):
+        with tempfile.TemporaryDirectory() as temp:
+            shim = Path(temp) / 'codex'
+            for script, want in (('echo "Using Node.js 22.14.0"; echo "codex-cli 0.159.3"', (0, 159, 3)),
+                                 ('echo "codex-cli 0.178.0" >&2', (0, 178, 0)),
+                                 ('echo "Node.js 22.14.0"; exit 1', None),
+                                 ('printf "\\377\\n" >&2; echo "codex-cli 0.178.0"; exit 3', None)):
+                shim.write_text('#!/bin/sh\n' + script + '\n')
+                shim.chmod(0o755)
+                self.assertEqual(code_review.codex_version(str(shim)), want, script)
+
     def test_a_finding_may_name_the_rule_it_breaks(self):
         rule = {'id': 'local:techs/ts/extract-logic', 'file': '.trailguide/rules/techs/ts/extract-logic.md', 'quote': 'Keep logic in plain modules.'}
         review = {**REVIEW, 'findings': [{**REVIEW['findings'][0], 'rule': rule}]}
@@ -568,6 +625,10 @@ class PanelRun(unittest.TestCase):
         root = Path(self.temp.name).resolve()
         self.bin = root / 'bin'
         self.bin.mkdir()
+        # Python by a link in its own folder, so nothing else beside the real one, such as a real codex, is on PATH.
+        self.python = root / 'python'
+        self.python.mkdir()
+        (self.python / 'python3').symlink_to(sys.executable)
         self.repo = root / 'repo'
         self.repo.mkdir()
         self.log = root / 'calls.jsonl'
@@ -591,7 +652,7 @@ class PanelRun(unittest.TestCase):
         path.chmod(0o755)
 
     def run_panel(self, *args, **env):
-        environment = {**os.environ, 'PATH': f"{self.bin}:{os.path.dirname(sys.executable)}:/usr/bin:/bin",
+        environment = {**os.environ, 'PATH': f"{self.bin}:{self.python}:/usr/bin:/bin",
                        'FAKE_LOG': str(self.log), 'FAKE_REVIEW': json.dumps(REVIEW), **env}
         result = subprocess.run([sys.executable, str(SCRIPT), 'run', '--base', 'main', '--no-serve', *args],
                                 cwd=self.repo, env=environment, capture_output=True, text=True, timeout=120)
@@ -604,7 +665,7 @@ class PanelRun(unittest.TestCase):
 
     def test_run_refuses_to_start_when_claude_is_signed_out(self):
         self.install('claude', FAKE_CLAUDE)
-        environment = {**os.environ, 'PATH': f"{self.bin}:{os.path.dirname(sys.executable)}:/usr/bin:/bin",
+        environment = {**os.environ, 'PATH': f"{self.bin}:{self.python}:/usr/bin:/bin",
                        'FAKE_LOG': str(self.log), 'FAKE_SIGNED_OUT': '1'}
         result = subprocess.run([sys.executable, str(SCRIPT), 'run', '--base', 'main', '--no-serve', '--claude-only'],
                                 cwd=self.repo, env=environment, capture_output=True, text=True, timeout=60)
@@ -766,6 +827,36 @@ class PanelRun(unittest.TestCase):
         self.assertEqual(reviewer['agent']['harness'], 'claude-code')
         self.assertIn('codex failed', reviewer['note'])
         self.assertIn('not signed in', reviewer['note'])
+
+    def test_the_newest_codex_on_path_runs_the_reviewers(self):
+        self.install('claude', FAKE_CLAUDE)
+        self.install('codex', FAKE_CODEX)  # Stands for an old install that comes first on PATH.
+        newer = Path(self.temp.name).resolve() / 'newer'
+        newer.mkdir()
+        (newer / 'codex').write_text(FAKE_CODEX)
+        (newer / 'codex').chmod(0o755)
+        path = f"{self.bin}:{newer}:{self.python}:/usr/bin:/bin"
+        result, state, _ = self.run_panel('--only', 'check-correctness', PATH=path, FAKE_CODEX_OLD=str(self.bin))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        reviewer = state['reviewers']['check-correctness']
+        self.assertEqual((reviewer['status'], reviewer['agent']['harness'], reviewer['note']), ('done', 'codex', None))
+        self.assertEqual(state['codex'], {'path': str(newer / 'codex'), 'version': '0.178.0'})
+
+    def test_a_model_refused_to_an_old_codex_falls_back_to_claude_and_says_so(self):
+        self.install('claude', FAKE_CLAUDE)
+        self.install('codex', FAKE_CODEX)
+        result, state, run_dir = self.run_panel('--only', 'check-correctness,check-docs', FAKE_CODEX_OLD=str(self.bin))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        reviewer = state['reviewers']['check-correctness']
+        self.assertEqual((reviewer['status'], reviewer['agent']['harness']), ('done', 'claude-code'))
+        self.assertIn(f"Codex 0.159.3 at {self.bin / 'codex'} may be out of date", reviewer['note'])
+        self.assertIn('not supported when using Codex with a ChatGPT account', reviewer['note'])
+        self.assertEqual(len([c for c in self.calls() if c[0] == 'codex']), 1)
+        report = (run_dir / 'report.md').read_text()
+        self.assertIn('[!WARNING]', report)
+        self.assertIn('- check-correctness ran on claude-code opus: ran on Claude: codex failed', report)
+        self.assertIn('No reviewer ran on Codex, so this review had no second model family.', report)
+        self.assertNotIn('check-docs ran on', report)
 
     def test_context_note_and_commit_messages_reach_the_reviewers(self):
         self.install('claude', FAKE_CLAUDE)

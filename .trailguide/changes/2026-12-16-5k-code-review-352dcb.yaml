@@ -1,0 +1,3 @@
+summary: The panel now runs the newest Codex CLI on PATH, since OpenAI refuses current models from an old one, says when a refused model points to an outdated CLI, and report.md warns when reviewers ran on another model than planned.
+skills:
+  skills/5k-code-review: minor

@@ -386,6 +386,58 @@ def claude_event(line, usage):
     return None, None, event.get('session_id')
 
 
+CODEX_MODEL_UNAVAILABLE = 'model not available to this Codex'
+# How OpenAI refuses a model to Codex: the sign-in may not use it, or the Codex CLI is too old for it. An old CLI
+# gets this for every current model, worded as "not supported when using Codex with a ChatGPT account".
+CODEX_MODEL_MARKERS = (CODEX_MODEL_UNAVAILABLE, 'model_not_in_accessible_catalog', 'model_not_found',
+                       'not supported when using Codex with a ChatGPT account')
+
+
+def codex_model_unavailable(text):
+    """Whether a Codex failure says OpenAI refused the requested model."""
+    return any(marker in (text or '') for marker in CODEX_MODEL_MARKERS)
+
+
+_codex = None
+
+
+def codex_cli():
+    """The `codex` the panel runs as (path, version), or (None, None) without one: the newest on PATH.
+
+    A machine can hold several, such as a standalone install beside an old npm global, and which comes first
+    depends on the shell. OpenAI refuses current models from an old CLI, so the panel takes the newest.
+
+    Only an absolute PATH folder outside the repository under review counts. An empty or relative entry, or a
+    folder inside the checkout, holds whatever the reviewed code puts there, and the panel runs none of it.
+    """
+    global _codex
+    if _codex is None:
+        top = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip()
+        repo = Path(top or '.').resolve()
+        found = []
+        for folder in os.environ.get('PATH', '').split(os.pathsep):
+            path = shutil.which('codex', path=folder) if os.path.isabs(folder) else None
+            if not path or Path(path).resolve().is_relative_to(repo) or Path(folder).resolve().is_relative_to(repo):
+                continue
+            if not any(os.path.samefile(path, other) for other, _ in found):
+                found.append((path, codex_version(path)))
+        path, version = max(found, key=lambda item: item[1] or (), default=(None, None))  # First on PATH wins a tie.
+        _codex = (path, '.'.join(map(str, version)) if version else None)
+    return _codex
+
+
+def codex_version(path):
+    """The version `path --version` reports as a tuple of numbers, or None when it doesn't say."""
+    try:
+        done = subprocess.run([path, '--version'], capture_output=True, text=True, errors='replace', timeout=10,
+                              stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    # The line that names Codex, on either stream: a wrapper may print other versions, such as Node's, around it.
+    match = re.search(r'^codex(?:-cli)?\s+v?(\d+)\.(\d+)\.(\d+)', done.stdout + '\n' + done.stderr, re.M | re.I)
+    return tuple(map(int, match.groups())) if match and done.returncode == 0 else None
+
+
 def codex_event(line, usage):
     """Read one --json line from `codex exec`; return (activity, final_text, thread_id)."""
     try:
@@ -403,7 +455,10 @@ def codex_event(line, usage):
         usage['output'] = usage.get('output', 0) + int(totals.get('output_tokens') or 0)
     if kind in ('turn.failed', 'error'):
         error = event.get('error') or {}
-        raise RuntimeError(f"codex failed: {error.get('message') or event.get('message') or line.strip()}")
+        message = error.get('message') or event.get('message') or line.strip()
+        if codex_model_unavailable(line):
+            message = f'{CODEX_MODEL_UNAVAILABLE}: {message}'
+        raise RuntimeError(f'codex failed: {message}')
     if kind == 'item.started' and item.get('type') == 'command_execution':
         return f"$ {item.get('command', '')}"[:160], None, None
     if kind == 'item.completed' and item.get('type') == 'agent_message':
@@ -730,7 +785,10 @@ def claude_command(agent, run_dir, resume=None, read_dirs=()):
 
 def codex_command(agent, cwd, last_message):
     # No MCP servers from the person's Codex config, matching Claude's --strict-mcp-config.
-    command = ['codex', 'exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-C', str(cwd),
+    codex = codex_cli()[0]
+    if not codex:  # Never the bare name: from the worktree, PATH could resolve it to a file of the reviewed code.
+        raise RuntimeError('codex is not installed on PATH outside the repository under review')
+    command = [codex, 'exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-C', str(cwd),
                '-c', 'mcp_servers={}', '-m', agent['model'], '-o', str(last_message)]
     if agent.get('effort', 'default') != 'default':
         command += ['-c', f"model_reasoning_effort=\"{agent['effort']}\""]
@@ -1246,7 +1304,9 @@ def load_roster(only, claude_only, repo=None, panel=None, settings_only=False, o
         if unknown:
             raise PanelError(f"unknown reviewer {', '.join(unknown)}; choose from {', '.join(reviewers)}")
         reviewers = {name: reviewers[name] for name in only}
-    has_codex = shutil.which('codex') is not None
+    # Looked for only when a reviewer would run on it: asking each `codex` on PATH for its version takes time.
+    wants_codex = not claude_only and any(spec['agent']['harness'] == 'codex' for spec in reviewers.values())
+    has_codex = wants_codex and (shutil.which('codex') if settings_only else codex_cli()[0]) is not None
     for spec in reviewers.values():
         spec['planned'] = dict(spec['agent'])
         if spec['agent']['harness'] == 'codex' and (claude_only or not has_codex):
@@ -1319,7 +1379,8 @@ def report_markdown(state):
     synthesis = state['synthesis'].get('result')
     if synthesis is None:
         return unsynthesized_markdown(state)
-    lines = [f"# 5k-code-review: {state['target']['label']}", '', f"Verdict: **{synthesis['verdict']}**", '']
+    lines = [f"# 5k-code-review: {state['target']['label']}", '', *model_change_lines(state),
+             f"Verdict: **{synthesis['verdict']}**", '']
     lines += [conclusion_line(item) for item in synthesis.get('conclusions', [])] + ['', synthesis['summary'], '']
     for finding in synthesis['findings']:
         where = finding.get('file') or ''
@@ -1356,10 +1417,28 @@ def report_markdown(state):
     return '\n'.join(lines) + '\n'
 
 
+def model_change_lines(state):
+    """A warning for reviewers that ran on another model than planned, so a reader of the report doesn't assume
+    Codex reviewed the change when it fell back to Claude."""
+    # Only reviewers that reported: one that failed or was cancelled is listed as not reporting instead.
+    changed = [(name, reviewer) for name, reviewer in state['reviewers'].items()
+               if reviewer.get('note') and reviewer['status'] == 'done']
+    if not changed:
+        return []
+    lines = ['> [!WARNING]', '> Some reviewers ran on another model than planned:']
+    for name, reviewer in changed:
+        agent = reviewer.get('agent') or {}
+        lines.append(f"> - {name} ran on {agent.get('harness')} {agent.get('model')}: {reviewer['note']}")
+    planned_codex = [r for r in state['reviewers'].values() if (r.get('planned') or {}).get('harness') == 'codex']
+    if planned_codex and not any(r['agent']['harness'] == 'codex' and r['status'] == 'done' for r in planned_codex):
+        lines.append('> - No reviewer ran on Codex, so this review had no second model family.')
+    return lines + ['']
+
+
 def unsynthesized_markdown(state):
     """The report when synthesis didn't finish: say why, then each reviewer's own findings, unverified."""
     synthesis = state['synthesis']
-    lines = [f"# 5k-code-review: {state['target']['label']}", '',
+    lines = [f"# 5k-code-review: {state['target']['label']}", '', *model_change_lines(state),
              f"Synthesis {synthesis['status']}: {synthesis.get('error') or 'no reason recorded'}. "
              'The findings below are each reviewer\'s own, not checked or merged.', '']
     for name, reviewer in state['reviewers'].items():
@@ -1677,6 +1756,9 @@ def initial_state(repo, run_dir, target, stat, roster, reviewers):
     return {
         'status': 'running', 'started_at': now(), 'updated_at': now(), 'ended_at': None,
         'repo': str(repo), 'run_dir': str(run_dir), 'target': target, 'diff_stat': stat,
+        # Which Codex CLI runs the Codex reviewers, for telling an old one apart.
+        'codex': dict(zip(('path', 'version'), codex_cli())) if any(
+            spec['agent']['harness'] == 'codex' for spec in reviewers.values()) else None,
         'reviewers': {name: entry(spec['agent'], focus=spec['summary'], planned=spec['planned'], note=spec.get('note'),
                                   focus_text=spec['focus_text'], source=spec['source'], icon=spec.get('icon'))
                       for name, spec in reviewers.items()},
@@ -1905,8 +1987,13 @@ def run_panel(args, run_dir, code_dir, state, server, context, files, roster, re
         if result is None and spec['agent']['harness'] == 'codex' and not panel.cancelled.is_set():
             # Codex is installed but its session failed (signed out, out of quota): keep the panel's coverage.
             error = state.data['reviewers'][name]['error']
+            if codex_model_unavailable(error):
+                path, version = codex_cli()
+                # The hint goes first so a long error can't push it out of the note.
+                error = (f"Codex {version or 'of an unknown version'} at {path} may be out of date, which OpenAI "
+                         f'reports this way: update it, and remove any older copy. {error}')
             fallback = dict(roster['codex_fallback'])
-            state.update(lambda data: entry(data).update(agent=fallback, error=None, note=f'ran on Claude: codex failed ({error})'[:300]))
+            state.update(lambda data: entry(data).update(agent=fallback, error=None, note=f'ran on Claude: codex failed ({error})'[:500]))
             result = panel.run_stage(entry, fallback, prompt, validate_review, folder / 'fallback')
         if result:
             add_snippets(result['findings'])
