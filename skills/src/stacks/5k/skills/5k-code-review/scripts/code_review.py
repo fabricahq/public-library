@@ -386,26 +386,44 @@ def claude_event(line, usage):
     return None, None, event.get('session_id')
 
 
-CODEX_MODEL_UNAVAILABLE = 'model not available to this Codex sign-in'
-# How Codex says a model is outside the account's catalog, as with an API-only model under a ChatGPT sign-in.
+CODEX_MODEL_UNAVAILABLE = 'model refused'
+# How OpenAI refuses a model to Codex: the sign-in may not use it, or the Codex CLI is too old for it. An old CLI
+# gets this for every current model, worded as "not supported when using Codex with a ChatGPT account".
 CODEX_MODEL_MARKERS = (CODEX_MODEL_UNAVAILABLE, 'model_not_in_accessible_catalog', 'model_not_found',
                        'not supported when using Codex with a ChatGPT account')
 
 
 def codex_model_unavailable(text):
-    """Whether a Codex failure says the requested model isn't one this sign-in can use."""
+    """Whether a Codex failure says OpenAI refused the requested model."""
     return any(marker in (text or '') for marker in CODEX_MODEL_MARKERS)
 
 
-def codex_default_model():
-    """The model the person's Codex config picks when `-m` is left out, or None when it names none or can't be read."""
-    try:
-        import tomllib  # Python 3.11 and later.
-        path = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex') / 'config.toml'
-        model = tomllib.loads(path.read_text()).get('model')
-    except (ImportError, OSError, ValueError):
-        return None
-    return model if isinstance(model, str) and model.strip() else None
+_codex = None
+
+
+def codex_cli():
+    """The newest `codex` on PATH as (path, version), or (None, None) without one.
+
+    A machine can hold several, such as a standalone install beside an old npm global, and which comes first
+    depends on the shell. OpenAI refuses current models from an old CLI, so the panel takes the newest.
+    """
+    global _codex
+    if _codex is None:
+        found = []
+        for folder in os.environ.get('PATH', '').split(os.pathsep):
+            path = shutil.which('codex', path=folder) if folder else None
+            if not path or any(os.path.samefile(path, other) for other, _ in found):
+                continue
+            try:
+                out = subprocess.run([path, '--version'], capture_output=True, text=True, timeout=20,
+                                     stdin=subprocess.DEVNULL).stdout
+            except (OSError, subprocess.TimeoutExpired):
+                out = ''
+            match = re.search(r'(\d+)\.(\d+)\.(\d+)', out)
+            found.append((path, match.group(0) if match else None))
+        number = lambda version: tuple(int(part) for part in version.split('.')) if version else ()  # noqa: E731
+        _codex = max(found, key=lambda item: number(item[1]), default=(None, None))  # First on PATH wins a tie.
+    return _codex
 
 
 def codex_event(line, usage):
@@ -755,10 +773,8 @@ def claude_command(agent, run_dir, resume=None, read_dirs=()):
 
 def codex_command(agent, cwd, last_message):
     # No MCP servers from the person's Codex config, matching Claude's --strict-mcp-config.
-    command = ['codex', 'exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-C', str(cwd),
-               '-c', 'mcp_servers={}', '-o', str(last_message)]
-    if not agent.get('codex_default'):  # Otherwise the person's Codex config picks the model.
-        command += ['-m', agent['model']]
+    command = [codex_cli()[0] or 'codex', 'exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-C', str(cwd),
+               '-c', 'mcp_servers={}', '-m', agent['model'], '-o', str(last_message)]
     if agent.get('effort', 'default') != 'default':
         command += ['-c', f"model_reasoning_effort=\"{agent['effort']}\""]
     return command + ['-']
@@ -1273,7 +1289,7 @@ def load_roster(only, claude_only, repo=None, panel=None, settings_only=False, o
         if unknown:
             raise PanelError(f"unknown reviewer {', '.join(unknown)}; choose from {', '.join(reviewers)}")
         reviewers = {name: reviewers[name] for name in only}
-    has_codex = shutil.which('codex') is not None
+    has_codex = codex_cli()[0] is not None
     for spec in reviewers.values():
         spec['planned'] = dict(spec['agent'])
         if spec['agent']['harness'] == 'codex' and (claude_only or not has_codex):
@@ -1539,11 +1555,11 @@ def serve(state, run_dir, port, token, repo=None, panel=None):
                 if not re.fullmatch(r'[a-z0-9-]+', name):
                     self.send_error(404)
                     return
-                # After a fallback, the session that produced the result logged in the last folder it ran in.
-                folder = run_dir / 'reviewers' / name
-                log = next((path for path in (folder / 'fallback' / 'events.jsonl', folder / 'codex-default' / 'events.jsonl',
-                                              folder / 'events.jsonl') if path.exists()), None)
-                if log is None:
+                # After a Codex-to-Claude fallback, the session that produced the result logged under fallback/.
+                log = run_dir / 'reviewers' / name / 'fallback' / 'events.jsonl'
+                if not log.exists():
+                    log = run_dir / 'reviewers' / name / 'events.jsonl'
+                if not log.exists():
                     self.send_error(404)
                     return
                 body, kind = log.read_bytes()[-200_000:], 'text/plain; charset=utf-8'
@@ -1721,6 +1737,7 @@ def initial_state(repo, run_dir, target, stat, roster, reviewers):
     return {
         'status': 'running', 'started_at': now(), 'updated_at': now(), 'ended_at': None,
         'repo': str(repo), 'run_dir': str(run_dir), 'target': target, 'diff_stat': stat,
+        'codex': dict(zip(('path', 'version'), codex_cli())),  # Which Codex CLI ran, for telling an old one apart.
         'reviewers': {name: entry(spec['agent'], focus=spec['summary'], planned=spec['planned'], note=spec.get('note'),
                                   focus_text=spec['focus_text'], source=spec['source'], icon=spec.get('icon'))
                       for name, spec in reviewers.items()},
@@ -1946,23 +1963,15 @@ def run_panel(args, run_dir, code_dir, state, server, context, files, roster, re
         prompt = reviewer_prompt(name, spec, context, files)
         folder = run_dir / 'reviewers' / name
         result = panel.run_stage(entry, spec['agent'], prompt, validate_review, folder)
-        is_codex = spec['agent']['harness'] == 'codex'
-        error = state.data['reviewers'][name]['error']
-        if result is None and is_codex and codex_model_unavailable(error) and not panel.cancelled.is_set():
-            # This Codex sign-in can't use the roster's model (a ChatGPT sign-in can't reach every model the API
-            # serves). Codex's own default model still gives the panel a second model family, so try that first.
-            planned, default = spec['agent']['model'], codex_default_model()
-            if default != planned:
-                agent = {**spec['agent'], 'model': default or 'Codex default', 'codex_default': True}
-                note = f"ran on your Codex default model: {planned} isn't available to this Codex sign-in"
-                state.update(lambda data: entry(data).update(agent=agent, error=None, note=note))
-                result = panel.run_stage(entry, agent, prompt, validate_review, folder / 'codex-default')
-                if result is None:
-                    error = f"{planned} isn't available, and the Codex default model failed too: {state.data['reviewers'][name]['error']}"
-        if result is None and is_codex and not panel.cancelled.is_set():
+        if result is None and spec['agent']['harness'] == 'codex' and not panel.cancelled.is_set():
             # Codex is installed but its session failed (signed out, out of quota): keep the panel's coverage.
+            error = state.data['reviewers'][name]['error']
+            if codex_model_unavailable(error):
+                path, version = codex_cli()
+                error = (f"{error}. Codex {version or 'of an unknown version'} at {path} may be out of date, which "
+                         'OpenAI reports this way: update it, and remove any older copy')
             fallback = dict(roster['codex_fallback'])
-            state.update(lambda data: entry(data).update(agent=fallback, error=None, note=f'ran on Claude: codex failed ({error})'[:300]))
+            state.update(lambda data: entry(data).update(agent=fallback, error=None, note=f'ran on Claude: codex failed ({error})'[:500]))
             result = panel.run_stage(entry, fallback, prompt, validate_review, folder / 'fallback')
         if result:
             add_snippets(result['findings'])

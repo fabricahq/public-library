@@ -30,8 +30,8 @@ REVIEW = {
 
 # The fake commands read their instructions from environment variables the tests set:
 # FAKE_LOG (append each invocation's argv), FAKE_BAD_FIRST (reply without JSON until told the
-# contract), FAKE_CODEX_FAIL (exit 1), FAKE_CODEX_NO_MODEL (comma-separated models, `default` for no -m,
-# that fail as outside a ChatGPT sign-in's catalog).
+# contract), FAKE_CODEX_FAIL (exit 1), FAKE_CODEX_OLD (the folder whose codex is an
+# old version, which OpenAI refuses every model).
 FAKE_CLAUDE = textwrap.dedent('''\
     #!/usr/bin/env python3
     import json, os, re, sys
@@ -83,17 +83,21 @@ FAKE_CLAUDE = textwrap.dedent('''\
 FAKE_CODEX = textwrap.dedent('''\
     #!/usr/bin/env python3
     import json, os, sys
+    old = os.path.dirname(os.path.abspath(__file__)) == os.environ.get('FAKE_CODEX_OLD')
+    if sys.argv[1:] == ['--version']:
+        print('codex-cli 0.159.3' if old else 'codex-cli 0.178.0')
+        sys.exit(0)
     sys.stdin.read()
     with open(os.environ['FAKE_LOG'], 'a') as log:
         log.write(json.dumps(['codex'] + sys.argv[1:]) + '\\n')
-    if os.environ.get('FAKE_CODEX_FAIL'):
-        print('codex: not signed in', flush=True)
-        sys.exit(1)
-    model = sys.argv[sys.argv.index('-m') + 1] if '-m' in sys.argv else 'default'
-    if model in os.environ.get('FAKE_CODEX_NO_MODEL', '').split(','):
+    if old:
+        model = sys.argv[sys.argv.index('-m') + 1]
         print(json.dumps({'type': 'error', 'status': 400, 'error': {
             'type': 'invalid_request_error', 'code': 'model_not_found', 'subreason': 'model_not_in_accessible_catalog',
             'message': f"The '{model}' model is not supported when using Codex with a ChatGPT account."}}), flush=True)
+        sys.exit(1)
+    if os.environ.get('FAKE_CODEX_FAIL'):
+        print('codex: not signed in', flush=True)
         sys.exit(1)
     out = sys.argv[sys.argv.index('-o') + 1]
     print(json.dumps({'type': 'thread.started', 'thread_id': 't-1'}))
@@ -550,17 +554,12 @@ class PureHelpers(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'quota'):
             code_review.codex_event(json.dumps({'type': 'turn.failed', 'error': {'message': 'quota'}}), {})
 
-    def test_codex_names_a_model_outside_the_sign_ins_catalog(self):
+    def test_codex_names_a_refused_model(self):
         event = {'type': 'error', 'status': 400, 'error': {'code': 'model_not_found', 'message': "The 'x' model is not supported"}}
         with self.assertRaises(RuntimeError) as raised:
             code_review.codex_event(json.dumps(event), {})
         self.assertTrue(code_review.codex_model_unavailable(str(raised.exception)))
         self.assertFalse(code_review.codex_model_unavailable('codex failed: quota'))
-
-    def test_a_codex_default_session_leaves_the_model_to_codex(self):
-        agent = {'harness': 'codex', 'model': 'gpt-6.2-astra', 'effort': 'high'}
-        self.assertIn('-m', code_review.codex_command(agent, Path('.'), Path('out')))
-        self.assertNotIn('-m', code_review.codex_command({**agent, 'codex_default': True}, Path('.'), Path('out')))
 
     def test_a_finding_may_name_the_rule_it_breaks(self):
         rule = {'id': 'local:techs/ts/extract-logic', 'file': '.trailguide/rules/techs/ts/extract-logic.md', 'quote': 'Keep logic in plain modules.'}
@@ -785,44 +784,35 @@ class PanelRun(unittest.TestCase):
         self.assertEqual(reviewer['agent']['harness'], 'claude-code')
         self.assertIn('codex failed', reviewer['note'])
         self.assertIn('not signed in', reviewer['note'])
-        # Only a model outside the sign-in's catalog is worth another Codex session.
-        self.assertEqual(len([c for c in self.calls() if c[0] == 'codex']), 1)
 
-    def test_a_codex_model_outside_the_sign_ins_catalog_reruns_on_the_codex_default_model(self):
+    def test_the_newest_codex_on_path_runs_the_reviewers(self):
         self.install('claude', FAKE_CLAUDE)
-        self.install('codex', FAKE_CODEX)
-        codex_home = Path(self.temp.name) / 'codex-home'
-        codex_home.mkdir()
-        (codex_home / 'config.toml').write_text('model = "gpt-6.2-astra"\n')
-        result, state, run_dir = self.run_panel('--only', 'check-correctness,check-docs',
-                                                FAKE_CODEX_NO_MODEL='gpt-6.3-astra', CODEX_HOME=str(codex_home))
+        self.install('codex', FAKE_CODEX)  # Stands for an old install that comes first on PATH.
+        newer = Path(self.temp.name).resolve() / 'newer'
+        newer.mkdir()
+        (newer / 'codex').write_text(FAKE_CODEX)
+        (newer / 'codex').chmod(0o755)
+        path = f"{self.bin}:{newer}:{os.path.dirname(sys.executable)}:/usr/bin:/bin"
+        result, state, _ = self.run_panel('--only', 'check-correctness', PATH=path, FAKE_CODEX_OLD=str(self.bin))
         self.assertEqual(result.returncode, 0, result.stderr)
         reviewer = state['reviewers']['check-correctness']
-        self.assertEqual(reviewer['status'], 'done')
-        self.assertEqual((reviewer['agent']['harness'], reviewer['agent']['model']), ('codex', 'gpt-6.2-astra'))
-        self.assertIn("gpt-6.3-astra isn't available", reviewer['note'])
-        codex_calls = [c for c in self.calls() if c[0] == 'codex']
-        self.assertEqual(len(codex_calls), 2)
-        self.assertIn('-m', codex_calls[0])
-        self.assertNotIn('-m', codex_calls[1])  # Codex's own config picks the model.
-        report = (run_dir / 'report.md').read_text()
-        self.assertIn('- check-correctness ran on codex gpt-6.2-astra', report)
-        self.assertNotIn('No reviewer ran on Codex', report)
-        self.assertNotIn('check-docs ran on', report)
+        self.assertEqual((reviewer['status'], reviewer['agent']['harness'], reviewer['note']), ('done', 'codex', None))
+        self.assertEqual(state['codex'], {'path': str(newer / 'codex'), 'version': '0.178.0'})
 
-    def test_a_codex_default_model_that_fails_too_falls_back_to_claude(self):
+    def test_a_model_refused_to_an_old_codex_falls_back_to_claude_and_says_so(self):
         self.install('claude', FAKE_CLAUDE)
         self.install('codex', FAKE_CODEX)
-        result, state, run_dir = self.run_panel('--only', 'check-correctness', FAKE_CODEX_NO_MODEL='gpt-6.3-astra,default',
-                                                CODEX_HOME=str(Path(self.temp.name) / 'no-codex-home'))
+        result, state, run_dir = self.run_panel('--only', 'check-correctness,check-docs', FAKE_CODEX_OLD=str(self.bin))
         self.assertEqual(result.returncode, 0, result.stderr)
         reviewer = state['reviewers']['check-correctness']
         self.assertEqual((reviewer['status'], reviewer['agent']['harness']), ('done', 'claude-code'))
-        self.assertIn("gpt-6.3-astra isn't available, and the Codex default model failed too", reviewer['note'])
-        self.assertEqual(len([c for c in self.calls() if c[0] == 'codex']), 2)
+        self.assertIn(f"Codex 0.159.3 at {self.bin / 'codex'} may be out of date", reviewer['note'])
+        self.assertEqual(len([c for c in self.calls() if c[0] == 'codex']), 1)
         report = (run_dir / 'report.md').read_text()
         self.assertIn('[!WARNING]', report)
+        self.assertIn('- check-correctness ran on claude-code opus: ran on Claude: codex failed', report)
         self.assertIn('No reviewer ran on Codex, so this review had no second model family.', report)
+        self.assertNotIn('check-docs ran on', report)
 
     def test_context_note_and_commit_messages_reach_the_reviewers(self):
         self.install('claude', FAKE_CLAUDE)
