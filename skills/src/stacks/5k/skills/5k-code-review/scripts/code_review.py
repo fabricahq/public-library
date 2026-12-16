@@ -407,13 +407,11 @@ def codex_cli():
     A machine can hold several, such as a standalone install beside an old npm global, and which comes first
     depends on the shell. OpenAI refuses current models from an old CLI, so the panel takes the newest.
 
-    Only a `codex` in an absolute PATH folder outside the repository under review is asked for its version or
-    preferred. One the checkout supplies runs only where PATH already puts it first, as it did before this
-    lookup, so a later PATH folder that the reviewed code controls never gets to run ahead of an installed Codex.
+    Only an absolute PATH folder outside the repository under review counts. An empty or relative entry, or a
+    folder inside the checkout, holds whatever the reviewed code puts there, and the panel runs none of it.
     """
     global _codex
     if _codex is None:
-        first = shutil.which('codex')
         top = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip()
         repo = Path(top or '.').resolve()
         found = []
@@ -421,16 +419,10 @@ def codex_cli():
             path = shutil.which('codex', path=folder) if os.path.isabs(folder) else None
             if not path or Path(path).resolve().is_relative_to(repo) or Path(folder).resolve().is_relative_to(repo):
                 continue
-            if not any(os.path.samefile(path, other) for other in found):
-                found.append(path)
-        if first is None:
-            _codex = (None, None)
-        elif not found or not os.path.samefile(first, found[0]):
-            _codex = (os.path.abspath(first), None)  # PATH's own choice is the checkout's; keep it, unasked.
-        else:
-            path, version = max(((path, codex_version(path)) for path in found),
-                                key=lambda item: item[1] or ())  # First on PATH wins a tie.
-            _codex = (path, '.'.join(map(str, version)) if version else None)
+            if not any(os.path.samefile(path, other) for other, _ in found):
+                found.append((path, codex_version(path)))
+        path, version = max(found, key=lambda item: item[1] or (), default=(None, None))  # First on PATH wins a tie.
+        _codex = (path, '.'.join(map(str, version)) if version else None)
     return _codex
 
 
@@ -793,7 +785,10 @@ def claude_command(agent, run_dir, resume=None, read_dirs=()):
 
 def codex_command(agent, cwd, last_message):
     # No MCP servers from the person's Codex config, matching Claude's --strict-mcp-config.
-    command = [codex_cli()[0] or 'codex', 'exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-C', str(cwd),
+    codex = codex_cli()[0]
+    if not codex:  # Never the bare name: from the worktree, PATH could resolve it to a file of the reviewed code.
+        raise RuntimeError('codex is not installed on PATH outside the repository under review')
+    command = [codex, 'exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-C', str(cwd),
                '-c', 'mcp_servers={}', '-m', agent['model'], '-o', str(last_message)]
     if agent.get('effort', 'default') != 'default':
         command += ['-c', f"model_reasoning_effort=\"{agent['effort']}\""]

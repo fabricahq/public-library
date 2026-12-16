@@ -562,7 +562,7 @@ class PureHelpers(unittest.TestCase):
         self.assertFalse(code_review.codex_model_unavailable('codex failed: quota'))
         self.assertFalse(code_review.codex_model_unavailable('The model refused to generate output for this request'))
 
-    def test_a_codex_the_checkout_supplies_is_never_asked_or_preferred(self):
+    def test_a_codex_the_checkout_supplies_never_runs(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()
             repo, installed = root / 'repo', root / 'installed'
@@ -575,17 +575,19 @@ class PureHelpers(unittest.TestCase):
             before, path = os.getcwd(), os.environ['PATH']
             self.addCleanup(lambda: (os.chdir(before), os.environ.update(PATH=path), setattr(code_review, '_codex', None)))
             os.chdir(repo)
-            # Behind an installed Codex, a relative folder and a folder inside the checkout: neither runs.
-            os.environ['PATH'] = f"{installed}:bin:{repo / 'tools'}:{path}"
+            # A relative folder, an empty entry, and a folder inside the checkout: none runs, wherever it comes.
+            os.environ['PATH'] = f"bin::{installed}:{repo / 'tools'}:{path}"
             code_review._codex = None
             self.assertEqual(code_review.codex_cli(), (str(installed / 'codex'), '0.178.0'))
             self.assertEqual(ran.read_text().split(), [str(installed / 'codex')])
-            # First on PATH, the checkout's is what PATH already chose: kept, by absolute path, and not asked.
+            # With no other codex, the panel has none rather than the checkout's.
             ran.unlink()
-            os.environ['PATH'] = f"bin:{installed}:{path}"
+            os.environ['PATH'] = f"bin::{repo / 'tools'}:/usr/bin:/bin"
             code_review._codex = None
-            self.assertEqual(code_review.codex_cli(), (str(repo / 'bin' / 'codex'), None))
+            self.assertEqual(code_review.codex_cli(), (None, None))
             self.assertFalse(ran.exists())
+            with self.assertRaises(RuntimeError):
+                code_review.codex_command({'model': 'm'}, repo, repo / 'out')
 
     def test_codex_version_reads_the_line_that_names_codex(self):
         with tempfile.TemporaryDirectory() as temp:
