@@ -89,36 +89,6 @@
       },
       "focus": "focus/check-conventions.md",
       "icon": "git-compare"
-    },
-    "skeptic-carbon": {
-      "summary": "The skeptic, on Gemini Carbon: questions the approach and looks for a cleaner, simpler one",
-      "agent": {
-        "harness": "antigravity",
-        "model": "gemini-4-carbon",
-        "effort": "high"
-      },
-      "focus": "focus/skeptic.md",
-      "icon": "message-circle-question"
-    },
-    "skeptic-astra": {
-      "summary": "The skeptic, on GPT-6.3 Astra: questions the approach and looks for a cleaner, simpler one",
-      "agent": {
-        "harness": "codex",
-        "model": "gpt-6.3-astra",
-        "effort": "high"
-      },
-      "focus": "focus/skeptic.md",
-      "icon": "message-circle-question"
-    },
-    "skeptic-fable": {
-      "summary": "The skeptic, on Fable 5.2: questions the approach and looks for a cleaner, simpler one",
-      "agent": {
-        "harness": "claude-code",
-        "model": "claude-fable-5-2",
-        "effort": "high"
-      },
-      "focus": "focus/skeptic.md",
-      "icon": "message-circle-question"
     }
   },
   "codex_fallback": {
@@ -182,15 +152,6 @@
       "id": "claude-haiku-5-5",
       "name": "Haiku 5.5",
       "harness": "claude-code"
-    },
-    {
-      "id": "gemini-4-carbon",
-      "name": "Gemini 4 Carbon",
-      "harness": "antigravity",
-      "price": {
-        "input": 4.0,
-        "output": 20.0
-      }
     },
     {
       "id": "gpt-6.3-astra",

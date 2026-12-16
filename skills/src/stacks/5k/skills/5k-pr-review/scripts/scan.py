@@ -738,6 +738,10 @@ def cmd_rescan(o):
     if snap.get("blastRadius"):
         # New commits can widen or narrow what a mistake would reach, so the ratings are checked every time.
         todo["blastRadius"] = {"rerun": "scan.py blast, then scan.py blast-level", "commits": ch["sinceCommits"]}
+    if snap.get("skeptic"):
+        # The skeptic costs three sessions, so the agent reruns it only when the commits change the approach.
+        todo["skeptic"] = {"rerun": "skeptic.py, only if these commits change the approach; otherwise check each insight still holds",
+                           "commits": ch["sinceCommits"]}
     if snap.get("custom"):
         # A section added on request was built from the code at its own head; redo it with its recipe.
         todo["custom"] = [{"id": c.get("id"), "title": c.get("title"), "builtAt": c.get("head"), "recipe": c.get("recipe")} for c in snap["custom"]]
@@ -777,7 +781,41 @@ def foreign_previews(snap):
 
 CUSTOM_BLOCKS = {"text": "text", "list": "items", "table": "rows", "findings": "items", "ratings": "items"}
 SEVERITIES = ("high", "medium", "low", "info")
-BUILT_IN = {"overview", "blastRadius", "database", "backend", "frontend", "architecture", "principles", "verification", "deadCode", "media"}
+BUILT_IN = {"overview", "blastRadius", "skeptic", "database", "backend", "frontend", "architecture", "principles", "verification", "deadCode", "media"}
+
+
+SKEPTIC_KINDS = ("recommend", "consider", "sound")
+
+
+def skeptic_problems(sk):
+    """The skeptic's insights: each needs the problem first, then what to do instead, a kind the page groups by,
+    and reviewers that ran; an illustration, when there is one, needs both sides."""
+    if not isinstance(sk, dict) or not isinstance(sk.get("insights"), list):
+        return ["skeptic: an object with an insights list"]
+    text = lambda v: isinstance(v, str) and v.strip()
+    models = [m.get("name") for m in sk.get("models") or [] if isinstance(m, dict)]
+    ran = {m.get("name") for m in sk.get("models") or [] if isinstance(m, dict) and m.get("ran", True) is not False}
+    bad, seen = ([] if models and all(text(m) for m in models) else ["skeptic.models: name each reviewer the skeptic ran"]), set()
+    for k, it in enumerate(sk["insights"]):
+        if not isinstance(it, dict):
+            bad.append(f"skeptic.insights[{k}]: must be an object"); continue
+        where = f"skeptic.{it.get('id') or k}"
+        if not text(it.get("id")) or it["id"] in seen:
+            bad.append(f"{where}.id: missing or repeated")
+        seen.add(it.get("id"))
+        if it.get("kind") not in SKEPTIC_KINDS:
+            bad.append(f"{where}.kind: one of {', '.join(SKEPTIC_KINDS)}")
+        for f in ("title", "problem", "recommendation"):
+            if not text(it.get(f)):
+                bad.append(f"{where}.{f}: missing")
+        unknown = [r for r in it.get("raisedBy") or [] if r not in ran]
+        if not it.get("raisedBy") or unknown:
+            bad.append(f"{where}.raisedBy: list the reviewers that raised it, by their names in skeptic.models"
+                       + (f"; {', '.join(map(str, unknown))} didn't run" if unknown else ""))
+        ill = it.get("illustration")
+        if ill is not None and not (isinstance(ill, dict) and all(isinstance(ill.get(f), list) and ill[f] for f in ("before", "after"))):
+            bad.append(f"{where}.illustration: give before and after, each a list of diagram rows")
+    return bad
 
 
 def custom_problems(custom, head):
@@ -968,6 +1006,9 @@ def cmd_verify(o):
         except ValueError as e:
             bad.append(f"blastRadius: {e}")
         checked.append("blastRadius")
+    if "skeptic" in snap:
+        bad += skeptic_problems(snap.get("skeptic"))
+        checked.append("skeptic")
     if "custom" in snap:
         bad += custom_problems(snap.get("custom"), head)
         checked.append("custom")

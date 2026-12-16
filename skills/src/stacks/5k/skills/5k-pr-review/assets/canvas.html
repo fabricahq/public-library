@@ -159,6 +159,9 @@ body.can-update .fresh-update { display: inline-block; }
 .node-foot { border-top: 1px solid var(--line); padding: 7px 14px; font-size: 11px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
 .node.rating-strong { border-left: 3px solid var(--strong); } .node.rating-mixed { border-left: 3px solid var(--mixed); } .node.rating-weak { border-left: 3px solid var(--weak); }
 .node.flag { border-left: 3px solid var(--removed); } .node.dup { border-left: 3px solid var(--changed); }
+.node.sk-recommend { border-left: 3px solid var(--changed); } .node.sk-consider { border-left: 3px solid var(--accent); } .node.sk-sound { border-left: 3px solid var(--strong); }
+.sk-rec { margin-top: 8px; font-size: 13px; line-height: 1.45; } .sk-rec b { color: var(--text); font-weight: 600; margin-right: 4px; }
+.sk-by { margin-top: 8px; font-size: 11.5px; color: var(--faint); }
 
 .zoom { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
 .zoom button { border: 0; background: none; border-radius: 6px; padding: 3px 9px; cursor: pointer; font-size: 13px; }
@@ -696,6 +699,7 @@ const ICONS = {
   verification: '<path d="M10 2.5l6 2.5v4.5c0 4-2.7 6.8-6 8-3.3-1.2-6-4-6-8V5z"/><path d="M7.2 10l2 2 3.8-4"/>',
   media: '<rect x="2.5" y="4" width="15" height="12" rx="1.5"/><path d="M8.5 7.8v4.4L12.3 10z"/>',
   deadCode: '<path d="M4 5.5h12M8 5.5V3.5h4v2M5.5 5.5l.8 11h7.4l.8-11"/><path d="M8.5 8.5v5M11.5 8.5v5"/>',
+  skeptic: '<path d="M6.6 16.6A7.5 7.5 0 1 0 3.4 13.4L2.5 17.5z"/><path d="M7.6 7.8a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.5-2.5 2.5"/><path d="M10 14h.01"/>',
   custom: '<path d="M10 2.5l1.8 4.2 4.2 1.8-4.2 1.8L10 14.5l-1.8-4.2L4 8.5l4.2-1.8z"/><path d="M15.5 13.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/>',
 };
 /* Blast radius: how much attention the PR needs, from what a mistake in it would cost. The level comes from the
@@ -720,6 +724,7 @@ const BR_RATINGS = ['none', 'low', 'medium', 'high'];
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'blastRadius', label: 'Blast radius', count: () => BR_LEVELS[D.blastRadius?.level]?.label || '', cls: () => 'br-level-count br-' + D.blastRadius?.level },
+  { id: 'skeptic', label: 'Skeptic', count: () => (D.skeptic?.insights || []).filter(i => i.kind !== 'sound').length },
   { id: 'database', label: 'Database', count: () => (D.database?.tables || []).filter(t => t.status !== 'context').length },
   { id: 'backend', label: 'Backend', count: () => countItems(D.backend) },
   { id: 'frontend', label: 'Frontend', count: () => countItems(D.frontend) },
@@ -1626,6 +1631,15 @@ const views = {
     }), { perColumn: 4, width: 320, groupGap: 40 });
   },
 
+  skeptic() {
+    const s = D.skeptic, all = s.insights || [];
+    handoffs.clear();
+    const groups = SK_KINDS.map(k => ({ title: k.title, note: k.note, items: all.filter(i => i.kind === k.key) })).filter(g => g.items.length);
+    const ran = (s.models || []).filter(m => m.ran !== false).map(m => m.name);
+    const intro = [s.summary, ran.length ? `Each insight comes from fresh reviewers that read only the PR's description and its code: ${listWords(ran)}, each in its own session.` : ''].filter(Boolean).join(' ');
+    columnBoard(intro, groups, skepticNode, { perColumn: 4, width: 340, groupGap: 40 });
+  },
+
   principles() {
     const p = D.principles;
     const groups = [
@@ -1696,6 +1710,34 @@ const views = {
 };
 
 const MEDIA_KINDS = ['preview', 'video', 'image', 'link'];
+/* The skeptic: where the PR's approach could be simpler. Each insight leads with the problem, then what to do
+   instead, and its window draws the approach today beside the simpler one. */
+const SK_KINDS = [
+  { key: 'recommend', title: 'Recommended', note: 'Simpler, and worth changing', pill: ['warn', 'Recommended'] },
+  { key: 'consider', title: 'Worth considering', note: 'Simpler, at a cost to weigh', pill: ['context', 'Worth considering'] },
+  { key: 'sound', title: 'Holds up', note: 'As simple as the problem allows', pill: ['pass', 'Holds up'] },
+];
+function listWords(n) { return n.length > 1 ? n.slice(0, -1).join(', ') + (n.length > 2 ? ', and ' : ' and ') + n[n.length - 1] : n[0] || ''; }
+function skepticBy(it) {
+  const total = (D.skeptic.models || []).filter(m => m.ran !== false).length, by = it.raisedBy || [];
+  return by.length ? (total > 1 && by.length === total ? `All ${total} reviewers` : `${by.length} of ${total || by.length}: ${listWords(by)}`) : '';
+}
+function skepticNode(it) {
+  const k = SK_KINDS.find(x => x.key === it.kind) || SK_KINDS[1], by = skepticBy(it);
+  return {
+    id: 'sk-' + it.id, cls: 'sk-' + k.key,
+    html: `<div class="node-head"><span class="node-title">${esc(it.title)}</span></div><div class="node-sum">${md(it.problem)}</div>`
+      + (it.recommendation && it.kind !== 'sound' ? `<div class="sk-rec"><b>Instead</b>${md(it.recommendation)}</div>` : '') + (by ? `<div class="sk-by">${esc(by)}</div>` : ''),
+    onSelect: () => openWindow({ title: it.title, status: k.pill[0], statusWord: k.pill[1], kind: by,
+      body: `<p class="lead">${md(it.problem)}</p>`
+        + (it.recommendation ? `<section><h3>${it.kind === 'sound' ? 'Why it holds up' : 'Recommendation'}</h3><p>${md(it.recommendation)}</p></section>` : '')
+        + (it.illustration ? `<div class="dg-pair">${dgPanel(it.illustration.beforeTitle || 'Today', it.illustration.before, it.illustration.beforeNote)}${dgPanel(it.illustration.afterTitle || 'Simpler', it.illustration.after, it.illustration.afterNote)}</div>` : '')
+        + `<div class="facts">${it.removes?.length ? `<div class="fact"><b>What goes away</b>${bullets(it.removes)}</div>` : ''}${it.cost ? `<div class="fact"><b>What it costs</b>${md(it.cost)}</div>` : ''}</div>`
+        + (it.kind !== 'sound' ? handoffBox('sk-' + it.id, { ...it, skeptic: true }) : '')
+        + (it.details?.length ? `<details class="sk-details"><summary>In the code</summary>${bullets(it.details)}</details>` : '')
+        + (D.skeptic.method ? `<p class="hint">${esc(D.skeptic.method)}</p>` : '') }),
+  };
+}
 /* A duplicate: one definition the PR writes again where it already lives, or copies of one that drifted.
    The card says what and how many; the window lists every place and what each copy changed. */
 const placeName = x => `${x.file}${x.line ? `:${x.line}` : ''}${x.end ? `-${x.end}` : ''}`;
@@ -1737,6 +1779,13 @@ function handoffPrompt(it) {
     if (it.why) out.push(`Why it is unused: ${it.why}`);
     if (it.entries?.length) out.push('Entries:', ...it.entries.map(e => `- ${e.name} (${e.where})`));
     out.push('', `What to do: ${it.handoff || it.fix || 'Delete it, then build and run the tests for the packages it was in.'} Before deleting, search the whole repository, including generated code, tests and anything that calls it by name through reflection or bindings, to confirm nothing uses it.`);
+  } else if (it.skeptic) {
+    out[1] = `A skeptic's review of this PR's approach was made at commit ${pr.headSha}. Check out the branch, pull it, and look at what changed since that commit before you start.`;
+    out.push(`Goal: simplify this PR's approach: ${it.title}.`, '', `Problem: ${it.problem}`, '', `Recommendation: ${it.recommendation}`);
+    if (it.removes?.length) out.push('', 'What should go away:', ...it.removes.map(r => `- ${r}`));
+    if (it.cost) out.push('', `What it costs: ${it.cost}`);
+    if (it.details?.length) out.push('', 'Where in the code:', ...it.details.map(d => `- ${d}`));
+    out.push('', `What to do: ${it.handoff || 'Check the recommendation against the code first: if it doesn\'t hold up, stop and say why. Otherwise make the change, keep what users see the same unless the recommendation says otherwise, and update the tests and the PR description to match.'}`);
   } else if (it.dup) {
     out.push(`Goal: give "${it.title}" one shared home that every copy uses. ${it.summary}`, '', 'Where it lives:',
       ...(it.places || []).map(x => `- ${placeName(x)}${x.added ? ' (added by this PR)' : ''}${x.extra?.length ? `, adds ${x.extra.join(' ')}` : ''}${x.missing?.length ? `, drops ${x.missing.join(' ')}` : ''}`));
@@ -1760,7 +1809,7 @@ function handoffPrompt(it) {
 }
 function handoffBox(id, it) {
   const text = handoffPrompt(it); handoffs.set(id, text);
-  return `<section class="handoff"><div class="handoff-bar"><b>Handoff prompt</b><span class="hint">Give it to an agent to act on this ${it.evidenceGap ? 'gap' : it.dead ? 'finding' : it.dup ? 'duplicate' : it.flag ? 'red flag' : 'principle'}.</span><button type="button" class="tool-btn" data-handoff="${esc(id)}">Copy prompt</button></div><details><summary>Show prompt</summary><pre>${esc(text)}</pre></details></section>`;
+  return `<section class="handoff"><div class="handoff-bar"><b>Handoff prompt</b><span class="hint">Give it to an agent to act on this ${it.skeptic ? 'insight' : it.evidenceGap ? 'gap' : it.dead ? 'finding' : it.dup ? 'duplicate' : it.flag ? 'red flag' : 'principle'}.</span><button type="button" class="tool-btn" data-handoff="${esc(id)}">Copy prompt</button></div><details><summary>Show prompt</summary><pre>${esc(text)}</pre></details></section>`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-handoff]'); if (!b) return;
@@ -2272,6 +2321,7 @@ function sourceCatalog() {
   const out = ['overview', 'blastRadius', 'verification', 'media'];
   (D.database?.tables || []).forEach(t => out.push(`database:${t.id}`));
   ['backend', 'frontend'].forEach(s => (D[s]?.groups || []).forEach(g => g.items.forEach(i => out.push(`${s}:${i.id}`))));
+  (D.skeptic?.insights || []).forEach(i => out.push(`skeptic:sk-${i.id}`));
   (D.architecture?.decisions || []).forEach(d => out.push(`architecture:${d.id}`));
   (D.principles?.items || []).forEach(p => out.push(`principles:p${p.n}`));
   (D.principles?.redFlags || []).filter(f => f.seen).forEach(f => out.push(`principles:flag-${f.name}`));
@@ -2288,8 +2338,8 @@ function sourcesRule() {
 function sourceLabel(id) {
   const [sec, item, tab] = id.split(':');
   const cx = CUSTOM.find(c => cxKey(c) === sec); if (cx) return esc(cx.title);
-  const name = { overview: 'Overview', blastRadius: 'Blast radius', database: 'Database', backend: 'Backend', frontend: 'Frontend', architecture: 'Architecture', principles: 'Design principles', verification: 'Verification', deadCode: 'Dead code', media: 'Demos' }[sec] || sec;
-  const itemName = sec === 'principles' && item?.startsWith('flag-') ? item.slice(5)
+  const name = { overview: 'Overview', blastRadius: 'Blast radius', database: 'Database', backend: 'Backend', frontend: 'Frontend', architecture: 'Architecture', skeptic: 'Skeptic', principles: 'Design principles', verification: 'Verification', deadCode: 'Dead code', media: 'Demos' }[sec] || sec;
+  const itemName = sec === 'skeptic' && item ? (D.skeptic?.insights?.find(i => 'sk-' + i.id === item)?.title || item) : sec === 'principles' && item?.startsWith('flag-') ? item.slice(5)
     : sec === 'principles' && item?.startsWith('dup-') ? (D.principles.duplicates?.find(d => 'dup-' + d.id === item)?.title || item.slice(4)) : sec === 'principles' && item ? (D.principles.items.find(p => 'p' + p.n === item)?.title || item)
     : sec === 'deadCode' && item ? ((f => f?.label || f?.name)(deadFindings().find(f => 'dead-' + f.id === item)) || item) : item;
   return [name, itemName, tab && (TAB_WORDS[tab] || tab)].filter(Boolean).map(esc).join(' › ');

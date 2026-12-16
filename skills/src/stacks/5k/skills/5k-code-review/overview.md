@@ -1,6 +1,6 @@
 ---
-tagline: Catch what one reviewer misses, with ten focused reviewers and one verified list.
-summary: Review a change with ten focused reviewers and one ranked list.
+tagline: Catch what one reviewer misses, with nine focused reviewers and one verified list.
+summary: Review a change with nine focused reviewers and one ranked list.
 cover: media/report.png
 gallery:
   - file: media/trust.png
@@ -40,7 +40,7 @@ A reviewer, human or agent, tends to agree with the change in front of it. An ad
 
 ## The panel
 
-Ten experts each review the change for one thing, in depth, in their own read-only Claude Code, Codex, or Antigravity session: acceptance criteria, correctness, security, rules, docs, supportability, performance, architecture, conventions, and a skeptic that questions the approach itself on Gemini, GPT, and Claude at once. Give any expert its own prompt, model, and effort, add experts of your own, or remove the ones you don't need, for one repository or your whole organization.
+Nine experts each review the change for one thing, in depth, in their own read-only Claude Code or Codex session: acceptance criteria, correctness, security, rules, docs, supportability, performance, architecture, and conventions. Give any expert its own prompt, model, and effort, add experts of your own, or remove the ones you don't need, for one repository or your whole organization.
 
 ## How it works
 

@@ -699,7 +699,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 1
         <dt><span class="pill s-done"><span class="dot"></span>done</span></dt><dd>Reported findings that met the output contract.</dd>
         <dt><span class="pill s-failed"><span class="dot"></span>failed</span></dt><dd>Crashed, timed out, or never met the contract. The synthesis notes what wasn't covered.</dd>
       </dl>
-      <p style="margin-top:10px">A note like <em>ran on Claude</em> means a Codex or Antigravity reviewer fell back to Claude because its command was missing or its session failed.</p>
+      <p style="margin-top:10px">A note like <em>ran on Claude</em> means a Codex reviewer fell back to Claude because Codex was missing or failed.</p>
     </section>
     <section id="g-handoff">
       <h3>Handing off fixes</h3>
@@ -769,13 +769,12 @@ const terminal = s => ['done', 'failed', 'cancelled'].includes(s);
 function store(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage is optional */ } }
 function recall(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
 
-// Brand marks: unmodified path data from Font Awesome Free 7.2.0 (svgs/brands/claude.svg, openai.svg, and
-// google.svg), CC BY 4.0, https://fontawesome.com/license/free. "Claude" is a trademark of Anthropic, PBC,
-// "OpenAI" of OpenAI OpCo, LLC, and "Google" of Google LLC; each mark only identifies which vendor's model ran a session.
+// Brand marks: unmodified path data from Font Awesome Free 7.2.0 (svgs/brands/claude.svg and openai.svg),
+// CC BY 4.0, https://fontawesome.com/license/free. "Claude" is a trademark of Anthropic, PBC, and "OpenAI"
+// of OpenAI OpCo, LLC; each mark only identifies which vendor's model ran a session.
 const LOGOS = {
   'claude-code': '<svg class="claude" viewBox="0 0 512 512" role="img" aria-label="Claude"><path fill="currentColor" d="M100.4 340.5l100.7-56.5 1.7-4.9-1.7-2.7-4.9 0-16.8-1-57.5-1.6-49.9-2.1-48.3-2.6-12.2-2.6-11.4-15 1.2-7.5 10.2-6.9 14.7 1.3c18.9 1.3 45.9 3.1 81 5.6l35.2 2.1 52.2 5.4 8.3 0 1.2-3.4-2.8-2.1-2.2-2.1-50.3-34.1-54.4-36-28.5-20.7-15.4-10.5-7.8-9.8-3.4-21.5 14-15.4 18.8 1.3 4.8 1.3 19 14.7 40.7 31.5 53.1 39.1 7.8 6.5 3.1-2.2 .4-1.6-3.5-5.8-28.9-52.2-30.8-53.1-13.7-22-3.6-13.2c-1.3-5.4-2.2-10-2.2-15.5l15.9-21.6 8.8-2.8 21.2 2.8 8.9 7.8 13.2 30.2 21.4 47.5 33.2 64.6 9.7 19.2 5.2 17.8 1.9 5.4 3.4 0 0-3.1 2.7-36.4 5-44.7 4.9-57.5 1.7-16.2 8-19.4 15.9-10.5 12.4 5.9 10.2 14.7-1.4 9.5-6.1 39.5-11.9 61.9-7.8 41.5 4.5 0 5.2-5.2 21-27.8 35.2-44.1 15.5-17.5 18.1-19.3 11.6-9.2 22 0 16.2 24.1-7.3 24.9-22.7 28.7-18.8 24.4-27 36.3-16.8 29 1.6 2.3 4-.4 60.9-13 32.9-5.9 39.3-6.7 17.8 8.3 1.9 8.4-7 17.2-42 10.4-49.2 9.8-73.3 17.3-.9 .7 1 1.3 33 3.1 14.1 .8 34.6 0 64.4 4.8 16.8 11.1 10.1 13.6-1.7 10.4-25.9 13.2c-15.5-3.7-54.4-12.9-116.6-27.7l-28-7-3.9 0 0 2.3 23.3 22.8 42.7 38.6 53.5 49.8 2.7 12.3-6.9 9.7-7.3-1-47-35.4-18.1-15.9-41.1-34.6-2.7 0 0 3.6 9.5 13.9 50 75.2 2.6 23-3.6 7.5-13 4.5-14.2-2.6-29.3-41.1-30.2-46.3-24.4-41.5-3 1.7-14.4 154.8-6.7 7.9-15.5 5.9-13-9.8-6.9-15.9 6.9-31.5 8.3-41.1 6.7-32.7 6.1-40.6 3.6-13.5-.2-.9-3 .4-30.6 42-46.5 62.9-36.8 39.4-8.8 3.5-15.3-7.9 1.4-14.1 8.5-12.6 50.9-64.8 30.7-40.2 19.8-23.2-.1-3.4-1.2 0-135.3 87.8-24.1 3.1-10.4-9.7 1.3-15.9 4.9-5.2 40.7-28-.1 .1 0 .1z"/></svg>',
   codex: '<svg class="openai" viewBox="0 0 512 512" role="img" aria-label="OpenAI"><path fill="currentColor" d="M196.4 185.8l0-48.6c0-4.1 1.5-7.2 5.1-9.2l97.8-56.3c13.3-7.7 29.2-11.3 45.6-11.3 61.4 0 100.4 47.6 100.4 98.3 0 3.6 0 7.7-.5 11.8L343.3 111.1c-6.1-3.6-12.3-3.6-18.4 0L196.4 185.8zM424.7 375.2l0-116.2c0-7.2-3.1-12.3-9.2-15.9L287 168.4 329 144.3c3.6-2 6.7-2 10.2 0L437 200.7c28.2 16.4 47.1 51.2 47.1 85 0 38.9-23 74.8-59.4 89.6l0 0zM166.2 272.8l-42-24.6c-3.6-2-5.1-5.1-5.1-9.2l0-112.6c0-54.8 42-96.3 98.8-96.3 21.5 0 41.5 7.2 58.4 20L175.4 108.5c-6.1 3.6-9.2 8.7-9.2 15.9l0 148.5 0 0zm90.4 52.2l-60.2-33.8 0-71.7 60.2-33.8 60.2 33.8 0 71.7-60.2 33.8zm38.7 155.7c-21.5 0-41.5-7.2-58.4-20l100.9-58.4c6.1-3.6 9.2-8.7 9.2-15.9l0-148.5 42.5 24.6c3.6 2 5.1 5.1 5.1 9.2l0 112.6c0 54.8-42.5 96.3-99.3 96.3l0 0zM173.8 366.5L76.1 310.2c-28.2-16.4-47.1-51.2-47.1-85 0-39.4 23.6-74.8 59.9-89.6l0 116.7c0 7.2 3.1 12.3 9.2 15.9l128 74.2-42 24.1c-3.6 2-6.7 2-10.2 0zm-5.6 84c-57.9 0-100.4-43.5-100.4-97.3 0-4.1 .5-8.2 1-12.3l100.9 58.4c6.1 3.6 12.3 3.6 18.4 0l128.5-74.2 0 48.6c0 4.1-1.5 7.2-5.1 9.2l-97.8 56.3c-13.3 7.7-29.2 11.3-45.6 11.3l0 0zm127 60.9c62 0 113.7-44 125.4-102.4 57.3-14.9 94.2-68.6 94.2-123.4 0-35.8-15.4-70.7-43-95.7 2.6-10.8 4.1-21.5 4.1-32.3 0-73.2-59.4-128-128-128-13.8 0-27.1 2-40.4 6.7-23-22.5-54.8-36.9-89.6-36.9-62 0-113.7 44-125.4 102.4-57.3 14.8-94.2 68.6-94.2 123.4 0 35.8 15.4 70.7 43 95.7-2.6 10.8-4.1 21.5-4.1 32.3 0 73.2 59.4 128 128 128 13.8 0 27.1-2 40.4-6.7 23 22.5 54.8 36.9 89.6 36.9z"/></svg>',
-  antigravity: '<svg class="google" viewBox="0 0 512 512" role="img" aria-label="Google"><path fill="currentColor" d="M500 261.8C500 403.3 403.1 504 260 504 122.8 504 12 393.2 12 256S122.8 8 260 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9c-88.3-85.2-252.5-21.2-252.5 118.2 0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9l-140.8 0 0-85.3 236.1 0c2.3 12.7 3.9 24.9 3.9 41.4z"/></svg>',
 };
 // Reviewer icons: path data from Lucide 0.460.0 (lucide-static), ISC License, https://lucide.dev/license.
 // Reviewer icons: a curated set of Lucide 0.460.0 icons (ISC), chosen per reviewer with `icon:` in its settings.
@@ -790,7 +789,6 @@ const ICONS = {
  "life-buoy": "<circle cx=\"12\" cy=\"12\" r=\"10\"/> <path d=\"m4.93 4.93 4.24 4.24\"/> <path d=\"m14.83 9.17 4.24-4.24\"/> <path d=\"m14.83 14.83 4.24 4.24\"/> <path d=\"m9.17 14.83-4.24 4.24\"/> <circle cx=\"12\" cy=\"12\" r=\"4\"/>",
  "gauge": "<path d=\"m12 14 4-4\"/> <path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>",
  "blocks": "<rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/> <path d=\"M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3\"/>",
- "message-circle-question": "<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/> <path d=\"M12 17h.01\"/>",
  "git-compare": "<circle cx=\"18\" cy=\"18\" r=\"3\"/> <circle cx=\"6\" cy=\"6\" r=\"3\"/> <path d=\"M13 6h3a2 2 0 0 1 2 2v7\"/> <path d=\"M11 18H8a2 2 0 0 1-2-2V9\"/>",
  "database": "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\"/> <path d=\"M3 5V19A9 3 0 0 0 21 19V5\"/> <path d=\"M3 12A9 3 0 0 0 21 12\"/>",
  "server": "<rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\" ry=\"2\"/> <rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" ry=\"2\"/> <line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\"/> <line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\"/>",
@@ -816,8 +814,7 @@ const ICONS = {
  "user-round": "<circle cx=\"12\" cy=\"8\" r=\"5\"/> <path d=\"M20 21a8 8 0 0 0-16 0\"/>"
 };
 const BUILTIN_ICONS = { 'check-acceptance-criteria': 'list-checks', 'check-correctness': 'bug', 'check-security': 'shield', 'check-rules': 'scale',
-  'check-docs': 'book-open', 'check-supportability': 'life-buoy', 'check-performance': 'gauge', 'check-architecture': 'blocks', 'check-conventions': 'git-compare',
-  'skeptic-carbon': 'message-circle-question', 'skeptic-astra': 'message-circle-question', 'skeptic-fable': 'message-circle-question' };
+  'check-docs': 'book-open', 'check-supportability': 'life-buoy', 'check-performance': 'gauge', 'check-architecture': 'blocks', 'check-conventions': 'git-compare' };
 const PICKABLE_ICONS = Object.keys(ICONS).filter(n => n !== 'git-merge' && n !== 'user-round');
 const iconSvg = icon => `<svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[icon] || ICONS['user-round']}</svg>`;
 function iconFor(name) {
@@ -1464,9 +1461,7 @@ function sessionCommand(entry) {
   const s = entry.session;
   if (!s || !s.id) return '';
   const q = v => /^[\w@%+=:,./-]+$/.test(v) ? v : `'${v.replace(/'/g, `'\\''`)}'`;
-  if (s.harness === 'codex') return `codex resume ${q(s.id)}`;
-  const reopen = s.harness === 'antigravity' ? `agy --conversation ${q(s.id)}` : `claude --resume ${q(s.id)}`;
-  return `mkdir -p ${q(s.cwd)} && cd ${q(s.cwd)} && ${reopen}`;
+  return s.harness === 'codex' ? `codex resume ${q(s.id)}` : `mkdir -p ${q(s.cwd)} && cd ${q(s.cwd)} && claude --resume ${q(s.id)}`;
 }
 function sessionLink(entry) {
   const command = sessionCommand(entry);
@@ -1542,7 +1537,7 @@ function card(key, name, entry, desc) {
   return `<button type="button" class="navrow ${ui.view === key ? 'sel' : ''}" data-view="${esc(key)}" title="${esc(desc)}"><span class="ico">${icon}</span><span class="lbl">${esc(name)}</span>${right}</button>`;
 }
 /* ---------- cost: what the review would cost at API prices ---------- */
-// Claude Code reports each session's cost itself. Codex and Antigravity report only tokens, which the runner prices from panel.json;
+// Claude Code reports each session's cost itself. Codex reports only tokens, which the runner prices from panel.json;
 // a model without a price there is left out of the total rather than guessed at.
 function costSessions() {
   const rows = Object.entries(state.reviewers).map(([name, e]) => ({ label: reviewerLabel(name), icon: reviewerIcon(name), entry: e }));
@@ -1550,9 +1545,9 @@ function costSessions() {
   for (const [id, e] of Object.entries((state.walkthroughs || {}).items || {})) rows.push({ label: `Walkthrough of finding ${id.replace(/^S/, '')}`, icon: VIDEO_SVG, entry: e });
   return rows.filter(r => r.entry && r.entry.usage && (r.entry.usage.input || r.entry.usage.output || r.entry.usage.cost)).map(r => {
     const u = r.entry.usage, a = r.entry.agent || {};
-    const model = a.harness !== 'claude-code' ? a.model : r.entry.served_model || a.model;
+    const model = a.harness === 'codex' ? a.model : r.entry.served_model || a.model;
     let cost = typeof u.cost === 'number' ? u.cost : null;
-    if (cost === null && a.harness !== 'claude-code') {
+    if (cost === null && a.harness === 'codex') {
       // Runs from before the runner priced Codex sessions: price their tokens here.
       const listed = (state.models || []).find(m => m.id === a.model);
       if (listed && listed.price) {
@@ -1593,7 +1588,7 @@ function renderCost() {
     <p class="note" style="margin:0">What these sessions would cost if each were billed per token. Sessions signed in with a Claude or ChatGPT subscription use the plan’s limits instead, so this is for comparing runs, models, and reviewers, not a bill.</p>
     <div class="scroll-x"><table class="cost-table"><thead><tr><th>Session</th><th>Model</th><th class="num">Input</th><th class="num">Output</th><th class="num">Cost</th></tr></thead>
       <tbody>${body}</tbody><tfoot><tr><td colspan="4">Total${state.status === 'running' ? ' so far' : ''}</td><td class="num">${partial ? '≥ ' : ''}${money(total)}</td></tr></tfoot></table></div>
-    <p class="note" style="margin:0">Claude Code works out its own sessions’ cost. Codex and Antigravity sessions are priced from their tokens with the skill’s panel.json${asOf}; a model it has no price for is left out of the total.</p>
+    <p class="note" style="margin:0">Claude Code works out its own sessions’ cost. Codex sessions are priced from their tokens with the skill’s panel.json${asOf}; a model it has no price for is left out of the total.</p>
   </div></div>`;
 }
 // Stopping a live run asks first, in the page (the viewer's frame refuses confirm()): every session still going
@@ -1916,13 +1911,12 @@ document.addEventListener('keydown', event => {
 // organization's files go through a pull request in its settings repository, so the page copies them instead.
 const EFFORTS = ['default', 'low', 'medium', 'high', 'max'];
 const LIVE = !inline;
-const HARNESS_WORDS = { 'claude-code': 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
+const HARNESS_WORDS = { 'claude-code': 'Claude Code', codex: 'Codex' };
 const FALLBACK_MODELS = [
   { id: 'opus', name: 'Opus', harness: 'claude-code', latest: true },
   { id: 'sonnet', name: 'Sonnet', harness: 'claude-code', latest: true },
   { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', harness: 'codex' },
   { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', harness: 'codex' },
-  { id: 'gemini-4-carbon', name: 'Gemini 4 Carbon', harness: 'antigravity' },
 ];
 const models = () => (state && state.models && state.models.length ? state.models : FALLBACK_MODELS);
 const settings = { max: !!recall('5k-code-review:settings-max'), open: false, section: 'overview', editing: null, cfg: null, picker: null, saving: false, flash: '', error: '' };
@@ -2150,8 +2144,7 @@ function builtinNotice() {
 }
 // Rich dropdowns for Runs on and Effort, matching the model picker: the harness's logo beside its name.
 const CHOICES = {
-  harness: () => [{ value: 'claude-code', label: 'Claude Code', icon: LOGOS['claude-code'] }, { value: 'codex', label: 'Codex', icon: LOGOS.codex },
-    { value: 'antigravity', label: 'Antigravity', icon: LOGOS.antigravity }],
+  harness: () => [{ value: 'claude-code', label: 'Claude Code', icon: LOGOS['claude-code'] }, { value: 'codex', label: 'Codex', icon: LOGOS.codex }],
   record: () => [{ value: 'off', label: 'Off', hint: 'no videos' }, { value: 'blocking', label: 'Findings that block merge', hint: 'critical and high' }, { value: 'all', label: 'All findings', hint: 'slower; one session each' }],
   effort: () => EFFORTS.map(e => ({ value: e, label: e === 'default' ? 'Default' : e[0].toUpperCase() + e.slice(1), hint: e === 'default' ? 'the harness decides' : '' })),
 };
@@ -2313,7 +2306,7 @@ function setupPrompt() {
   return `${intro}
 
 - ${dir}/panel.yaml (optional): a \`reviewers:\` list of reviewer names, in the order they should run, and a \`synthesis:\` map with \`harness\`, \`model\`, and \`effort\`. Without a list, every built-in reviewer runs, plus every file in reviewers/.
-- ${dir}/reviewers/<name>.md: one file per reviewer. The Markdown body is the reviewer's focus prompt. Front matter sets \`summary\` (one line), \`harness\` (claude-code, codex, or antigravity), \`model\`, and \`effort\`. A file named after a built-in reviewer replaces its prompt, or adds to it with \`mode: append\`. Any other name adds a new reviewer and needs a \`summary\`.
+- ${dir}/reviewers/<name>.md: one file per reviewer. The Markdown body is the reviewer's focus prompt. Front matter sets \`summary\` (one line), \`harness\` (claude-code or codex), \`model\`, and \`effort\`. A file named after a built-in reviewer replaces its prompt, or adds to it with \`mode: append\`. Any other name adds a new reviewer and needs a \`summary\`.
 
 Both files use a small YAML subset: \`key: value\` lines, and one level of list or map under a key.
 

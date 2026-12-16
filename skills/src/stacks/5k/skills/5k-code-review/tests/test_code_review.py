@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for code_review.py, with fake `claude`, `codex`, and `agy` commands standing in for real sessions."""
+"""Tests for code_review.py, with fake `claude` and `codex` commands standing in for real sessions."""
 import base64
 import copy
 import json
@@ -64,7 +64,7 @@ FAKE_CLAUDE = textwrap.dedent('''\
         print('overloaded', flush=True)
         sys.exit(1)
     if 'You are the synthesis step' in prompt:
-        names = re.findall(r'^## ([a-z][a-z0-9-]+)$', prompt, re.M)
+        names = re.findall(r'^## (check-[a-z-]+)$', prompt, re.M)
         value = {'verdict': 'fix-first', 'summary': 'One blocking defect.',
             'conclusions': [{'kind': 'fix', 'headline': 'Loop drops the last item', 'detail': None, 'findings': ['S1']}], 'findings': [
             {'id': 'S1', 'impact': 'significant', 'likelihood': 'common', 'severity_reason': 'Every list loses its last item: significant and common.', 'category': 'defect', 'title': 'Off by one', 'file': 'app.py',
@@ -94,21 +94,6 @@ FAKE_CODEX = textwrap.dedent('''\
     print(json.dumps({'type': 'turn.completed', 'usage': {'input_tokens': 500, 'cached_input_tokens': 100, 'output_tokens': 50}}))
     with open(out, 'w') as f:
         f.write('```json\\n' + os.environ['FAKE_REVIEW'] + '\\n```')
-''')
-
-FAKE_AGY = textwrap.dedent('''\
-    #!/usr/bin/env python3
-    import json, os, sys
-    with open(os.environ['FAKE_LOG'], 'a') as log:
-        log.write(json.dumps(['agy'] + sys.argv[1:]) + '\\n')
-    if os.environ.get('FAKE_AGY_FAIL'):
-        print(json.dumps({'event': 'result', 'result': {'conversation_id': 'c-1', 'status': 'ERROR', 'error': 'quota exhausted'}}))
-        sys.exit(1)
-    print(json.dumps({'event': 'init', 'conversation_id': 'c-1', 'init': {'cwd': os.getcwd(), 'model': 'gemini-4-carbon'}}))
-    print(json.dumps({'event': 'step_update', 'step_update': {'conversation_id': 'c-1', 'step_type': 'tool', 'tool_name': 'read_file', 'tool_info': {'path': 'app.py'}}}))
-    response = '```json\\n' + os.environ['FAKE_REVIEW'] + '\\n```'
-    print(json.dumps({'event': 'result', 'result': {'conversation_id': 'c-1', 'status': 'SUCCESS', 'response': response,
-                      'usage': {'input_tokens': 600, 'cache_read_tokens': 100, 'output_tokens': 40, 'thinking_tokens': 10}}}))
 ''')
 
 
@@ -558,26 +543,6 @@ class PureHelpers(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'quota'):
             code_review.codex_event(json.dumps({'type': 'turn.failed', 'error': {'message': 'quota'}}), {})
 
-    def test_agy_events_give_activity_reply_and_usage(self):
-        usage = {}
-        step = {'event': 'step_update', 'step_update': {'conversation_id': 'c-1', 'step_type': 'tool', 'tool_name': 'grep_search', 'tool_info': {'pattern': 'TODO'}}}
-        self.assertEqual(code_review.agy_event(json.dumps(step), usage), ('grep_search TODO', None, 'c-1'))
-        done = {'event': 'result', 'result': {'conversation_id': 'c-1', 'status': 'SUCCESS', 'response': 'ok',
-                'usage': {'input_tokens': 10, 'cache_read_tokens': 4, 'output_tokens': 3, 'thinking_tokens': 2}}}
-        self.assertEqual(code_review.agy_event(json.dumps(done), usage), (None, 'ok', 'c-1'))
-        self.assertEqual(usage, {'input': 10, 'cached': 4, 'output': 5})
-
-    def test_agy_failure_event_raises_with_its_status(self):
-        with self.assertRaisesRegex(RuntimeError, 'agy ended with ERROR: quota'):
-            code_review.agy_event(json.dumps({'event': 'result', 'result': {'status': 'ERROR', 'error': 'quota'}}), {})
-
-    def test_agy_takes_its_prompt_last_and_runs_in_plan_mode(self):
-        command = code_review.agy_command({'harness': 'antigravity', 'model': 'gemini-4-carbon', 'effort': 'high'}, ['/run'], 'Review this.')
-        self.assertEqual(command[-2:], ['-p', code_review.AGY_PREAMBLE + 'Review this.'])
-        self.assertEqual(command[command.index('--mode') + 1], 'plan')
-        self.assertEqual(command[command.index('--add-dir') + 1], '/run')
-        self.assertIn('--sandbox', command)
-
     def test_a_finding_may_name_the_rule_it_breaks(self):
         rule = {'id': 'local:techs/ts/extract-logic', 'file': '.trailguide/rules/techs/ts/extract-logic.md', 'quote': 'Keep logic in plain modules.'}
         review = {**REVIEW, 'findings': [{**REVIEW['findings'][0], 'rule': rule}]}
@@ -771,46 +736,6 @@ class PanelRun(unittest.TestCase):
         reviewer = state['reviewers']['check-correctness']
         self.assertEqual(reviewer['agent']['harness'], 'claude-code')
         self.assertIn('codex is not installed', reviewer['note'])
-
-    def test_the_skeptic_runs_on_three_model_families_with_one_focus(self):
-        self.install('claude', FAKE_CLAUDE)
-        self.install('codex', FAKE_CODEX)
-        self.install('agy', FAKE_AGY)
-        result, state, run_dir = self.run_panel('--only', 'skeptic')
-        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertEqual(list(state['reviewers']), ['skeptic-carbon', 'skeptic-astra', 'skeptic-fable'])
-        harnesses = {name: (r['agent']['harness'], r['agent']['model']) for name, r in state['reviewers'].items()}
-        self.assertEqual(harnesses, {'skeptic-carbon': ('antigravity', 'gemini-4-carbon'), 'skeptic-astra': ('codex', 'gpt-6.3-astra'),
-                                     'skeptic-fable': ('claude-code', 'claude-fable-5-2')})
-        self.assertEqual({r['status'] for r in state['reviewers'].values()}, {'done'})
-        self.assertEqual(state['synthesis']['result']['findings'][0]['raised_by'], ['skeptic-carbon', 'skeptic-astra', 'skeptic-fable'])
-        prompts = {name: (run_dir / 'reviewers' / name / 'prompt-1.md').read_text() for name in state['reviewers']}
-        self.assertTrue(all('Sketch your own approach first' in p for p in prompts.values()))
-        agy = next(c for c in self.calls() if c[0] == 'agy')
-        self.assertEqual(agy[-2], '-p')
-        self.assertEqual(agy[-1], code_review.AGY_PREAMBLE + prompts['skeptic-carbon'])
-        self.assertIn(str(run_dir), agy[agy.index('--add-dir') + 1])
-        carbon = state['reviewers']['skeptic-carbon']
-        self.assertEqual(carbon['session'], {'harness': 'antigravity', 'id': 'c-1', 'cwd': str(run_dir / 'worktree')})
-        price = code_review.model_prices()['gemini-4-carbon']
-        self.assertAlmostEqual(carbon['usage']['cost'], (600 * price['input'] + 50 * price['output']) / 1_000_000)
-        self.assertEqual(json.loads((run_dir / 'reviewers' / 'skeptic-carbon' / 'command-1.json').read_text())[-1], '<prompt-1.md>')
-
-    def test_antigravity_reviewers_run_on_claude_when_agy_is_missing(self):
-        self.install('claude', FAKE_CLAUDE)
-        result, state, _ = self.run_panel('--only', 'skeptic-carbon')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('agy is not installed', state['reviewers']['skeptic-carbon']['note'])
-
-    def test_a_failed_agy_session_reruns_the_reviewer_on_claude(self):
-        self.install('claude', FAKE_CLAUDE)
-        self.install('agy', FAKE_AGY)
-        result, state, _ = self.run_panel('--only', 'skeptic-carbon', FAKE_AGY_FAIL='1')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        reviewer = state['reviewers']['skeptic-carbon']
-        self.assertEqual((reviewer['status'], reviewer['agent']['harness']), ('done', 'claude-code'))
-        self.assertIn('agy failed', reviewer['note'])
-        self.assertIn('quota exhausted', reviewer['note'])
 
     def test_reply_that_breaks_the_contract_is_retried_in_the_same_claude_session(self):
         self.install('claude', FAKE_CLAUDE)

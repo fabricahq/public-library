@@ -1,6 +1,6 @@
 # 5k-code-review
 
-Review a change with a panel of ten focused reviewers instead of one generalist. Each reviewer is a separate, read-only Claude Code, Codex, or Antigravity session that checks one thing in depth; the skeptic runs three times, once on each model family. A synthesis session then reads the code behind every finding, merges the duplicates, drops the false positives, and hands you one ranked list plus the questions only you can answer. A local page shows each reviewer's status, what it's reading, its findings, and the synthesis as it lands.
+Review a change with a panel of nine focused reviewers instead of one generalist. Each reviewer is a separate, read-only Claude Code or Codex session that checks one thing in depth. A synthesis session then reads the code behind every finding, merges the duplicates, drops the false positives, and hands you one ranked list plus the questions only you can answer. A local page shows each reviewer's status, what it's reading, its findings, and the synthesis as it lands.
 
 | Reviewer | Checks | Runs on |
 | --- | --- | --- |
@@ -13,15 +13,8 @@ Review a change with a panel of ten focused reviewers instead of one generalist.
 | check-performance | Flags only bottlenecks too large for the change's real workload | Codex, GPT-6.2 Sol, high effort |
 | check-architecture | Judges whether the design is as simple as it could be, and proposes a simpler one | Claude Opus, high effort |
 | check-conventions | Compares the change with the closest existing examples in the repository and flags what they do that it doesn't | Claude Opus, high effort |
-| skeptic-carbon, skeptic-astra, skeptic-fable | The skeptic: questions the approach the change takes and looks for a cleaner, simpler one | Antigravity, Gemini 4 Carbon; Codex, GPT-6.3 Astra; Claude Fable 5.2; each high effort |
 
 Edit `panel.json` to change a reviewer's model or effort, and `focus/` to change what it looks for.
-
-### The skeptic
-
-The skeptic follows the [Elephant-Goldfish Model](https://egm.dev): the author knows the whole history and stops seeing the assumptions it rests on, so a fresh reader who knows only what's written down and the code asks the questions the author can't. Before it reads the diff, it states the problem from the description alone and sketches the simplest approach it would take, searching the codebase for what already solves part of it. Only then does it compare: does the change solve the root problem, build what nothing asks for yet, reinvent something the codebase has, or accept a trade-off a different shape would remove? It reports a simpler alternative only when it has checked it against the code, with what the alternative costs, as a choice for the author rather than a defect. Where check-architecture judges the design of the code the change wrote, the skeptic asks whether the change should have taken a different approach at all.
-
-The same focus runs on Gemini, GPT, and Claude, each in its own session that sees none of the others, because fresh reviewers sample differently and different model families miss different things. The synthesis merges what they agree on and keeps what only one saw. `--only skeptic` runs just the three.
 
 ## Install with Trail Guide
 
@@ -65,7 +58,7 @@ A repository changes its panel with a folder of plain files, `.fabrica/5k-code-r
     └── check-payments.md   adds a new reviewer
 ```
 
-Each reviewer file is that reviewer's focus prompt in Markdown, with `summary`, `harness` (`claude-code`, `codex`, or `antigravity`), `model`, and `effort` in its front matter. A file named after a built-in reviewer replaces its prompt, adds to it with `mode: append`, or, with front matter only, keeps the built-in prompt and changes just its settings. Any other name adds a reviewer, which needs a `summary` and a prompt. `panel.yaml` is optional: its `reviewers` list picks and orders the panel, and its `synthesis` map sets the synthesis model. Without a list, every built-in reviewer runs, plus every file in `reviewers/`.
+Each reviewer file is that reviewer's focus prompt in Markdown, with `summary`, `harness` (`claude-code` or `codex`), `model`, and `effort` in its front matter. A file named after a built-in reviewer replaces its prompt, adds to it with `mode: append`, or, with front matter only, keeps the built-in prompt and changes just its settings. Any other name adds a reviewer, which needs a `summary` and a prompt. `panel.yaml` is optional: its `reviewers` list picks and orders the panel, and its `synthesis` map sets the synthesis model. Without a list, every built-in reviewer runs, plus every file in `reviewers/`.
 
 The panel reads this folder from the checkout it runs in, never from a pull request under review, so a change can't rewrite the panel that judges it. `--panel DIR` reads another folder for one run. To edit the folder in a page instead, run this in the repository:
 
@@ -116,13 +109,12 @@ Runs, videos included, live in `.git/5k-code-review/` and are never committed or
 
 - macOS or Linux, Python 3.10+, and Git. No packages to install.
 - Claude Code, signed in. Every session uses the login the `claude` command already has, such as a Claude subscription.
-- Codex, signed in, for the five Codex reviewers. Without it, or when a Codex session fails, those reviewers run on Claude and the page says so.
-- The Antigravity CLI (`agy`), signed in with a plan that includes Gemini 4 Carbon, for skeptic-carbon. Without it, or when its session fails, skeptic-carbon runs on Claude the same way. `agy models` lists the model names your plan offers.
+- Codex, signed in, for the four Codex reviewers. Without it, or when a Codex session fails, those reviewers run on Claude and the page says so.
 - The GitHub CLI, signed in, for `--pr`.
 
-A full run starts thirteen sessions (twelve reviewer sessions and the synthesis), each limited to 20 minutes; a run of the whole panel on a small pull request took about eight minutes. Reviewers read a snapshot of your branch, including uncommitted and new files, so you can keep working meanwhile. Claude reviewers can only read and search files (no shell, project settings, hooks, or MCP servers), Codex reviewers run in Codex's read-only sandbox, and Antigravity reviewers run in plan mode, where a headless session is refused anything that needs approval, inside its terminal sandbox where the machine has one. Results stay in `.git/5k-code-review/` in the reviewed repository until the review is over; nothing is posted anywhere.
+A full run starts ten sessions (nine reviewers and the synthesis), each limited to 20 minutes; a run of the whole panel on a small pull request took about eight minutes. Reviewers read a snapshot of your branch, including uncommitted and new files, so you can keep working meanwhile. Claude reviewers can only read and search files (no shell, project settings, hooks, or MCP servers), and Codex reviewers run in Codex's read-only sandbox. Results stay in `.git/5k-code-review/` in the reviewed repository until the review is over; nothing is posted anywhere.
 
-The cost button at the top of the page estimates what the run's sessions would cost at API prices, for comparing runs, models, and reviewers; subscription sessions draw on the plan's limits instead. Claude Code reports each session's cost itself. Codex and Antigravity report only tokens, which the panel prices with the `price` of each model in `panel.json` (US dollars per million tokens); a model without one is left out of the total. Each finished session also offers the command that reopens it in its CLI, `claude --resume`, `codex resume`, or `agy --conversation`, to read the whole conversation or ask it more.
+The cost button at the top of the page estimates what the run's sessions would cost at API prices, for comparing runs, models, and reviewers; subscription sessions draw on the plan's limits instead. Claude Code reports each session's cost itself. Codex reports only tokens, which the panel prices with the `price` of each model in `panel.json` (US dollars per million tokens); a model without one is left out of the total. Each finished session also offers the command that reopens it in its CLI, `claude --resume` or `codex resume`, to read the whole conversation or ask it more.
 
 ## Credits
 
