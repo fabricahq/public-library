@@ -26,7 +26,7 @@ import uuid
 
 REQUIRED = ["schemaVersion", "pr"]
 SKILL = pathlib.Path(__file__).resolve().parent.parent
-SECTIONS = ["overview", "blastRadius", "database", "backend", "frontend", "architecture", "principles", "verification", "deadCode", "media"]
+SECTIONS = ["overview", "blastRadius", "skeptic", "database", "backend", "frontend", "architecture", "principles", "verification", "deadCode", "media"]
 
 
 def with_shell(page, where):

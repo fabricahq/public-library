@@ -242,23 +242,20 @@
   },
   "skeptic": {
     "summary": "Splitting an invoice into installments and deriving its status are about as simple as the problem allows. Two parts are heavier than they need to be: a reminder schedule kept beside the installments, and a plan template nothing asks for yet.",
-    "method": "Three fresh reviewers on different model families read only the PR's description and its code, stated the problem, sketched their own approach before reading the diff, then compared. Insights two or more raised, and single ones the agent checked in the code, are shown.",
     "problem": "A client can pay one invoice in several dated parts, and the invoice shows how much is paid and what is due next.",
+    "head": "4c1d9e2",
     "models": [
       {
         "name": "Gemini 4 Carbon",
-        "harness": "antigravity",
-        "model": "gemini-4-carbon"
+        "ran": true
       },
       {
         "name": "GPT-6.3 Astra",
-        "harness": "codex",
-        "model": "gpt-6.3-astra"
+        "ran": true
       },
       {
         "name": "Fable 5.2",
-        "harness": "claude-code",
-        "model": "claude-fable-5-2"
+        "ran": true
       }
     ],
     "insights": [
@@ -363,13 +360,12 @@
             ]
           ]
         }
-      },
+      }
+    ],
+    "holdsUp": [
       {
-        "id": "K3",
-        "kind": "sound",
         "title": "Status worked out in one place",
-        "problem": "Deriving the invoice status from its installments, in the same transaction as the payment, is as simple as the problem allows.",
-        "recommendation": "Every path to `paid` goes through one function, so there is nothing to simplify; a stored flag set by callers would be the heavier design.",
+        "why": "The invoice's status is derived from its installments in one function, in the same transaction as the payment; a stored flag set by callers would be the heavier design.",
         "raisedBy": [
           "Gemini 4 Carbon",
           "GPT-6.3 Astra",

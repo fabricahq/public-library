@@ -162,6 +162,8 @@ body.can-update .fresh-update { display: inline-block; }
 .node.sk-recommend { border-left: 3px solid var(--changed); } .node.sk-consider { border-left: 3px solid var(--accent); } .node.sk-sound { border-left: 3px solid var(--strong); }
 .sk-rec { margin-top: 8px; font-size: 13px; line-height: 1.45; } .sk-rec b { color: var(--text); font-weight: 600; margin-right: 4px; }
 .sk-by { margin-top: 8px; font-size: 11.5px; color: var(--faint); }
+.sk-instead { display: block; margin-top: 6px; font-weight: 400; } .sk-by-line { margin: 12px 0; }
+.sk-details { margin-top: 14px; font-size: 13px; } .sk-details > summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: 12px; } .sk-details .points { margin-top: 6px; }
 
 .zoom { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
 .zoom button { border: 0; background: none; border-radius: 6px; padding: 3px 9px; cursor: pointer; font-size: 13px; }
@@ -724,7 +726,7 @@ const BR_RATINGS = ['none', 'low', 'medium', 'high'];
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'blastRadius', label: 'Blast radius', count: () => BR_LEVELS[D.blastRadius?.level]?.label || '', cls: () => 'br-level-count br-' + D.blastRadius?.level },
-  { id: 'skeptic', label: 'Skeptic', count: () => (D.skeptic?.insights || []).filter(i => i.kind !== 'sound').length },
+  { id: 'skeptic', label: 'Skeptic', count: () => (D.skeptic?.insights || []).length },
   { id: 'database', label: 'Database', count: () => (D.database?.tables || []).filter(t => t.status !== 'context').length },
   { id: 'backend', label: 'Backend', count: () => countItems(D.backend) },
   { id: 'frontend', label: 'Frontend', count: () => countItems(D.frontend) },
@@ -1634,9 +1636,11 @@ const views = {
   skeptic() {
     const s = D.skeptic, all = s.insights || [];
     handoffs.clear();
-    const groups = SK_KINDS.map(k => ({ title: k.title, note: k.note, items: all.filter(i => i.kind === k.key) })).filter(g => g.items.length);
-    const ran = (s.models || []).filter(m => m.ran !== false).map(m => m.name);
-    const intro = [s.summary, ran.length ? `Each insight comes from fresh reviewers that read only the PR's description and its code: ${listWords(ran)}, each in its own session.` : ''].filter(Boolean).join(' ');
+    const groups = SK_KINDS.map(k => ({ title: k.title, note: k.note, items: k.key === 'sound' ? (s.holdsUp || []).map((h, i) => ({ ...h, id: 'hold-' + (i + 1), kind: 'sound' })) : all.filter(i => i.kind === k.key) })).filter(g => g.items.length);
+    const models = s.models || [], ran = models.filter(m => m.ran !== false).map(m => m.name), missed = models.filter(m => m.ran === false);
+    const intro = [s.problem ? `The problem: ${s.problem}` : '', s.summary,
+      ran.length ? `Read by ${listWords(ran)}, each in its own session, knowing only the PR's description and its code.` : '',
+      missed.length ? `Didn't run: ${missed.map(m => m.note ? `${m.name} (${m.note})` : m.name).join('; ')}.` : ''].filter(Boolean).join(' ');
     columnBoard(intro, groups, skepticNode, { perColumn: 4, width: 340, groupGap: 40 });
   },
 
@@ -1723,19 +1727,22 @@ function skepticBy(it) {
   return by.length ? (total > 1 && by.length === total ? `All ${total} reviewers` : `${by.length} of ${total || by.length}: ${listWords(by)}`) : '';
 }
 function skepticNode(it) {
-  const k = SK_KINDS.find(x => x.key === it.kind) || SK_KINDS[1], by = skepticBy(it);
+  const k = SK_KINDS.find(x => x.key === it.kind) || SK_KINDS[1], by = skepticBy(it), sound = it.kind === 'sound';
+  const byLine = it.raisedBy?.length ? `<p class="hint sk-by-line">Raised by ${esc(listWords(it.raisedBy))}.</p>` : '';
+  // A side copied flat from a reviewer, one step per entry, still draws, as one row.
+  const rows = v => !Array.isArray(v) ? [] : v.every(r => Array.isArray(r)) ? v : [v.flat()];
+  const ill = it.illustration ? `<div class="dg-pair">${dgPanel('Today', rows(it.illustration.before), it.illustration.beforeNote)}${dgPanel('Simpler', rows(it.illustration.after), it.illustration.afterNote)}</div>` : '';
+  const facts = [it.removes?.length ? `<div class="fact"><b>What goes away</b>${bullets(it.removes)}</div>` : '', it.cost ? `<div class="fact"><b>What it costs</b>${md(it.cost)}</div>` : ''].join('');
   return {
     id: 'sk-' + it.id, cls: 'sk-' + k.key,
-    html: `<div class="node-head"><span class="node-title">${esc(it.title)}</span></div><div class="node-sum">${md(it.problem)}</div>`
-      + (it.recommendation && it.kind !== 'sound' ? `<div class="sk-rec"><b>Instead</b>${md(it.recommendation)}</div>` : '') + (by ? `<div class="sk-by">${esc(by)}</div>` : ''),
-    onSelect: () => openWindow({ title: it.title, status: k.pill[0], statusWord: k.pill[1], kind: by,
-      body: `<p class="lead">${md(it.problem)}</p>`
-        + (it.recommendation ? `<section><h3>${it.kind === 'sound' ? 'Why it holds up' : 'Recommendation'}</h3><p>${md(it.recommendation)}</p></section>` : '')
-        + (it.illustration ? `<div class="dg-pair">${dgPanel(it.illustration.beforeTitle || 'Today', it.illustration.before, it.illustration.beforeNote)}${dgPanel(it.illustration.afterTitle || 'Simpler', it.illustration.after, it.illustration.afterNote)}</div>` : '')
-        + `<div class="facts">${it.removes?.length ? `<div class="fact"><b>What goes away</b>${bullets(it.removes)}</div>` : ''}${it.cost ? `<div class="fact"><b>What it costs</b>${md(it.cost)}</div>` : ''}</div>`
-        + (it.kind !== 'sound' ? handoffBox('sk-' + it.id, { ...it, skeptic: true }) : '')
-        + (it.details?.length ? `<details class="sk-details"><summary>In the code</summary>${bullets(it.details)}</details>` : '')
-        + (D.skeptic.method ? `<p class="hint">${esc(D.skeptic.method)}</p>` : '') }),
+    html: `<div class="node-head"><span class="node-title">${esc(it.title)}</span></div><div class="node-sum">${md(sound ? it.why : it.problem)}</div>`
+      + (sound ? '' : `<div class="sk-rec"><b>Instead</b>${md(it.recommendation)}</div>`) + (by ? `<div class="sk-by">${esc(by)}</div>` : ''),
+    onSelect: () => openWindow({ title: it.title, status: k.pill[0], statusWord: k.pill[1], kind: 'Skeptic',
+      body: sound ? `<p class="lead">${md(it.why)}</p>${byLine}`
+        : `<p class="lead">${md(it.problem)} <span class="sk-instead">Instead: ${md(it.recommendation)}</span></p>`
+        + ill + (facts ? `<div class="facts">${facts}</div>` : '') + byLine
+        + handoffBox('sk-' + it.id, { ...it, skeptic: true })
+        + (it.details?.length ? `<details class="sk-details"><summary>In the code</summary>${bullets(it.details)}</details>` : '') }),
   };
 }
 /* A duplicate: one definition the PR writes again where it already lives, or copies of one that drifted.
@@ -1780,11 +1787,12 @@ function handoffPrompt(it) {
     if (it.entries?.length) out.push('Entries:', ...it.entries.map(e => `- ${e.name} (${e.where})`));
     out.push('', `What to do: ${it.handoff || it.fix || 'Delete it, then build and run the tests for the packages it was in.'} Before deleting, search the whole repository, including generated code, tests and anything that calls it by name through reflection or bindings, to confirm nothing uses it.`);
   } else if (it.skeptic) {
-    out[1] = `A skeptic's review of this PR's approach was made at commit ${pr.headSha}. Check out the branch, pull it, and look at what changed since that commit before you start.`;
+    out[1] = `A skeptic's review of this PR's approach was made at commit ${D.skeptic?.head || pr.headSha}. Check out the branch, pull it, and look at what changed since that commit before you start.`;
     out.push(`Goal: simplify this PR's approach: ${it.title}.`, '', `Problem: ${it.problem}`, '', `Recommendation: ${it.recommendation}`);
-    if (it.removes?.length) out.push('', 'What should go away:', ...it.removes.map(r => `- ${r}`));
+    const list = v => Array.isArray(v) ? v : v ? [v] : [];
+    if (list(it.removes).length) out.push('', 'What should go away:', ...list(it.removes).map(r => `- ${r}`));
     if (it.cost) out.push('', `What it costs: ${it.cost}`);
-    if (it.details?.length) out.push('', 'Where in the code:', ...it.details.map(d => `- ${d}`));
+    if (list(it.details).length) out.push('', 'Where in the code:', ...list(it.details).map(d => `- ${d}`));
     out.push('', `What to do: ${it.handoff || 'Check the recommendation against the code first: if it doesn\'t hold up, stop and say why. Otherwise make the change, keep what users see the same unless the recommendation says otherwise, and update the tests and the PR description to match.'}`);
   } else if (it.dup) {
     out.push(`Goal: give "${it.title}" one shared home that every copy uses. ${it.summary}`, '', 'Where it lives:',
@@ -2322,6 +2330,7 @@ function sourceCatalog() {
   (D.database?.tables || []).forEach(t => out.push(`database:${t.id}`));
   ['backend', 'frontend'].forEach(s => (D[s]?.groups || []).forEach(g => g.items.forEach(i => out.push(`${s}:${i.id}`))));
   (D.skeptic?.insights || []).forEach(i => out.push(`skeptic:sk-${i.id}`));
+  (D.skeptic?.holdsUp || []).forEach((h, i) => out.push(`skeptic:sk-hold-${i + 1}`));
   (D.architecture?.decisions || []).forEach(d => out.push(`architecture:${d.id}`));
   (D.principles?.items || []).forEach(p => out.push(`principles:p${p.n}`));
   (D.principles?.redFlags || []).filter(f => f.seen).forEach(f => out.push(`principles:flag-${f.name}`));
@@ -2339,7 +2348,7 @@ function sourceLabel(id) {
   const [sec, item, tab] = id.split(':');
   const cx = CUSTOM.find(c => cxKey(c) === sec); if (cx) return esc(cx.title);
   const name = { overview: 'Overview', blastRadius: 'Blast radius', database: 'Database', backend: 'Backend', frontend: 'Frontend', architecture: 'Architecture', skeptic: 'Skeptic', principles: 'Design principles', verification: 'Verification', deadCode: 'Dead code', media: 'Demos' }[sec] || sec;
-  const itemName = sec === 'skeptic' && item ? (D.skeptic?.insights?.find(i => 'sk-' + i.id === item)?.title || item) : sec === 'principles' && item?.startsWith('flag-') ? item.slice(5)
+  const itemName = sec === 'skeptic' && item ? ((D.skeptic?.insights || []).find(i => 'sk-' + i.id === item)?.title || (D.skeptic?.holdsUp || [])[+item.replace('sk-hold-', '') - 1]?.title || item) : sec === 'principles' && item?.startsWith('flag-') ? item.slice(5)
     : sec === 'principles' && item?.startsWith('dup-') ? (D.principles.duplicates?.find(d => 'dup-' + d.id === item)?.title || item.slice(4)) : sec === 'principles' && item ? (D.principles.items.find(p => 'p' + p.n === item)?.title || item)
     : sec === 'deadCode' && item ? ((f => f?.label || f?.name)(deadFindings().find(f => 'dead-' + f.id === item)) || item) : item;
   return [name, itemName, tab && (TAB_WORDS[tab] || tab)].filter(Boolean).map(esc).join(' › ');
