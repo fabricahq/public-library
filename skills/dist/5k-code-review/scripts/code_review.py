@@ -402,23 +402,35 @@ _codex = None
 
 
 def codex_cli():
-    """The newest `codex` on PATH as (path, version), or (None, None) without one.
+    """The `codex` the panel runs as (path, version), or (None, None) without one: the newest on PATH.
 
     A machine can hold several, such as a standalone install beside an old npm global, and which comes first
     depends on the shell. OpenAI refuses current models from an old CLI, so the panel takes the newest.
+
+    Only a `codex` in an absolute PATH folder outside the repository under review is asked for its version or
+    preferred. One the checkout supplies runs only where PATH already puts it first, as it did before this
+    lookup, so a later PATH folder that the reviewed code controls never gets to run ahead of an installed Codex.
     """
     global _codex
     if _codex is None:
+        first = shutil.which('codex')
+        top = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip()
+        repo = Path(top or '.').resolve()
         found = []
         for folder in os.environ.get('PATH', '').split(os.pathsep):
-            path = shutil.which('codex', path=folder) if folder else None
-            # Absolute, because sessions start in the run's worktree, where a relative PATH entry points elsewhere.
-            path = os.path.abspath(path) if path else None
-            if not path or any(os.path.samefile(path, other) for other, _ in found):
+            path = shutil.which('codex', path=folder) if os.path.isabs(folder) else None
+            if not path or Path(path).resolve().is_relative_to(repo) or Path(folder).resolve().is_relative_to(repo):
                 continue
-            found.append((path, codex_version(path)))
-        _codex = max(found, key=lambda item: item[1] or (), default=(None, None))  # First on PATH wins a tie.
-        _codex = (_codex[0], '.'.join(map(str, _codex[1])) if _codex[1] else None)
+            if not any(os.path.samefile(path, other) for other in found):
+                found.append(path)
+        if first is None:
+            _codex = (None, None)
+        elif not found or not os.path.samefile(first, found[0]):
+            _codex = (os.path.abspath(first), None)  # PATH's own choice is the checkout's; keep it, unasked.
+        else:
+            path, version = max(((path, codex_version(path)) for path in found),
+                                key=lambda item: item[1] or ())  # First on PATH wins a tie.
+            _codex = (path, '.'.join(map(str, version)) if version else None)
     return _codex
 
 

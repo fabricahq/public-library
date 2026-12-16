@@ -562,18 +562,30 @@ class PureHelpers(unittest.TestCase):
         self.assertFalse(code_review.codex_model_unavailable('codex failed: quota'))
         self.assertFalse(code_review.codex_model_unavailable('The model refused to generate output for this request'))
 
-    def test_codex_on_a_relative_path_entry_is_found_by_its_absolute_path(self):
+    def test_a_codex_the_checkout_supplies_is_never_asked_or_preferred(self):
         with tempfile.TemporaryDirectory() as temp:
-            shim = Path(temp).resolve() / 'bin' / 'codex'
-            shim.parent.mkdir()
-            shim.write_text('#!/bin/sh\necho "codex-cli 0.178.0"\n')
-            shim.chmod(0o755)
+            root = Path(temp).resolve()
+            repo, installed = root / 'repo', root / 'installed'
+            ran = root / 'ran'
+            for folder, version in ((repo / 'bin', '9.9.9'), (repo / 'tools', '9.9.9'), (installed, '0.178.0')):
+                folder.mkdir(parents=True)
+                (folder / 'codex').write_text(f'#!/bin/sh\necho "$0" >> {ran}\necho "codex-cli {version}"\n')
+                (folder / 'codex').chmod(0o755)
+            subprocess.run(['git', 'init', '-q', str(repo)], check=True)
             before, path = os.getcwd(), os.environ['PATH']
             self.addCleanup(lambda: (os.chdir(before), os.environ.update(PATH=path), setattr(code_review, '_codex', None)))
-            os.chdir(temp)
-            os.environ['PATH'] = 'bin'
+            os.chdir(repo)
+            # Behind an installed Codex, a relative folder and a folder inside the checkout: neither runs.
+            os.environ['PATH'] = f"{installed}:bin:{repo / 'tools'}:{path}"
             code_review._codex = None
-            self.assertEqual(code_review.codex_cli(), (str(shim), '0.178.0'))
+            self.assertEqual(code_review.codex_cli(), (str(installed / 'codex'), '0.178.0'))
+            self.assertEqual(ran.read_text().split(), [str(installed / 'codex')])
+            # First on PATH, the checkout's is what PATH already chose: kept, by absolute path, and not asked.
+            ran.unlink()
+            os.environ['PATH'] = f"bin:{installed}:{path}"
+            code_review._codex = None
+            self.assertEqual(code_review.codex_cli(), (str(repo / 'bin' / 'codex'), None))
+            self.assertFalse(ran.exists())
 
     def test_codex_version_reads_the_line_that_names_codex(self):
         with tempfile.TemporaryDirectory() as temp:
