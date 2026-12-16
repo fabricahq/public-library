@@ -1,0 +1,3 @@
+summary: Confirms the slice's goals and key constraints with the person before writing code, and opens the summary and pull request description with them, marking any that changed during the build.
+skills:
+  skills/5k-build: minor
