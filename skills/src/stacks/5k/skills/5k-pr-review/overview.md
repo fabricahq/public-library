@@ -7,7 +7,7 @@ gallery:
     alt: A long diff, with 2,987 more lines below.
     caption: A big diff shows every line, not what the change means.
   - file: media/views.png
-    alt: "The six views of the page: overview, database, architecture, design principles, verification, and dead code."
+    alt: "Six of the page's views: overview, database, architecture, design principles, verification, and dead code."
     caption: Review artifacts and insights, not code.
   - file: media/overview.png
     alt: The Overview view of a 5K PR review, listing what users can do after the pull request, with its size and commit count, beside a sidebar of views from Database to Dead code.

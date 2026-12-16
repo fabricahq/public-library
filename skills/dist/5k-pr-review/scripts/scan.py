@@ -680,14 +680,20 @@ def cmd_rescan(o):
     if redo["nothing"]:
         # Nothing to rewrite, but the head can still have moved, as when a commit message is amended: keep the
         # snapshot's head with its history.
+        messages_moved = head_full != git(o.repo, "rev-parse", o.since).strip()
         snap["pr"]["headSha"] = ch["head"]
         scan["head"] = head_full
         # No file changed, so a section added on request holds at the new head as it is.
         for c in snap.get("custom") or []:
             if isinstance(c, dict):
                 c["head"] = head_full
+        if messages_moved and snap.get("skeptic"):
+            # The skeptic's brief holds the commit messages, so a new message can settle an insight, such as one
+            # saying the description never states the problem.
+            todo["skeptic"] = {"recheck": "the commit messages changed but no file did: reread the brief, revise or drop the insights it settles, and set skeptic.head; rerun skeptic.py only if the stated goal changed",
+                               "builtAt": snap["skeptic"].get("head"), "commits": ch["sinceCommits"]}
         write_snapshot(snap_path, snap)
-        print(json.dumps({"head": ch["head"], "moved": False, "todo": {}, "next": "render and republish the page alone"}, indent=1))
+        print(json.dumps({"head": ch["head"], "moved": False, "todo": todo, "next": "do what todo lists, then render and republish the page alone" if todo else "render and republish the page alone"}, indent=1))
         return
     snap["pr"]["headSha"] = ch["head"]
     snap["pr"]["stats"] = {**snap["pr"].get("stats", {}), **stats(o)}
@@ -738,6 +744,10 @@ def cmd_rescan(o):
     if snap.get("blastRadius"):
         # New commits can widen or narrow what a mistake would reach, so the ratings are checked every time.
         todo["blastRadius"] = {"rerun": "scan.py blast, then scan.py blast-level", "commits": ch["sinceCommits"]}
+    if snap.get("skeptic"):
+        # The skeptic costs three sessions, so the agent reruns it only when the commits change the approach.
+        todo["skeptic"] = {"rerun": "skeptic.py, only if these commits change the approach, then set skeptic.head; otherwise check each insight still holds",
+                           "builtAt": snap["skeptic"].get("head"), "commits": ch["sinceCommits"]}
     if snap.get("custom"):
         # A section added on request was built from the code at its own head; redo it with its recipe.
         todo["custom"] = [{"id": c.get("id"), "title": c.get("title"), "builtAt": c.get("head"), "recipe": c.get("recipe")} for c in snap["custom"]]
@@ -777,7 +787,82 @@ def foreign_previews(snap):
 
 CUSTOM_BLOCKS = {"text": "text", "list": "items", "table": "rows", "findings": "items", "ratings": "items"}
 SEVERITIES = ("high", "medium", "low", "info")
-BUILT_IN = {"overview", "blastRadius", "database", "backend", "frontend", "architecture", "principles", "verification", "deadCode", "media"}
+BUILT_IN = {"overview", "blastRadius", "skeptic", "database", "backend", "frontend", "architecture", "principles", "verification", "deadCode", "media"}
+
+
+SKEPTIC_KINDS = ("recommend", "consider")
+SKEPTIC_MAX = 5
+
+
+def skeptic_problems(sk):
+    """The skeptic's cards: each insight needs the problem first, then what to do instead, a kind the page groups
+    by, and reviewers that ran; lists hold strings, and an illustration has both sides as rows."""
+    if not isinstance(sk, dict) or not isinstance(sk.get("insights"), list):
+        return ["skeptic: an object with an insights list"]
+    text = lambda v: isinstance(v, str) and bool(v.strip())
+    texts = lambda v: isinstance(v, list) and all(text(x) for x in v)
+    # A diagram cell is a string, a box {"label", "tone", "sub"} or a {"stack"} of cells, as dgItem draws them.
+    cell = lambda c: text(c) or (isinstance(c, dict) and (text(c.get("label")) if "stack" not in c
+                                                          else isinstance(c["stack"], list) and bool(c["stack"]) and all(cell(x) for x in c["stack"])))
+    rows = lambda v: isinstance(v, list) and bool(v) and all(isinstance(r, list) and r and all(cell(c) for c in r) for r in v)
+    models = [m for m in sk.get("models") or [] if isinstance(m, dict)]
+    ran = {m.get("name") for m in models if m.get("ran", True) is not False and text(m.get("name"))}
+    bad, seen = [], set()
+    if not models or not all(text(m.get("name")) for m in models):
+        bad.append("skeptic.models: name each reviewer the skeptic ran or tried to run")
+    if not ran:
+        bad.append("skeptic.models: no reviewer ran; leave the section out and say why")
+    for m in models:
+        if m.get("ran") is False and not text(m.get("note")):
+            bad.append(f"skeptic.models.{m.get('name')}.note: say why it didn't run, from summary.json's error")
+    if not text(sk.get("head")):
+        bad.append("skeptic.head: the commit the reviewers read")
+    if not text(sk.get("problem")):
+        bad.append("skeptic.problem: the problem the PR solves, as the reviewers stated it")
+    if len(sk["insights"]) > SKEPTIC_MAX:
+        bad.append(f"skeptic.insights: at most {SKEPTIC_MAX}, strongest first")
+
+    def by(where, names, required):
+        if not isinstance(names, list) or not all(isinstance(r, str) for r in names) or (required and not names):
+            bad.append(f"{where}.raisedBy: list the reviewers that raised it, by their names in skeptic.models")
+            return
+        unknown = [r for r in names if r not in ran]
+        if unknown:
+            bad.append(f"{where}.raisedBy: {', '.join(unknown)} didn't run")
+
+    for k, it in enumerate(sk["insights"]):
+        if not isinstance(it, dict):
+            bad.append(f"skeptic.insights[{k}]: must be an object"); continue
+        iid = it.get("id")
+        where = f"skeptic.{iid if text(iid) else k}"
+        if not text(iid) or iid in seen:
+            bad.append(f"{where}.id: missing or repeated")
+        if text(iid):
+            seen.add(iid)
+        if it.get("kind") not in SKEPTIC_KINDS:
+            bad.append(f"{where}.kind: one of {', '.join(SKEPTIC_KINDS)}")
+        for f in ("title", "problem", "recommendation"):
+            if not text(it.get(f)):
+                bad.append(f"{where}.{f}: missing")
+        for f in ("cost", "handoff"):
+            if f in it and not isinstance(it[f], str):
+                bad.append(f"{where}.{f}: a string")
+        for f in ("removes", "details"):
+            if f in it and not texts(it[f]):
+                bad.append(f"{where}.{f}: a list of strings")
+        by(where, it.get("raisedBy"), True)
+        ill = it.get("illustration")
+        if ill is not None and not (isinstance(ill, dict) and rows(ill.get("before")) and rows(ill.get("after"))):
+            bad.append(f"{where}.illustration: give before and after, each a list of rows, each row a list of cells: a string, a box with a label, or a stack of them")
+    holds = sk.get("holdsUp", [])
+    if not isinstance(holds, list):
+        bad.append("skeptic.holdsUp: a list")
+        holds = []
+    for k, h in enumerate(holds):
+        if not isinstance(h, dict) or not text(h.get("title")) or not text(h.get("why")):
+            bad.append(f"skeptic.holdsUp[{k}]: give title and why"); continue
+        by(f"skeptic.holdsUp[{k}]", h.get("raisedBy", []), False)
+    return bad
 
 
 def custom_problems(custom, head):
@@ -968,6 +1053,9 @@ def cmd_verify(o):
         except ValueError as e:
             bad.append(f"blastRadius: {e}")
         checked.append("blastRadius")
+    if "skeptic" in snap:
+        bad += skeptic_problems(snap.get("skeptic"))
+        checked.append("skeptic")
     if "custom" in snap:
         bad += custom_problems(snap.get("custom"), head)
         checked.append("custom")

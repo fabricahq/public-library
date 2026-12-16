@@ -6,6 +6,7 @@ See a pull request from 5,000 feet before you read its lines. The agent reads th
 | --- | --- |
 | Overview | What users can now do, grouped by the system's own things |
 | Blast radius | How much attention the change needs, from what getting it wrong would cost, with the factors behind the verdict and where to spend your time |
+| Skeptic | Whether the approach could be cleaner and simpler: a few insight cards, each the problem and then the recommendation, with the approach today drawn beside the simpler one |
 | Database | Each table created or changed, from real schema dumps at the base and the head |
 | Backend | New and changed types, views, rules, store interfaces, and API operations |
 | Frontend | New and changed components, bottom-up, with live previews in each state |
@@ -13,6 +14,8 @@ See a pull request from 5,000 feet before you read its lines. The agent reads th
 | Principles | How the change fits a set of design principles, with red flags and fixes |
 | Verification | What was checked, what was fixed along the way, and what wasn't verified |
 | Dead code | What the change left unused, apart from what was already unused |
+
+The skeptic follows the [Elephant-Goldfish Model](https://egm.dev): the author knows the whole history and stops seeing the assumptions it rests on, so fresh reviewers who know only the pull request's description and its code ask the questions the author can't. Each states the problem, sketches the simplest approach it would take before reading the diff, and only then compares. One runs on each model family, Gemini 4 Carbon through the Antigravity CLI (`agy`), GPT-6.3 Astra through Codex and Fable 5.2 through Claude Code, each in its own read-only session, and the agent merges what they found into cards, noting which reviewers agree and which parts of the approach hold up. Any of the three CLIs that isn't installed or fails is left out, the others go on, and the page says which didn't run and why.
 
 Published on claude.ai, the page also has a chat. Ask about the pull request, or switch to **Change the page** and ask for something the page doesn't show, such as a security posture analysis: the agent watching the page builds it from the code and adds it as a section. **Make permanent** on that section gives you a prompt to paste to your coding agent, which makes it a built-in section of this skill.
 
@@ -45,7 +48,7 @@ python3 PATH_TO_SKILL/scripts/render.py SNAPSHOT.json OUT.html
 
 ## Settings
 
-The skill reads optional settings from `5k-pr-review/settings.yaml` in the organization's `<owner>/.fabrica` repository and from the repository's own `.fabrica/5k-pr-review/settings.yaml`; each key the repository sets replaces the organization's. Settings name the product's personas and the project's component catalog, which the page uses for previews.
+The skill reads optional settings from `5k-pr-review/settings.yaml` in the organization's `<owner>/.fabrica` repository and from the repository's own `.fabrica/5k-pr-review/settings.yaml`; each key the repository sets replaces the organization's. Settings name the product's personas, the project's component catalog, which the page uses for previews, and, under `skeptic.reviewers`, who the skeptic runs in place of its three reviewers.
 
 ## Look and feel
 

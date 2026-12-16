@@ -240,6 +240,140 @@
       }
     ]
   },
+  "skeptic": {
+    "summary": "Splitting an invoice into installments and deriving its status are about as simple as the problem allows. Two parts are heavier than they need to be: a reminder schedule kept beside the installments, and a plan template nothing asks for yet.",
+    "problem": "A client can pay one invoice in several dated parts, and the invoice shows how much is paid and what is due next.",
+    "head": "4c1d9e2",
+    "models": [
+      {
+        "name": "Gemini 4 Carbon",
+        "ran": true
+      },
+      {
+        "name": "GPT-6.3 Astra",
+        "ran": true
+      },
+      {
+        "name": "Fable 5.2",
+        "ran": true
+      }
+    ],
+    "insights": [
+      {
+        "id": "K1",
+        "kind": "recommend",
+        "title": "Remind from the installments themselves",
+        "problem": "Reminders get their own `reminder_schedules` table that copies each installment's due date, so moving a date has to update two places.",
+        "recommendation": "Send reminders from `installments.due_on` with one daily query, and drop the reminder schedule.",
+        "removes": [
+          "The `reminder_schedules` table and its migration",
+          "The code that keeps the two dates in step when a date moves"
+        ],
+        "cost": "A reminder can no longer be set to a different day from its installment. Nothing in the PR does that today.",
+        "raisedBy": [
+          "Gemini 4 Carbon",
+          "GPT-6.3 Astra",
+          "Fable 5.2"
+        ],
+        "illustration": {
+          "before": [
+            [
+              "Move a date",
+              "→ writes",
+              {
+                "stack": [
+                  {
+                    "label": "`installments.due_on`"
+                  },
+                  {
+                    "label": "`reminder_schedules.send_on`",
+                    "tone": "removed"
+                  }
+                ]
+              }
+            ],
+            [
+              "Daily job",
+              "→ reads",
+              {
+                "label": "`reminder_schedules`",
+                "tone": "removed"
+              }
+            ]
+          ],
+          "beforeNote": "Two copies of each due date.",
+          "after": [
+            [
+              "Move a date",
+              "→ writes",
+              "`installments.due_on`"
+            ],
+            [
+              "Daily job",
+              "→ reads",
+              {
+                "label": "`installments.due_on`",
+                "tone": "new"
+              }
+            ]
+          ],
+          "afterNote": "One date, read where it lives."
+        },
+        "details": [
+          "`db/migrations/031_reminder_schedules.sql` creates the second table",
+          "`billing/reminders.go` `syncSchedule` copies dates on every change"
+        ]
+      },
+      {
+        "id": "K2",
+        "kind": "consider",
+        "title": "Leave plan templates for later",
+        "problem": "The PR adds reusable plan templates (\"3 monthly payments\") with their own screen, though every plan in the description is made for one invoice.",
+        "recommendation": "Ship plans made per invoice now, and add templates when someone asks to reuse one.",
+        "removes": [
+          "The `plan_templates` table",
+          "The Templates settings screen"
+        ],
+        "cost": "An account that makes the same plan often fills in the dates each time until templates come back.",
+        "raisedBy": [
+          "Fable 5.2",
+          "Gemini 4 Carbon"
+        ],
+        "illustration": {
+          "before": [
+            [
+              "New plan",
+              "→",
+              {
+                "label": "Pick a template",
+                "tone": "removed"
+              },
+              "→",
+              "Installments"
+            ]
+          ],
+          "after": [
+            [
+              "New plan",
+              "→",
+              "Installments"
+            ]
+          ]
+        }
+      }
+    ],
+    "holdsUp": [
+      {
+        "title": "Status worked out in one place",
+        "why": "The invoice's status is derived from its installments in one function, in the same transaction as the payment; a stored flag set by callers would be the heavier design.",
+        "raisedBy": [
+          "Gemini 4 Carbon",
+          "GPT-6.3 Astra",
+          "Fable 5.2"
+        ]
+      }
+    ]
+  },
   "database": {
     "summary": "Two new tables (a payment plan and its installments), a status column that replaces the paid checkbox, and one rename on invoices. Migrations 031 to 034.",
     "tables": [
