@@ -3,7 +3,7 @@ const source = fs.readFileSync(path.join(__dirname, '../assets/canvas.html'), 'u
 const functions = source.slice(source.indexOf('      function recommendationText'),source.indexOf('      function renderPanel'));
 const context = { inbox:[], session:{revision:3,nodes:[]}, answerModes:{}, drafts:{}, draftContexts:{}, bridge:{}, connected:true, sending:false, listening:false,
  pending:()=>null,status:()=> 'open',esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
- agentIdentity:()=>({name:"Codex",icon:"<svg></svg>"}),directDelivery:()=>false,deliveryHint:()=> 'Saved locally',replyStatus:()=> 'Answer saved',pendingHint:()=> 'Waiting for agent'};
+ richText:s=>'<p>'+String(s)+'</p>',agentIdentity:()=>({name:"Codex",icon:"<svg></svg>"}),directDelivery:()=>false,deliveryHint:()=> 'Saved locally',replyStatus:()=> 'Answer saved',pendingHint:()=> 'Waiting for agent'};
 vm.createContext(context);vm.runInContext(functions,context);
 const n = {id:'Q1',question:'Continue?',answer:null,agentRecommendationSummary:'Yes.',agentRecommendation:'Keep the existing session.'};
 const render=()=>context.responseContent(n);
