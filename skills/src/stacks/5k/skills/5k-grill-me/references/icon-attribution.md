@@ -14,4 +14,4 @@ OpenAI and Claude are trademarks of their respective owners. The marks identify 
 
 The "Walk me through it" button uses the unmodified [person-walking](https://fontawesome.com/icons/person-walking?s=solid) solid icon from Font Awesome Free 6.7.2, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The embedded SVG keeps Font Awesome's attribution comment.
 
-The "Wait, what?" button uses the unmodified thinking face emoji, [`1f914.svg`](https://github.com/jdecked/twemoji/blob/b6b55fef1e86/assets/svg/1f914.svg), from Twemoji, copyright Twitter, Inc. and other contributors, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The embedded SVG keeps a comment naming its source and license.
+The "Wait, what?" button uses the unmodified [mood-puzzled](https://github.com/tabler/tabler-icons/blob/d5ada11c41d4/icons/outline/mood-puzzled.svg) outline icon from Tabler Icons, copyright Paweł Kuna, licensed under the [MIT License](https://github.com/tabler/tabler-icons/blob/d5ada11c41d4/LICENSE). The embedded SVG keeps a comment naming its source and license.
