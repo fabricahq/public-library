@@ -655,6 +655,146 @@ body.chat-resizing { cursor: col-resize; user-select: none; }
 .cx-status li.warn span { color: var(--changed); }
 .cx-status.done { border-left-color: var(--new); }
 @media (max-width: 820px) { .app.chat-open { grid-template-columns: 1fr; } .chat { position: fixed; inset: var(--toolbar) 0 0 0; z-index: 30; border-left: 0; } .chat-resize { display: none; } .chat-btn span { display: none; } }
+
+/* Architecture tab: segmented sub-tabs separating Layers & Data Flows (full-height map) from Decisions. */
+.arch-doc { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
+.arch-top { flex: none; padding: 18px 28px 0; border-bottom: 1px solid var(--line); background: var(--canvas); }
+.arch-top-inner { max-width: 1360px; margin: 0 auto; display: grid; gap: 10px; }
+.arch-head { display: grid; gap: 4px; }
+.arch-head h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.015em; }
+.arch-head .sub { margin: 0; color: var(--muted); font-size: 13.5px; max-width: 820px; }
+.arch-tabs { display: flex; gap: 4px; align-items: center; }
+.arch-tab { border: 0; background: none; padding: 8px 12px 9px; margin-bottom: -1px; border-bottom: 2px solid transparent; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.arch-tab:hover { color: var(--ink); }
+.arch-tab[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+.arch-pane { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 28px 40px; }
+.arch-pane[data-arch-pane="map"] { display: flex; flex-direction: column; padding: 16px 28px 20px; overflow: hidden; }
+.arch-pane-inner { max-width: 1360px; width: 100%; margin: 0 auto; display: grid; gap: 18px; }
+.arch-pane[data-arch-pane="map"] .arch-pane-inner { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.arch-map-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; flex: none; }
+.arch-map-bar .hint { margin: 0; font-size: 12.5px; color: var(--muted); }
+.arch-tiers { display: grid; gap: 22px; }
+.arch-tier { display: grid; gap: 10px; }
+.arch-tier-head { padding-left: 10px; border-left: 3px solid var(--accent); }
+.arch-tier-head h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.arch-tier-head p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.arch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 12px; }
+.arch-grid .node { position: static; width: auto; }
+.arch-grid .node code { font-family: var(--mono); font-size: .88em; background: var(--hover); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+@media (max-width: 640px) { .arch-top { padding: 14px 14px 0; } .arch-pane, .arch-pane[data-arch-pane="map"] { padding: 12px 14px 28px; } }
+
+/* Interactive architecture map (modeled after Infinitary's map part), styled with the 5k shell tokens. */
+.mz { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; position: relative; font-size: 12.5px; display: flex; flex-direction: column; flex: 1; min-height: 360px; }
+.mz [hidden] { display: none !important; }
+.mz > svg { display: block; width: 100%; flex: 1; min-height: 300px; height: auto; outline: none; touch-action: none; cursor: grab; font-family: var(--mono); user-select: none; background: var(--canvas); }
+.mz > svg:active { cursor: grabbing; }
+.mz > svg:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.mz .n { cursor: pointer; }
+.mz .n > rect { pointer-events: all; }
+.mz .n rect { fill: var(--node); stroke: var(--line); stroke-width: 1.25; }
+.mz .n .lbl { fill: var(--ink); font-size: 12px; font-weight: 550; }
+.mz .sub, .mz .flabel { fill: var(--muted); font-size: 10.5px; }
+.mz .n.open rect { stroke: var(--connector); }
+.mz .n.k-ext rect { fill: var(--surface); stroke: var(--connector); stroke-dasharray: 4 3; }
+.mz .n.k-ext .lbl { fill: var(--muted); }
+.mz .n.k-mach rect { stroke: var(--muted); stroke-dasharray: 1 3; stroke-width: 1.6; stroke-linecap: round; }
+.mz .n.first rect { stroke: var(--ink); stroke-width: 1.8; }
+.mz .n.end rect { fill: none; }
+.mz .n.end rect.in { fill: var(--node); }
+.mz .chev { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.mz .frame { fill: none; stroke: var(--line); stroke-dasharray: 6 4; stroke-width: 1.1; }
+.mz .layer-band { fill: color-mix(in srgb, var(--surface) 60%, transparent); stroke: var(--line); stroke-dasharray: 5 4; stroke-width: 1.1; pointer-events: none; }
+.mz .layer-band.s0 { stroke: color-mix(in srgb, var(--new) 55%, var(--line)); fill: color-mix(in srgb, var(--new-bg) 35%, transparent); }
+.mz .layer-band.s2 { stroke: color-mix(in srgb, var(--changed) 50%, var(--line)); }
+.mz .layer-row { fill: transparent; stroke: var(--line); stroke-opacity: .55; stroke-width: .8; pointer-events: none; }
+.mz .layer-row.alt { fill: color-mix(in srgb, var(--surface) 45%, transparent); }
+.mz .layer-row.sel { fill: color-mix(in srgb, var(--accent-soft) 55%, transparent); stroke: var(--accent); stroke-opacity: .9; }
+.mz .layer-row-head { cursor: pointer; }
+.mz .layer-row-title { fill: var(--ink); font-family: var(--font); font-size: 11.5px; font-weight: 650; }
+.mz .layer-row-why { fill: var(--muted); font-family: var(--font); font-size: 10px; }
+.mz .layer-row-head:hover .layer-row-title, .mz .layer-row-head.sel .layer-row-title { fill: var(--accent); }
+.mz .layer-head { cursor: pointer; }
+.mz .layer-title { fill: var(--ink); font-family: var(--font); font-size: 12px; font-weight: 650; }
+.mz .layer-why { fill: var(--muted); font-family: var(--font); font-size: 10.5px; }
+.mz .layer-head:hover .layer-title { fill: var(--accent); }
+.mz .e { fill: none; stroke: var(--muted); stroke-opacity: .42; }
+.mz .e.back { stroke-dasharray: 4 4; }
+.mz .e.thin { display: none; }
+.mz .e.thin.lit { display: inline; }
+.mz .n rect.stack { fill: var(--surface); stroke: var(--line); }
+.mz .el rect { fill: var(--canvas); stroke: var(--line); stroke-width: .9; }
+.mz .el text { fill: var(--muted); font-size: 10px; }
+.mz .el { display: none; pointer-events: none; }
+.mz .el.show { display: inline; }
+.mz .dim { opacity: .18; }
+.mz .e.lit { stroke: var(--accent); stroke-opacity: 1; }
+.mz .el.lit rect { stroke: var(--accent); }
+.mz .el.lit text { fill: var(--ink); }
+.mz .n.sel rect { stroke: var(--accent); stroke-width: 2; }
+.mz .s0 { color: var(--new); }
+.mz .s1 { color: var(--removed); }
+.mz .s2 { color: var(--changed); }
+.mz .n.s0 > rect:not(.stack) { stroke: var(--new); fill: var(--new-bg); }
+.mz .n.s1 > rect { stroke: var(--removed); stroke-dasharray: 4 3; fill: none; }
+.mz .n.s1 .lbl { text-decoration: line-through; }
+.mz .n.s2 > rect:not(.stack) { stroke: var(--changed); fill: color-mix(in srgb, var(--changed-bg) 45%, var(--node)); }
+.mz .same { opacity: .42; }
+.mz .e.add { stroke: var(--new); stroke-opacity: .9; }
+.mz .e.rem { stroke: var(--removed); stroke-opacity: .9; stroke-dasharray: 4 3; }
+.mz .e.chg { stroke: var(--changed); stroke-opacity: .9; }
+.mz .el.s0 text { fill: var(--new); }
+.mz .el.s1 text { fill: var(--removed); }
+.mz .el.s2 text { fill: var(--changed); }
+.mz .mp.s0 rect { stroke: var(--new); }
+.mz .mp.s0 circle { fill: var(--new); }
+.mz .mp.s1 rect { stroke: var(--removed); stroke-dasharray: 4 3; }
+.mz .mp.s1 circle { fill: var(--removed); }
+.mz .mp.s1 text { text-decoration: line-through; }
+.mz .mp.s2 rect { stroke: var(--changed); }
+.mz .mp.s2 circle { fill: var(--changed); }
+.mz .tag rect { fill: var(--canvas); stroke: currentColor; stroke-width: 1; }
+.mz .tag text { fill: currentColor; font-size: 9.5px; font-weight: 600; }
+.mz .mp rect { fill: var(--canvas); stroke: var(--line); }
+.mz .mp circle { fill: var(--muted); }
+.mz .mp text { fill: var(--muted); font-size: 10px; }
+.mz .mp.go { cursor: pointer; }
+.mz .mp.go:hover rect { stroke: var(--accent); }
+.mz .mp.go:hover text { fill: var(--ink); }
+.mz .bar, .mz .st, .mz .step { display: flex; align-items: center; }
+.mz .bar { gap: 6px; padding: 7px 10px 4px; border-top: 1px solid var(--line); flex-wrap: nowrap; }
+.mz button { font: inherit; line-height: 1.45; color: var(--muted); background: var(--node); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; cursor: pointer; min-height: 0; }
+.mz button:hover { background: var(--hover); color: var(--ink); }
+.mz button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mz [aria-pressed="true"], .mz [aria-expanded="true"] { color: var(--ink); background: var(--accent-soft); border-color: var(--accent); }
+.mz button[aria-label] { inline-size: 26px; padding: 0; flex: none; font-size: 14px; line-height: 1.35; text-align: center; }
+.mz .crumbs { flex: 1; min-width: 0; direction: rtl; text-align: end; font: 11.5px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mz .crumbs > span { direction: ltr; unicode-bidi: isolate; }
+.mz .crumbs button { border: 0; background: none; padding: 0 3px; }
+.mz .crumbs [aria-current] { color: var(--ink); font-weight: 600; }
+.mz .cmp, .mz .mz-mode { display: flex; gap: 4px; min-width: 0; flex: none; }
+.mz .cmp button, .mz .chg button, .mz .live { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mz .cmp button { max-width: 15em; }
+.mz .mz-zoom { display: flex; gap: 2px; flex: none; }
+.mz .st { gap: 8px; padding: 4px 10px 8px; min-height: 30px; }
+.mz .live { flex: 1; color: var(--muted); font-size: 12.5px; }
+.mz .step { gap: 4px; flex: none; }
+.mz [data-pos] { font: 11px var(--mono); color: var(--muted); }
+.mz [data-pos] b { font-weight: 600; }
+.mz .more, .mz .bad { padding: 8px 12px 10px; border-top: 1px solid var(--line); background: var(--surface); }
+.mz .mcmp, .mz .chg p, .mz .chg > div { margin: 0 0 8px; }
+.mz .chg p { color: var(--ink); font-size: 12.5px; }
+.mz .chg > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mz .chg h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; }
+.mz .chg button { display: block; margin: 0 0 4px; font: 11px var(--mono); border-color: currentColor; max-width: 100%; color: inherit; }
+.mz .keys { color: var(--faint); margin: 0; font-size: 11.5px; }
+.mz .bad { color: var(--changed); }
+.mz .bad ul { margin: 4px 0 0; padding-left: 18px; }
+.mz.narrow .live { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mz.narrow .chg > div { grid-template-columns: 1fr; }
+.mz.full { position: fixed; inset: 12px; z-index: 9990; display: flex; flex-direction: column; box-shadow: 0 20px 60px #00000055; margin: 0; }
+.mz.full > svg { flex: 1; min-height: 0; height: auto; }
+.mz.full .more { max-height: 38vh; overflow: auto; }
+.mz-scrim { position: fixed; inset: 0; z-index: 9989; background: #00000070; }
 </style>
 
 <div class="app">
@@ -730,7 +870,7 @@ const SECTIONS = [
   { id: 'database', label: 'Database', count: () => (D.database?.tables || []).filter(t => t.status !== 'context').length },
   { id: 'backend', label: 'Backend', count: () => countItems(D.backend) },
   { id: 'frontend', label: 'Frontend', count: () => countItems(D.frontend) },
-  { id: 'architecture', label: 'Architecture', count: () => (D.architecture?.decisions || []).length },
+  { id: 'architecture', label: 'Architecture', count: () => { const a = D.architecture; if (!a) return 0; const dc = (a.decisions || []).length; if (dc) return dc; const top = a.map?.maps && (a.map.maps[''] || Object.values(a.map.maps)[0]); return (top?.parts || []).length; } },
   { id: 'principles', label: 'Design principles', count: () => (D.principles?.items || []).length },
   { id: 'verification', label: 'Verification', count: () => (D.verification?.runs || []).length },
   { id: 'deadCode', label: 'Dead code', count: () => deadFindings().length },
@@ -1163,7 +1303,8 @@ function hostBox() { const h = host(); return { w: h.clientWidth, h: h.clientHei
 function minW() { return Math.min(WIN_MIN_W, hostBox().w - 24); }
 function markSelected() {
   document.querySelectorAll('.node.selected').forEach(n => n.classList.remove('selected'));
-  wins.forEach((_, id) => world?.querySelector(`.node[data-id="${CSS.escape(id)}"]`)?.classList.add('selected'));
+  const scope = $('#main');
+  wins.forEach((_, id) => scope?.querySelector(`.node[data-id="${CSS.escape(id)}"]`)?.classList.add('selected'));
 }
 function focusWin(el) {
   el.style.zIndex = ++zTop;
@@ -1620,17 +1761,75 @@ const views = {
 
   architecture() {
     const a = D.architecture;
+    const decisions = a.decisions || [];
     /* Decisions group by significance when the snapshot rates it: what later work builds on comes first. */
-    const tiers = SIGNIFICANCE.map(t => ({ ...t, items: a.decisions.filter(d => d.significance === t.key) })).filter(g => g.items.length);
-    const unrated = a.decisions.filter(d => !SIGNIFICANCE.some(t => t.key === d.significance));
-    const groups = tiers.length ? [...tiers, ...(unrated.length ? [{ title: 'Unrated', items: unrated }] : [])] : [{ title: 'Decisions', items: a.decisions }];
-    columnBoard(a.summary, groups, d => ({
-      id: d.id, cls: d.significance ? 'sig-' + d.significance : '',
-      html: `<div class="node-head"><span class="node-num">${esc(d.id)}</span><span class="node-title">${esc(d.title)}</span></div><div class="node-sum">${esc(d.after)}</div>`,
-      onSelect: () => openWindow({ title: d.title, kind: [d.id, SIGNIFICANCE.find(t => t.key === d.significance)?.title].filter(Boolean).join(' · '), file: d.source, body: `${d.diagram ? `<div class="dg-pair">${dgPanel('Before', d.diagram.before, d.before)}${dgPanel('After', d.diagram.after, d.after)}</div><div class="facts">`
-          : `<div class="facts"><div class="fact"><b>Before</b>${md(d.before)}</div><div class="fact"><b>After</b>${md(d.after)}</div>`}
-        <div class="fact"><b>Why</b>${md(d.why)}</div><div class="fact"><b>Trade-off</b>${md(d.tradeoff)}</div></div>` }),
-    }), { perColumn: 4, width: 320, groupGap: 40 });
+    const tiers = SIGNIFICANCE.map(t => ({ ...t, items: decisions.filter(d => d.significance === t.key) })).filter(g => g.items.length);
+    const unrated = decisions.filter(d => !SIGNIFICANCE.some(t => t.key === d.significance));
+    const groups = tiers.length ? [...tiers, ...(unrated.length ? [{ title: 'Unrated', items: unrated }] : [])] : (decisions.length ? [{ title: 'Decisions', items: decisions }] : []);
+    const openDecision = d => openWindow({
+      title: d.title,
+      kind: [d.id, SIGNIFICANCE.find(t => t.key === d.significance)?.title].filter(Boolean).join(' · '),
+      file: d.source,
+      body: `${d.diagram ? `<div class="dg-pair">${dgPanel('Before', d.diagram.before, d.before)}${dgPanel('After', d.diagram.after, d.after)}</div><div class="facts">`
+        : `<div class="facts"><div class="fact"><b>Before</b>${md(d.before)}</div><div class="fact"><b>After</b>${md(d.after)}</div>`}
+        <div class="fact"><b>Why</b>${md(d.why)}</div><div class="fact"><b>Trade-off</b>${md(d.tradeoff)}</div></div>`,
+    });
+    if (!a.map) {
+      columnBoard(a.summary, groups, d => ({
+        id: d.id, cls: d.significance ? 'sig-' + d.significance : '',
+        html: `<div class="node-head"><span class="node-num">${esc(d.id)}</span><span class="node-title">${esc(d.title)}</span></div><div class="node-sum">${esc(d.after)}</div>`,
+        onSelect: () => openDecision(d),
+      }), { perColumn: 4, width: 320, groupGap: 40 });
+      return;
+    }
+    world = null; viewport = null;
+    decisions.forEach(d => { nodeHandlers[d.id] = () => openDecision(d); });
+    const cardHtml = d => `<div class="node${d.significance ? ' sig-' + esc(d.significance) : ''}" data-id="${esc(d.id)}" role="button" tabindex="0"><div class="node-head"><span class="node-num">${esc(d.id)}</span><span class="node-title">${esc(d.title)}</span></div><div class="node-sum">${md(d.after)}</div></div>`;
+    const decisionsPaneHtml = groups.length ? `<div class="arch-pane" data-arch-pane="decisions" role="tabpanel" hidden><div class="arch-pane-inner">
+      <div class="arch-tiers">${groups.map(g => `<div class="arch-tier"><div class="arch-tier-head"><h3>${esc(g.title)}</h3>${g.note ? `<p>${esc(g.note)}</p>` : ''}</div><div class="arch-grid">${g.items.map(cardHtml).join('')}</div></div>`).join('')}</div>
+    </div></div>` : '';
+    const tabsHtml = `<div class="arch-tabs" role="tablist" aria-label="Architecture views">
+      <button type="button" class="arch-tab" role="tab" data-arch-tab="map" aria-selected="true">Layers and data flows</button>
+      ${groups.length ? `<button type="button" class="arch-tab" role="tab" data-arch-tab="decisions" aria-selected="false">Decisions <span class="tab-n">${decisions.length}</span></button>` : ''}
+    </div>`;
+    $('#main').innerHTML = `<div class="arch-doc">
+      <div class="arch-top"><div class="arch-top-inner">
+        <div class="arch-head"><h1>Architecture</h1>${a.summary ? `<p class="sub">${md(a.summary)}</p>` : ''}</div>
+        ${tabsHtml}
+      </div></div>
+      <div class="arch-pane" data-arch-pane="map" role="tabpanel" id="archMapSection"><div class="arch-pane-inner">
+        <div class="arch-map-bar"><p class="hint">Click a box to trace its flows · Click a layer rail to highlight that layer across contexts · Click a context header to isolate it · Press F for full screen</p></div>
+        <div class="mz" id="archMap">
+          <svg role="application" aria-label="Architecture map: layers, parts, data flows and state machines"><defs>
+            <marker id="mza" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="var(--muted)"/></marker>
+            <marker id="mza-lit" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="var(--accent)"/></marker>
+            <marker id="mza-add" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="var(--new)"/></marker>
+            <marker id="mza-chg" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="var(--changed)"/></marker>
+            <marker id="mza-rem" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="var(--removed)"/></marker>
+          </defs></svg>
+          <div class="bar"><button type="button" data-up aria-label="Up" title="Up a level (Backspace)">‹</button><span class="crumbs" data-crumbs></span><span class="mz-mode" data-modebox hidden></span><span class="cmp" data-cmps hidden></span><span class="mz-zoom"><button type="button" data-zo aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" data-fit title="Fit (0)">Fit</button><button type="button" data-zi aria-label="Zoom in" title="Zoom in (+)">+</button></span><button type="button" data-fs aria-label="Full screen" title="Full screen (F)">⤢</button><button type="button" data-more aria-label="More" aria-expanded="false">⋯</button></div>
+          <div class="st"><span class="live" data-live role="status"></span><button type="button" data-open hidden title="Go in (Enter)">Open</button><span class="step" data-step hidden><span data-pos></span><button type="button" data-prev aria-label="Previous change" title="Previous change ([)">‹</button><button type="button" data-next aria-label="Next change" title="Next change (])">›</button></span></div>
+          <div class="more" data-morebox hidden><div class="mcmp" data-mcmp></div><div class="chg" data-chg hidden></div><p class="keys" data-keys></p></div>
+          <div class="bad" data-bad hidden></div>
+        </div>
+      </div></div>
+      ${decisionsPaneHtml}
+    </div>`;
+    const doc = $('.arch-doc');
+    const switchArchTab = tab => {
+      doc.querySelectorAll('[data-arch-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.archTab === tab)));
+      doc.querySelectorAll('[data-arch-pane]').forEach(p => { p.hidden = p.dataset.archPane !== tab; });
+      if (tab === 'map') requestAnimationFrame(() => $('#archMap [data-fit]')?.click());
+    };
+    doc._switchTab = switchArchTab;
+    doc.addEventListener('click', e => {
+      const tb = e.target.closest('[data-arch-tab]');
+      if (tb) { switchArchTab(tb.dataset.archTab); return; }
+      const n = e.target.closest('.arch-grid .node');
+      if (n) selectNode(n.dataset.id);
+    });
+    doc.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.arch-grid .node')) { e.preventDefault(); selectNode(e.target.dataset.id); } });
+    mountArchMap($('#archMap'), a.map);
   },
 
   skeptic() {
@@ -2124,6 +2323,1380 @@ function dgItem(x) {
 function dgPanel(title, flow, caption) {
   return `<figure class="dg"><figcaption>${esc(title)}</figcaption><div class="dg-flow">${(flow || []).map(r => `<div class="dg-row">${r.map(dgItem).join('')}</div>`).join('')}</div>${caption ? `<p class="dg-cap">${md(caption)}</p>` : ''}</figure>`;
 }
+
+/* Interactive architecture map: layers, parts, outside systems, data-flow links, state machines, and PR diff
+   comparison. Modeled after Infinitary's advanced-architecture map part, with an expanded Layers view so a PR
+   reviewer sees every layer and cross-layer data flow at once, plus drill-down and full-screen inspection. */
+function mountArchMap(root, mapData) {
+  if (!root || !mapData) return;
+  const q = s => root.querySelector(s);
+  const svg = q('svg');
+  svg.tabIndex = 0;
+  const liveEl = q('[data-live]'), crumbEl = q('[data-crumbs]'), chgEl = q('[data-chg]'), badEl = q('[data-bad]');
+  const moreEl = q('[data-morebox]'), moreBtn = q('[data-more]'), stepEl = q('[data-step]'), posEl = q('[data-pos]');
+  const openBtn = q('[data-open]'), fsBtn = q('[data-fs]'), modeBox = q('[data-modebox]'), cmpEl = q('[data-cmps]');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const NS = 'http://www.w3.org/2000/svg';
+  const fmt = x => Number(x || 0).toLocaleString('en-US');
+  const DID = ['added', 'removed', 'changed'];
+  const bad = [];
+  const problem = t => bad.push(t);
+  const maps = mapData.maps || {};
+  const counts = mapData.counts || {};
+  const CMP = Array.isArray(mapData.compare) ? mapData.compare : [];
+  let full = false, scrim = null;
+  let layersMode = true; // default: show all layers expanded with their parts and cross-layer data flows
+
+  // ---- model
+  const parts = [], machs = [], byPath = {}, machByName = {};
+  const inside = (path, folder) => !folder || path === folder || path.startsWith(`${folder}/`);
+  function readFile(L, file, gone) {
+    const names = {}, groups = {}, layers = {};
+    for (const g of L.groups) groups[g.name] = g;
+    for (const y of L.layers || []) layers[y.name] = y;
+    const name = (x, kind) => {
+      if (!x || typeof x.name !== 'string' || !x.name) return problem(`A ${kind} in ${L.where} has no name.`);
+      if (names[x.name] && !gone) problem(`${L.where} names ${x.name} twice.`);
+      return x.name;
+    };
+    const ps = [];
+    for (const p of file.parts || []) {
+      if (!name(p, 'part')) continue;
+      if (typeof p.path !== 'string' || !inside(p.path, L.folder) || p.path === L.folder)
+        problem(`${p.name} in ${L.where} needs a folder inside ${L.folder || 'the project'}.`);
+      const P = { kind: 'part', name: p.name, about: p.about || '', path: p.path || '', lvl: L, g: null, lyr: null, sub: null, mach: [], gone };
+      if (p.group) {
+        P.g = groups[p.group] || null;
+        if (!P.g && !gone) problem(`${p.name} in ${L.where} names a group, ${p.group}, the file does not list.`);
+      }
+      if (p.layer) {
+        P.lyr = layers[p.layer] || null;
+        if (!P.lyr && !gone) problem(`${p.name} in ${L.where} names a layer, ${p.layer}, the file does not list.`);
+      }
+      names[P.name] = P; ps.push(P);
+    }
+    const os = [];
+    for (const o of file.outside || []) {
+      if (!name(o, 'outside box')) continue;
+      const O = { kind: 'out', name: o.name, about: o.about || '', path: o.path || '', lvl: L };
+      names[O.name] = O; os.push(O);
+    }
+    const ls = [];
+    for (const l of file.links || []) {
+      const a = names[l.from], b = names[l.to];
+      if (!a || !b) {
+        if (!gone) problem(`A link in ${L.where} names ${a ? l.to : l.from}, which is not a part or outside box there.`);
+        continue;
+      }
+      ls.push({ a, b, why: l.why || '' });
+    }
+    return { names, ps, os, ls };
+  }
+  function readMachine(m, L, names, gone) {
+    const states = Array.isArray(m.states) ? m.states : [];
+    const M = { kind: 'mach', name: m.name, about: m.about || '', states, opens: m.opens || {}, lvl: L, holder: names[m.in], tr: [] };
+    if (!gone && (!M.holder || M.holder.kind !== 'part'))
+      problem(`The machine ${m.name} in ${L.where} needs "in" to name one of its parts.`);
+    for (const v of m.moves || []) {
+      if (!states.includes(v.from) || !states.includes(v.to)) {
+        if (!gone) problem(`A move of ${m.name} goes from ${v.from} to ${v.to}, and both must be its states.`);
+        continue;
+      }
+      if (v.by && !names[v.by] && !gone)
+        problem(`A move of ${m.name} names ${v.by} as its maker, which is not a part or outside box in ${L.where}.`);
+      M.tr.push([v.from, v.to, v.why || '', v.by || '']);
+    }
+    return M;
+  }
+  function level(folder, file, part, seen) {
+    const L = {
+      kind: 'lvl', folder, file, part, name: part ? part.name : file.name || 'Map',
+      about: file.about || part?.about || '', place: file.place || null,
+      where: folder ? `${folder}/.architecture.json` : '.architecture.json',
+    };
+    L.groups = (file.groups || []).filter(g => g && g.name).map(g => ({ kind: 'grp', name: g.name, why: g.why || '', lvl: L }));
+    L.layers = (file.layers || []).filter(y => y && y.name).map((y, idx) => ({ kind: 'lyr', name: y.name, why: y.why || '', idx, lvl: L }));
+    const { names, ps, os, ls } = readFile(L, file, false);
+    const cells = {};
+    for (const [bx, cell] of Object.entries(L.place || {})) {
+      if (cells[cell]) problem(`${L.where} places ${bx} and ${cells[cell]} in one spot.`);
+      cells[cell] = bx;
+    }
+    Object.assign(L, { names, parts: ps, outs: os, links: ls, machs: [] });
+    for (const m of file.machines || []) {
+      if (!m || !m.name) continue;
+      const M = readMachine(m, L, names, false);
+      if (machByName[M.name]) problem(`Two machines are named ${M.name}.`);
+      machByName[M.name] = M; L.machs.push(M); machs.push(M);
+      if (M.holder && M.holder.kind === 'part') M.holder.mach.push(M);
+    }
+    for (const P of ps) {
+      parts.push(P); byPath[P.path] = P;
+      if (maps[P.path] && !seen.has(P.path)) P.sub = level(P.path, maps[P.path], P, new Set([...seen, P.path]));
+    }
+    return L;
+  }
+  const rootKey = '' in maps ? '' : Object.keys(maps).sort((a, b) => a.length - b.length)[0];
+  if (rootKey === undefined) problem('No map files were given.');
+  const top = level(rootKey || '', maps[rootKey] || { name: 'Architecture', parts: [] }, null, new Set([rootKey]));
+  for (const k of Object.keys(maps))
+    if (k !== rootKey && !byPath[k]) problem(`The map file in ${k} is not a part's folder on the map above it.`);
+  for (const M of machs)
+    for (const s of Object.values(M.opens))
+      if (!machByName[s]) problem(`${M.name} opens ${s}, which is not a machine on the map.`);
+
+  const kidsOf = P => P.sub ? P.sub.parts : [];
+  function sizePart(P) {
+    const c = counts[P.path];
+    const ks = kidsOf(P).map(sizePart).filter(Boolean);
+    P.files = c ? c.files : ks.length ? ks.reduce((s, k) => s + k.files, 0) : undefined;
+    P.lines = c ? c.lines : ks.length ? ks.reduce((s, k) => s + k.lines, 0) : undefined;
+    return P.files === undefined ? null : P;
+  }
+  for (const P of top.parts) sizePart(P);
+  const totalCounts = ps => {
+    const known = ps.filter(P => P.files !== undefined);
+    return known.length ? { files: known.reduce((s, P) => s + P.files, 0), lines: known.reduce((s, P) => s + (P.lines || 0), 0) } : null;
+  };
+  let cmp = -1;
+  const machsOf = P => (cmp < 0 || !P.gm) ? P.mach : [...P.mach, ...P.gm];
+  const allMachs = P => [...machsOf(P), ...kidsOf(P).flatMap(allMachs)];
+  const partsOf = L => [...L.parts, ...(cmp < 0 ? [] : L.gp)];
+  const linksOf = L => [...L.links, ...(cmp < 0 ? [] : L.gl)];
+  const kidsOfGroup = G => partsOf(G.lvl).filter(P => P.g === G);
+  const deepest = path => {
+    let best = null;
+    for (const P of parts)
+      if ((path === P.path || path.startsWith(`${P.path}/`)) && (!best || P.path.length > best.path.length)) best = P;
+    return best;
+  };
+  const upParts = P => P.lvl.part ? [P, ...upParts(P.lvl.part)] : [P];
+  const named = (L, nm) => L.names[nm] || (L.gp || []).find(P => P.name === nm) || (L.go || []).find(O => O.name === nm);
+
+  function compare(i) {
+    cmp = i;
+    const C = CMP[i] || {};
+    const levels = [];
+    const walk = L => { levels.push(L); for (const P of L.parts) if (P.sub) walk(P.sub); };
+    walk(top);
+    for (const P of parts) Object.assign(P, { st: '', ch: [0, 0, 0], fl: [], gm: [] });
+    for (const L of levels) {
+      Object.assign(L, { gp: [], go: [], gl: [], gm: [], wk: undefined });
+      for (const O of L.outs) O.st = '';
+      for (const l of L.links) { delete l.st; delete l.old; }
+    }
+    if (i < 0) {
+      for (const M of machs) Object.assign(M, { st: '', known: false, sst: {}, tst: [], goneSt: [], goneTr: [], o: s => s });
+      return;
+    }
+    const was = C.was || {};
+    const untraced = new Set(C.untraced || []);
+    for (const L of levels) {
+      const wk = L.folder in was ? was[L.folder] : L.file;
+      L.wk = wk;
+      if (!wk) continue;
+      const old = readFile(L, wk, true);
+      for (const P of old.ps)
+        if (!L.names[P.name] || L.names[P.name].kind !== 'part') {
+          Object.assign(P, { st: '-', ch: [0, 0, 0], fl: [], gm: [] });
+          if (P.g) P.g = L.groups.find(g => g.name === P.g.name) || null;
+          if (P.lyr) P.lyr = (L.layers || []).find(y => y.name === P.lyr.name) || null;
+          L.gp.push(P);
+        }
+      for (const P of L.parts) if (!old.names[P.name]) P.st = '+';
+      for (const O of old.os)
+        if (!L.names[O.name] || L.names[O.name].kind !== 'out') L.go.push(Object.assign(O, { st: '-', gone: true }));
+      for (const O of L.outs) if (!old.names[O.name]) O.st = '+';
+      const find = x => named(L, x.name);
+      for (const l of L.links) {
+        const o = old.ls.find(k => k.a.name === l.a.name && k.b.name === l.b.name);
+        l.st = !o ? '+' : o.why !== l.why ? '~' : '=';
+        l.old = o && o.why;
+      }
+      for (const k of old.ls) {
+        if (L.links.some(l => l.a.name === k.a.name && l.b.name === k.b.name)) continue;
+        const a = find(k.a), b = find(k.b);
+        if (a && b) L.gl.push({ a, b, why: k.why, st: '-' });
+      }
+      for (const om of wk.machines || []) {
+        if (!om || !om.name || untraced.has(om.name) || L.machs.some(M => M.name === om.name)) continue;
+        const G = readMachine(om, L, old.names, true);
+        const H = G.holder && find(G.holder);
+        if (!H || H.kind !== 'part') continue;
+        Object.assign(G, {
+          holder: H, gone: true, st: '-', known: true, opens: {},
+          sst: Object.fromEntries(G.states.map(x => [x, '-'])),
+          tst: G.tr.map(() => ['-']), goneSt: [], goneTr: [], o: x => x,
+          cs: [[0, G.states.length, 0], [0, G.tr.length, 0]],
+        });
+        G.ch = [0, G.states.length + G.tr.length, 0];
+        H.gm.push(G); L.gm.push(G);
+      }
+    }
+    for (const [path, st, add, del] of C.files || []) {
+      let P = deepest(path);
+      for (const G of levels.flatMap(L => L.gp))
+        if ((path === G.path || path.startsWith(`${G.path}/`)) && (!P || G.path.length > P.path.length)) P = G;
+      if (!P || !'+-~'.includes(st)) continue;
+      P.fl.push({ kind: 'file', name: path.slice(P.path.length + 1) || path, st, add: add || 0, del: del || 0 });
+      for (const Q of P.gone ? [P, ...(P.lvl.part ? upParts(P.lvl.part) : [])] : upParts(P)) Q.ch['+-~'.indexOf(st)]++;
+    }
+    for (const P of parts)
+      if (!P.st && P.ch.some(Boolean)) P.st = P.files && P.ch[0] === P.files ? '+' : '~';
+    for (const M of machs) {
+      const wk = M.lvl.wk;
+      const known = !!wk && !untraced.has(M.name);
+      Object.assign(M, { st: '', known, sst: {}, tst: M.tr.map(() => ['']), goneSt: [], goneTr: [], o: s => s });
+      if (!known) continue;
+      const om = (wk.machines || []).find(m => m && m.name === M.name);
+      const w = om ? readMachine(om, M.lvl, readFile(M.lvl, wk, true).names, true) : { states: [], tr: [] };
+      const renames = (C.names || {})[M.name] || {};
+      M.o = s => renames[s] || s;
+      const o = M.o;
+      for (const x of M.states) M.sst[x] = !w.states.includes(o(x)) ? '+' : o(x) !== x ? '~' : '';
+      M.goneSt = w.states.filter(x => !M.states.some(y => o(y) === x));
+      M.tst = M.tr.map(([a, b, why]) => {
+        const old = w.tr.find(t => t[0] === o(a) && t[1] === o(b));
+        return !old ? ['+'] : old[2] !== why ? ['~', old[2]] : [''];
+      });
+      M.goneTr = w.tr.filter(t => !M.tr.some(([a, b]) => o(a) === t[0] && o(b) === t[1]));
+      const cnt = (xs, gone) => [0, gone, 0].map((g, j) => g + xs.filter(x => x === '+-~'[j]).length);
+      M.cs = [cnt(Object.values(M.sst), M.goneSt.length), cnt(M.tst.map(t => t[0]), M.goneTr.length)];
+      M.ch = [0, 1, 2].map(j => M.cs[0][j] + M.cs[1][j]);
+      if (!om) M.st = '+'; else if (M.ch.some(Boolean)) M.st = '~';
+    }
+  }
+  compare(-1);
+
+  const groupSt = G => {
+    const ks = kidsOfGroup(G);
+    if (cmp < 0 || !ks.length) return '';
+    if (ks.every(P => P.st === '+')) return '+';
+    if (ks.every(P => P.st === '-')) return '-';
+    return ks.some(P => P.st) ? '~' : '';
+  };
+  const groupCh = G => kidsOfGroup(G).reduce((c, P) => c.map((x, j) => x + P.ch[j]), [0, 0, 0]);
+  const changeWords = c => (c || []).map((x, i) => x && `${fmt(x)} ${DID[i]}`).filter(Boolean).join(' · ');
+  const subOf = (n, plain) => {
+    if (cmp < 0 || !n.st) return plain;
+    if (n.kind === 'file') return n.st === '~' ? `+${fmt(n.add)} −${fmt(n.del)} lines` : `${fmt(n.st === '+' ? n.add : n.del)} lines`;
+    if (n.kind === 'mach') return n.st === '~' ? changeWords(n.ch) : plain;
+    return changeWords(n.ch) || plain;
+  };
+  const box = (ref, key, label, sub, kind, x) => Object.assign({ ref, key, label, sub, kind, pull: 0 }, x);
+  const filesWords = n => n && n.files !== undefined ? `${fmt(n.files)} file${n.files === 1 ? '' : 's'}` : '';
+  const addEdge = (E, a, b, n, why, st, old) => {
+    const k = `${a.key}>${b.key}`;
+    let e = E.get(k);
+    if (!e) { e = { a, b, n: 0, w: 0, why, old, c: [0, 0, 0, 0], unk: false }; E.set(k, e); }
+    e.n += n; e.w += st === '-' ? 0 : n;
+    if (st) e.c['+-~='.indexOf(st)]++;
+    else if (n && cmp >= 0) e.unk = true;
+  };
+  const moves = (E, a, b, m, ix, label) => {
+    addEdge(E, a, b, 0, label ? `moves ${m.name}` : null);
+    const e = E.get(`${a.key}>${b.key}`);
+    if (label && !e.n) e.label = `moves ${m.name}`;
+    e.mv = e.mv || []; e.mv.push([m, ix]);
+  };
+  const linkSt = e => {
+    if (cmp < 0 || e.unk || !e.n) return '';
+    const [a, r, m] = e.c;
+    return a && !r && !m && !e.c[3] ? '+' : r && !a && !m && !e.c[3] ? '-' : (a || r || m) ? '~' : '=';
+  };
+  const partBox = P => box(P, P.name, P.name, subOf(P, filesWords(P)), 'part', { mach: allMachs(P) });
+  const groupBox = G => {
+    const ks = kidsOfGroup(G);
+    return box(G, `g:${G.name}`, G.name, subOf({ st: groupSt(G), ch: groupCh(G) }, ks.length === 1 ? '1 part' : `${ks.length} parts`), 'grp', { mach: ks.flatMap(allMachs) });
+  };
+
+  function viewOf(ref) {
+    const N = new Map(), E = new Map();
+    const put = b => N.has(b.key) ? N.get(b.key) : (N.set(b.key, b), b);
+    let frame = null, expandedLayers = false, matrix = false;
+    if (ref.kind === 'lvl' || ref.kind === 'grp') {
+      const L = ref.kind === 'lvl' ? ref : ref.lvl;
+      const hasGroups = ref.kind === 'lvl' && L.groups.length > 0;
+      const hasLayers = (L.layers || []).length > 0;
+      const grouped = hasGroups && !layersMode;
+      matrix = hasLayers && ((ref.kind === 'lvl' && layersMode) || ref.kind === 'grp');
+      expandedLayers = hasGroups && layersMode && !matrix;
+      const mine = x => x.kind === 'part' && (ref.kind === 'lvl' || x.g === ref);
+      if (ref.kind === 'lvl' && L.part)
+        for (const M of machsOf(L.part)) put(box(M, `#${M.name}`, M.name, subOf(M, `${M.states.length} states`), 'mach'));
+      if (grouped) {
+        for (const G of L.groups) if (kidsOfGroup(G).length) put(groupBox(G));
+        for (const P of partsOf(L)) if (!P.g) put(partBox(P));
+      } else {
+        for (const P of partsOf(L)) if (mine(P)) put(partBox(P));
+      }
+      const shortAbout = s => { if (!s) return 'outside'; const cut = s.split(/[.:;—]/)[0].trim(); return cut.length > 26 ? cut.slice(0, 25).trim() + '…' : cut; };
+      const end = x => {
+        if (x.kind === 'out') return put(box(x, `o:${x.name}`, x.name, shortAbout(x.about), 'ext'));
+        if (mine(x)) return N.get(grouped && x.g ? `g:${x.g.name}` : x.name);
+        if (x.g) return put(box(x.g, `@g:${x.g.name}`, x.g.name, hasLayers ? 'another context' : 'another layer', 'ext'));
+        return put(box(x, `@${x.name}`, x.name, hasLayers ? 'outside this context' : 'outside this layer', 'ext'));
+      };
+      for (const l of linksOf(L)) {
+        if (!mine(l.a) && !mine(l.b)) continue;
+        const A = end(l.a), B = end(l.b);
+        if (A && B && A !== B) addEdge(E, A, B, 1, l.why, l.st, l.old);
+      }
+      for (const M of L.machs) {
+        if (!M.holder || !mine(M.holder)) continue;
+        const by = {};
+        for (const [i, t] of M.tr.entries()) { if (!t[3]) continue; (by[t[3]] = by[t[3]] || []).push(i); }
+        for (const [who, ix] of Object.entries(by)) {
+          const x = L.names[who]; if (!x) continue;
+          const A = end(x), B = end(M.holder);
+          if (A && B && A !== B) moves(E, A, B, M, ix, true);
+        }
+      }
+    } else if (ref.kind === 'part') {
+      frame = { label: ref.path };
+      for (const M of machsOf(ref)) put(box(M, `#${M.name}`, M.name, subOf(M, `${M.states.length} states`), 'mach'));
+      if (cmp >= 0) {
+        const ord = { '+': 0, '~': 1, '-': 2 };
+        for (const f of [...ref.fl].sort((a, b) => ord[a.st] - ord[b.st] || (b.add + b.del) - (a.add + a.del)))
+          put(box(f, `f:${f.name}`, f.name, subOf(f, ''), 'file', { inFrame: true }));
+        const sameCnt = ref.files === undefined ? 0 : ref.files - ref.fl.filter(f => f.st !== '-').length;
+        if (sameCnt > 0) put(box(null, '=', sameCnt === 1 ? '1 unchanged file' : `${fmt(sameCnt)} unchanged files`, '', 'file', { inFrame: true, same: true }));
+      }
+      const ins = new Map(), outs = new Map();
+      for (const l of linksOf(ref.lvl)) {
+        const st = cmp < 0 || l.st === undefined || l.st === '=' ? '' : l.st;
+        const side = (x, s, M) => M.has(x.name) || M.set(x.name, [put(box(x, `${s}${x.name}`, x.name, s === '<' ? 'uses this part' : 'used by this part', 'ext', { side: s })), st, cmp >= 0 && l.st === '=']);
+        if (l.b === ref && l.a !== ref) side(l.a, '<', ins);
+        if (l.a === ref && l.b !== ref) side(l.b, '>', outs);
+      }
+      Object.assign(frame, { ins: [...ins.values()], outs: [...outs.values()], more: [0, 0] });
+    } else if (ref.kind === 'mach') {
+      const terminal = new Set(ref.states.filter(s => !ref.tr.some(t => t[0] === s)));
+      ref.states.forEach((s, i) => {
+        const sub = machByName[ref.opens[s]], st = ref.sst[s];
+        put(box(sub || null, s, s, st === '~' ? `was ${ref.o(s)}` : sub ? `opens ${sub.name}` : i === 0 ? 'first state' : terminal.has(s) ? 'final state' : '', 'state', { first: i === 0, end: terminal.has(s), openable: !!sub, st }));
+      });
+      for (const s of ref.goneSt) put(box(null, `-${s}`, s, '', 'state', { st: '-' }));
+      ref.tr.forEach(([a, b, why], k) => {
+        const [st, old] = ref.tst[k] || [];
+        if (N.has(a) && N.has(b)) addEdge(E, N.get(a), N.get(b), 0, st === '~' ? `${why} · was ${old}` : why, cmp < 0 || !ref.known ? null : st || '=');
+      });
+      const at = x => N.get(ref.states.find(y => ref.o(y) === x)) || N.get(`-${x}`);
+      for (const [a, b, why] of ref.goneTr) if (at(a) && at(b)) addEdge(E, at(a), at(b), 0, why, '-');
+      const by = {};
+      for (const [i, t] of ref.tr.entries()) { if (!t[3]) continue; (by[t[3]] = by[t[3]] || []).push(i); }
+      for (const [who, ix] of Object.entries(by)) {
+        const x = named(ref.lvl, who); if (!x) continue;
+        const b = put(box(x, `@by:${who}`, who, 'makes moves', 'ext'));
+        for (const i of ix) moves(E, b, N.get(ref.tr[i][1]), ref, [i]);
+      }
+    }
+    const edges = [...E.values()];
+    for (const e of edges) {
+      e.st = ref.kind === 'mach' ? (cmp < 0 || !ref.known || e.mv ? '' : e.c[1] ? '-' : e.c[0] ? '+' : e.c[2] ? '~' : '') : e.mv ? '' : linkSt(e);
+      if (e.st === '=') e.st = '';
+      e.same = cmp >= 0 && !e.st && !e.unk && !e.mv && (ref.kind !== 'mach' || ref.known);
+      if (!e.label) {
+        const raw = e.n > 1
+          ? e.st === '~' ? `${e.c[0] ? `+${fmt(e.c[0])} ` : ''}${e.c[1] ? `−${fmt(e.c[1])} ` : ''}${e.c[2] ? `~${fmt(e.c[2])} ` : ''}flows` : `${fmt(e.n)} flows`
+          : e.why || '';
+        e.fullLabel = e.n === 1 && e.st === '~' && e.old !== undefined && e.old !== e.why ? `${e.why} · was ${e.old}` : raw;
+        e.label = raw.length > 34 ? raw.slice(0, 33).trim() + '…' : raw;
+      }
+    }
+    for (const e of edges) if (e.a !== e.b) e.b.pull += e.w || 1;
+    return { ref, nodes: [...N.values()], edges, frame, expandedLayers, matrix, bands: [], layerRows: [] };
+  }
+
+  // ---- layout
+  const CH = 7.2;
+  const pillW = t => t.length * 6.2 + 26;
+  const mkSvg = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const mk = (tag, text, parent) => { const x = document.createElement(tag); if (text) x.textContent = text; parent.append(x); return x; };
+  const scene = mkSvg('g', { class: 'scene' }, svg);
+  let V = null, stack = [], sel = null, selLayer = null, items = [], at = -1, hot = null;
+  const mcam = { x: 0, y: 0, k: 1 };
+  const W = () => svg.clientWidth || 760;
+  const H = () => svg.clientHeight || 480;
+  const applyCam = () => svg.setAttribute('viewBox', `${mcam.x} ${mcam.y} ${W() / mcam.k} ${H() / mcam.k}`);
+
+  function sizeBoxes(V) {
+    const maxP = Math.max(1, ...V.nodes.map(n => n.pull));
+    for (const n of V.nodes) {
+      const g = Math.sqrt(n.pull / maxP);
+      const chars = Math.max(n.label.length * 1.08, (n.sub || '').length * 0.86);
+      const ms = n.mach || [];
+      const mc = cmp < 0 ? 0 : ms.filter(m => m.st).length;
+      n.mp = ms.length > 3 ? [`${ms.length} state machines${mc ? `, ${mc} changed` : ''}`] : ms.map(m => m.name);
+      n.mc = n.mp.length === ms.length ? ms.map(m => (cmp >= 0 && m.st) || '') : [mc > 0 ? '~' : ''];
+      n.mm = n.mp.length === ms.length ? ms : null;
+      const pw = Math.max(0, ...n.mp.map(pillW));
+      n.w = Math.round(Math.min(230, Math.max(108 + 44 * g, chars * CH + 28, pw + 18)));
+      n.hb = Math.round(44 + 12 * g + (n.sub ? 8 : 0));
+      n.h = n.hb + (n.mp.length ? n.mp.length * 19 + 6 : 0);
+    }
+  }
+  function layered(nodes, edges, sides = 0) {
+    const idx = new Map(nodes.map((n, i) => [n, i]));
+    const out = nodes.map(() => []), inn = nodes.map(() => []);
+    for (const e of edges) { if (e.a === e.b) continue; out[idx.get(e.a)].push(e); inn[idx.get(e.b)].push(e); }
+    const left = new Set(nodes.keys()), s1 = [], s2 = [];
+    nodes.forEach((n, i) => { if (n.first) { s1.push(i); left.delete(i); } });
+    const deg = (i, L) => L[i].reduce((s, e) => s + (left.has(idx.get(L === out ? e.b : e.a)) ? 1 + Math.log1p(e.w) : 0), 0);
+    while (left.size) {
+      let moved = true;
+      while (moved) {
+        moved = false;
+        for (const i of [...left]) {
+          if (!deg(i, out)) { s2.unshift(i); left.delete(i); moved = true; }
+          else if (!deg(i, inn)) { s1.push(i); left.delete(i); moved = true; }
+        }
+      }
+      if (!left.size) break;
+      let best = -1, bv = -Infinity;
+      for (const i of left) {
+        const v = deg(i, out) - deg(i, inn) - nodes[i].pull * 1e-6;
+        if (v > bv) { bv = v; best = i; }
+      }
+      s1.push(best); left.delete(best);
+    }
+    const order = new Map([...s1, ...s2].map((i, k) => [i, k]));
+    const col = nodes.map(() => 0);
+    for (const i of [...s1, ...s2])
+      for (const e of out[i]) {
+        const j = idx.get(e.b);
+        e.back = order.get(j) < order.get(i);
+        if (!e.back) col[j] = Math.max(col[j], col[i] + 1);
+      }
+    for (let i = 0; i < nodes.length; i++) {
+      const ts = out[i].filter(e => !e.back).map(e => col[idx.get(e.b)] - 1);
+      if (ts.length && !inn[i].some(e => !e.back)) col[i] = Math.min(...ts);
+    }
+    const CAP = Math.max(2, Math.min(6, Math.round(Math.sqrt(nodes.length * 1.6))) - sides);
+    if (nodes.length && Math.max(...col) + 1 > CAP) {
+      const ord = nodes.map((n, i) => i).sort((i, j) => col[i] - col[j] || order.get(i) - order.get(j));
+      ord.forEach((i, r) => { col[i] = Math.floor((r * CAP) / nodes.length); });
+    }
+    const cols = [];
+    for (const [i, n] of nodes.entries()) { (cols[col[i]] = cols[col[i]] || []).push(n); }
+    const flat = [];
+    for (const c of cols.filter(Boolean)) {
+      if (c.length > 9) { const half = Math.ceil(c.length / 2); flat.push(c.slice(0, half), c.slice(half)); }
+      else flat.push(c);
+    }
+    flat.forEach((c, k) => { for (const n of c) n.c = k; });
+    const nb = n => edges.filter(e => (e.a === n || e.b === n) && e.a !== e.b).map(e => e.a === n ? e.b : e.a);
+    const vgap = cmp < 0 ? 22 : 28;
+    for (let pass = 0; pass < 8; pass++)
+      for (const c of pass % 2 ? [...flat].reverse() : flat) {
+        for (const n of c) {
+          const ys = nb(n).filter(m => m.c !== n.c && m.y !== undefined);
+          n.bary = ys.length ? ys.reduce((s, m) => s + m.y, 0) / ys.length : (n.y ?? 0);
+        }
+        c.sort((a, b) => a.bary - b.bary || b.pull - a.pull);
+        let y = 0;
+        for (const n of c) { n.y = y + n.h / 2; y += n.h + vgap; }
+        for (const n of c) n.y -= y / 2;
+      }
+    let x = 0;
+    flat.forEach((c, k) => {
+      const w = Math.max(...c.map(n => n.w));
+      for (const n of c) n.x = x + w / 2;
+      const cross = edges.filter(e => !e.back && e.a.c === k && e.b.c === k + 1 && e.label).map(e => e.label.length * 5.8 + 10);
+      x += w + Math.min(200, Math.max(72, 34 + Math.max(0, ...cross)));
+    });
+  }
+  function placeCells(nodes, edges, cells) {
+    const cw = [], rh = []; let spare = 0;
+    const ok = c => Array.isArray(c) && Number.isInteger(c[0]) && Number.isInteger(c[1]) && c[0] >= 0 && c[1] >= 0;
+    const rows = Math.max(0, ...Object.values(cells).filter(ok).map(c => c[1] + 1));
+    const taken = new Set();
+    for (const n of nodes) {
+      const want = cells[n.label], free = ok(want) && !taken.has(`${want}`);
+      const [c, r] = free ? want : [0, rows + spare++];
+      taken.add(`${[c, r]}`); n.c = c; n.r = r;
+      cw[c] = Math.max(cw[c] || 0, n.w); rh[r] = Math.max(rh[r] || 0, n.h);
+    }
+    const cx = [], ry = []; let x = 0;
+    for (let i = 0; i < cw.length; i++) {
+      cx[i] = x + (cw[i] || 0) / 2;
+      const lw = edges.filter(e => e.label && e.a.c === i && e.b.c === i + 1 && e.a.r === e.b.r).map(e => e.label.length * 6 + 10);
+      x += (cw[i] || 0) + Math.max(68, 38 + Math.max(0, ...lw));
+    }
+    let y = 0;
+    for (let i = 0; i < rh.length; i++) { ry[i] = y + (rh[i] || 0) / 2; y += (rh[i] || 0) + (rh[i] ? 44 : 0); }
+    for (const n of nodes) { n.x = cx[n.c]; n.y = ry[n.r]; }
+    const mine = new Set(nodes);
+    for (const e of edges) {
+      if (!mine.has(e.a) || !mine.has(e.b)) continue;
+      e.back = false;
+      const blocked = e.a.c === e.b.c && nodes.some(n => n.c === e.a.c && (n.r - e.a.r) * (n.r - e.b.r) < 0);
+      e.down = !blocked && e.a.r !== e.b.r && (e.a.c === e.b.c || e.b.x < e.a.x);
+    }
+  }
+  /* Expanded Layers layout: each architectural group renders as a labeled vertical swimlane left-to-right,
+     ordered vertically inside each lane by barycenter against cross-layer links. */
+  function layeredBands(V, inner, innerEdges) {
+    const L = V.ref;
+    const buckets = [];
+    for (const G of L.groups) {
+      const ns = inner.filter(n => n.ref && n.ref.g === G);
+      if (ns.length) buckets.push({ group: G, nodes: ns });
+    }
+    const extra = inner.filter(n => !n.ref || !n.ref.g);
+    if (extra.length) {
+      const onlyMach = extra.every(n => n.kind === 'mach');
+      buckets.push({ group: onlyMach ? { kind: 'hdr', name: 'State machines', why: 'Click to open diagram' } : null, nodes: extra });
+    }
+    const cols = [];
+    const bandCols = [];
+    for (const b of buckets) {
+      const sub = b.nodes.length > 5 ? [b.nodes.slice(0, Math.ceil(b.nodes.length / 2)), b.nodes.slice(Math.ceil(b.nodes.length / 2))] : [b.nodes];
+      const start = cols.length;
+      for (const c of sub) cols.push(c);
+      bandCols.push({ bucket: b, start, count: sub.length });
+    }
+    cols.forEach((c, k) => { for (const n of c) n.c = k; });
+    const nb = n => innerEdges.filter(e => (e.a === n || e.b === n) && e.a !== e.b).map(e => e.a === n ? e.b : e.a);
+    const vgap = cmp < 0 ? 28 : 22;
+    for (let pass = 0; pass < 6; pass++)
+      for (const c of pass % 2 ? [...cols].reverse() : cols) {
+        for (const n of c) {
+          const ys = nb(n).filter(m => m.c !== n.c && m.y !== undefined);
+          n.bary = ys.length ? ys.reduce((s, m) => s + m.y, 0) / ys.length : (n.y ?? 0);
+        }
+        c.sort((a, b) => a.bary - b.bary || b.pull - a.pull);
+        let y = 0;
+        for (const n of c) { n.y = y + n.h / 2; y += n.h + vgap; }
+        for (const n of c) n.y -= y / 2;
+      }
+    const BPAD_X = 16, BPAD_TOP = 46, BPAD_BOT = 18, SUB_GAP = 28;
+    let x = 0;
+    const bands = [];
+    bandCols.forEach(({ bucket, start, count }, bi) => {
+      const bx0 = x;
+      let cx = x + BPAD_X;
+      for (let j = 0; j < count; j++) {
+        const c = cols[start + j];
+        const cw = Math.max(150, ...c.map(n => n.w));
+        for (const n of c) n.x = cx + cw / 2;
+        cx += cw + (j + 1 < count ? SUB_GAP : 0);
+      }
+      const titleW = bucket.group ? Math.max(bucket.group.name.length * 7.6 + 30, Math.min(210, (bucket.group.why || '').length * 5.6 + 20)) : 0;
+      const bw = Math.max(cx - bx0 + BPAD_X, titleW + 24);
+      if (bw > cx - bx0 + BPAD_X) {
+        const shift = (bw - (cx - bx0 + BPAD_X)) / 2;
+        for (let j = 0; j < count; j++) for (const n of cols[start + j]) n.x += shift;
+      }
+      bands.push({ group: bucket.group, x: bx0, w: bw, st: bucket.group && bucket.group.kind === 'grp' ? groupSt(bucket.group) : '' });
+      const lastCol = start + count - 1;
+      const cross = innerEdges.filter(e => e.a.c <= lastCol && e.b.c === lastCol + 1 && e.label).map(e => e.label.length * 5.8 + 14);
+      x = bx0 + bw + Math.min(185, Math.max(88, 36 + Math.max(0, ...cross)));
+    });
+    let y0 = Infinity, y1 = -Infinity;
+    for (const n of inner) { y0 = Math.min(y0, n.y - n.h / 2 - (cmp >= 0 ? 16 : 0)); y1 = Math.max(y1, n.y + n.h / 2); }
+    if (!inner.length) [y0, y1] = [0, 60];
+    for (const b of bands) { b.y = y0 - BPAD_TOP; b.h = (y1 - y0) + BPAD_TOP + BPAD_BOT; }
+    V.bands = bands.filter(b => b.group);
+    for (const e of innerEdges) {
+      e.back = e.a.c > e.b.c;
+      e.down = false;
+    }
+  }
+
+  /* 2D Contexts x Layers matrix: vertical framed columns are bounded contexts/subsystems,
+     horizontal rows are architectural layers (e.g. UI & Transport -> Application -> Domain -> Adapters & Store).
+     Shows internal layering inside every context AND exact layer-to-layer flows across contexts. */
+  function matrixLayout(V, inner, innerEdges) {
+    const L = V.ref.kind === 'lvl' ? V.ref : V.ref.lvl;
+    const isSingle = V.ref.kind === 'grp';
+    const ctxs = [];
+    if (isSingle) {
+      ctxs.push({ group: V.ref, nodes: inner });
+    } else {
+      for (const G of L.groups) {
+        const ns = inner.filter(n => n.ref && n.ref.g === G);
+        if (ns.length) ctxs.push({ group: G, nodes: ns });
+      }
+      const un = inner.filter(n => !n.ref || !n.ref.g);
+      if (un.length) ctxs.push({ group: null, nodes: un });
+    }
+    const lyrs = [];
+    for (const Y of L.layers || []) {
+      if (inner.some(n => n.ref && n.ref.lyr === Y)) lyrs.push(Y);
+    }
+    const hasUnlayered = inner.some(n => !n.ref || !n.ref.lyr);
+    if (hasUnlayered) lyrs.push({ kind: 'lyr', name: 'Other', why: '', idx: lyrs.length, lvl: L });
+
+    const RAIL_W = 162, CTX_HEAD = 48, COL_GAP = 34, CELL_PAD_X = 15, ROW_PAD_TOP = cmp >= 0 ? 28 : 18, ROW_PAD_BOT = 18, CELL_GAP = cmp >= 0 ? 24 : 16;
+    const cells = ctxs.map(() => lyrs.map(() => []));
+    ctxs.forEach((c, ci) => {
+      for (const n of c.nodes) {
+        const ri = lyrs.findIndex(Y => n.ref && n.ref.lyr === Y);
+        const row = ri >= 0 ? ri : lyrs.length - 1;
+        cells[ci][row].push(n);
+        n.mcol = ci; n.mrow = row;
+      }
+    });
+
+    const cw = ctxs.map((c, ci) => {
+      const nw = Math.max(150, ...c.nodes.map(n => n.w));
+      const tw = c.group ? Math.min(200, Math.max(c.group.name.length * 7.8 + 30, 140)) : 150;
+      return Math.max(nw + CELL_PAD_X * 2, tw + 20);
+    });
+    const rh = lyrs.map((Y, ri) => {
+      let best = 66;
+      for (let ci = 0; ci < ctxs.length; ci++) {
+        const list = cells[ci][ri];
+        if (!list.length) continue;
+        const h = list.reduce((s, n) => s + n.h + CELL_GAP, -CELL_GAP);
+        best = Math.max(best, h);
+      }
+      return best + ROW_PAD_TOP + ROW_PAD_BOT;
+    });
+
+    const colX = [];
+    let x = RAIL_W + 20;
+    for (let ci = 0; ci < ctxs.length; ci++) {
+      colX[ci] = x;
+      x += cw[ci] + (ci + 1 < ctxs.length ? COL_GAP : 0);
+    }
+    const totalW = x + 10;
+    const rowY = [];
+    let y = CTX_HEAD + 8;
+    for (let ri = 0; ri < lyrs.length; ri++) {
+      rowY[ri] = y;
+      y += rh[ri];
+    }
+    const totalH = y + 10;
+
+    ctxs.forEach((c, ci) => {
+      lyrs.forEach((Y, ri) => {
+        const list = cells[ci][ri];
+        if (!list.length) return;
+        const tall = list.reduce((s, n) => s + n.h + CELL_GAP, -CELL_GAP);
+        let yy = rowY[ri] + ROW_PAD_TOP + (rh[ri] - ROW_PAD_TOP - ROW_PAD_BOT - tall) / 2;
+        for (const n of list) {
+          n.x = colX[ci] + cw[ci] / 2;
+          n.y = yy + n.h / 2;
+          yy += n.h + CELL_GAP;
+        }
+      });
+    });
+
+    V.layerRows = lyrs.map((Y, ri) => ({ layer: Y, x: 0, y: rowY[ri], w: totalW, h: rh[ri], railW: RAIL_W, alt: ri % 2 === 1 }));
+    V.bands = ctxs.filter(c => c.group).map((c, ci) => ({
+      group: isSingle ? { kind: 'hdr', name: c.group.name, why: c.group.why } : c.group,
+      x: colX[ci], y: 0, w: cw[ci], h: totalH, st: groupSt(c.group),
+    }));
+    const colBox = Object.fromEntries(ctxs.map((c, ci) => [ci, { x: colX[ci], w: cw[ci] }]));
+    const rowBox = Object.fromEntries(lyrs.map((Y, ri) => [ri, { y: rowY[ri], h: rh[ri] }]));
+    const skipCounts = new Map();
+    for (const e of innerEdges) {
+      e.back = false; e.down = false; delete e.mRoute;
+      if (e.a.mcol === e.b.mcol) {
+        // Intra-context flow between layers!
+        const down = e.b.y > e.a.y;
+        const blocked = ctxs[e.a.mcol].nodes.some(n => n !== e.a && n !== e.b && (n.y - e.a.y) * (n.y - e.b.y) < 0);
+        if (down && !blocked) {
+          e.down = true;
+        } else {
+          const cb = colBox[e.a.mcol];
+          e.mRoute = { kind: 'col-gutter', x: down ? cb.x + cb.w - 6 : cb.x + 6, side: down ? 1 : -1 };
+          if (!down) e.back = true;
+        }
+      } else if (e.a.mrow === e.b.mrow && Math.abs(e.a.mcol - e.b.mcol) > 1) {
+        // Same-layer cross-context flow skipping an intermediate context -> route along the row's bottom/top gutter
+        const key = `${e.a.mrow}:${e.a.mcol < e.b.mcol ? 'R' : 'L'}`;
+        const idx = skipCounts.get(key) || 0;
+        skipCounts.set(key, idx + 1);
+        const rb = rowBox[e.a.mrow];
+        const gy = e.a.mcol < e.b.mcol ? rb.y + rb.h - 7 - idx * 6 : rb.y + 9 + idx * 6;
+        e.mRoute = { kind: 'row-gutter', y: gy };
+        if (e.a.mcol > e.b.mcol) e.back = true;
+      } else if (e.a.mcol > e.b.mcol) {
+        e.back = true;
+      }
+    }
+    V.matrixBounds = [0, 0, totalW, totalH];
+  }
+
+  function framed(V) {
+    const inner = V.nodes.filter(n => n.kind !== 'ext');
+    const outer = V.nodes.filter(n => n.kind === 'ext');
+    const mine = new Set(inner);
+    const r = V.ref;
+    const innerEdges = V.edges.filter(e => mine.has(e.a) && mine.has(e.b));
+    const sides = r === top || r.kind === 'mach' ? 0 : new Set(outer.map(n => V.edges.some(e => e.a === n) ? 'L' : 'R')).size;
+    const cells = r.kind === 'lvl' && r.place && !V.expandedLayers && !V.matrix;
+    if (V.matrix) matrixLayout(V, inner, innerEdges);
+    else if (V.expandedLayers) layeredBands(V, inner, innerEdges);
+    else if (cells) placeCells(inner, V.edges, cells);
+    else layered(inner, innerEdges, sides);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    if (V.matrixBounds) {
+      [x0, y0, x1, y1] = V.matrixBounds;
+    } else {
+      for (const n of inner) { x0 = Math.min(x0, n.x - n.w / 2); y0 = Math.min(y0, n.y - n.h / 2); x1 = Math.max(x1, n.x + n.w / 2); y1 = Math.max(y1, n.y + n.h / 2); }
+      for (const b of V.bands) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); }
+      if (!inner.length) [x0, y0, x1, y1] = [0, 0, 180, 50];
+    }
+    const label = r.kind === 'grp' ? `${nameOf(r.lvl)} › ${r.name}` : r.kind === 'mach' ? `${r.holder ? r.holder.path : ''} › ${r.name}` : nameOf(r);
+    V.frame = { label, x: x0 - 18, y: y0 - 36, w: x1 - x0 + 36, h: y1 - y0 + 54, ins: [], outs: [], more: [0, 0] };
+    const f = V.frame;
+    const L = [], R = [];
+    for (const n of outer) {
+      let i = 0, o = 0, ys = 0, c = 0;
+      for (const e of V.edges) {
+        if (e.a === n && mine.has(e.b)) { i += e.w || 1; ys += e.b.y; c++; }
+        if (e.b === n && mine.has(e.a)) { o += e.w || 1; ys += e.a.y; c++; }
+      }
+      n.bary = c ? ys / c : 0;
+      (i > o ? L : R).push(n);
+    }
+    const column = (list, x, right) => {
+      list.sort((a, b) => a.bary - b.bary || b.pull - a.pull);
+      const gap = cmp < 0 ? 16 : 26;
+      const tall = list.reduce((s, n) => s + n.h + gap, -gap);
+      let y = list.length && V.matrix ? Math.max(f.y + 44, Math.min(f.y + f.h - tall - 16, (list.reduce((s, n) => s + n.bary, 0) / list.length) - tall / 2)) : f.y + f.h / 2 - tall / 2;
+      for (const n of list) { n.x = right ? x + n.w / 2 : x - n.w / 2; n.y = y + n.h / 2; y += n.h + gap; }
+    };
+    const lw = side => Math.min(140, Math.max(64, ...V.edges.filter(e => e.label && side.includes(e.a) !== side.includes(e.b) && !(mine.has(e.a) && mine.has(e.b))).map(e => e.label.length * 5.2 + 8)));
+    column(L, f.x - lw(L), false);
+    column(R, f.x + f.w + lw(R), true);
+    for (const e of V.edges) if (!mine.has(e.a) || !mine.has(e.b)) e.back = e.a.x > e.b.x;
+  }
+  function grid(V) {
+    const F = V.nodes.filter(n => n.inFrame || n.kind === 'mach');
+    const cw = Math.max(130, ...F.map(n => n.w)) + 16;
+    const rowH = Math.max(42, ...F.map(n => n.h)) + 24;
+    const sideW = 2 * (Math.max(0, ...[...V.frame.ins, ...V.frame.outs].map(([n]) => n.w)) + 60);
+    let k = 1, best = 0;
+    for (let c = 1; c <= Math.max(1, F.length); c++) {
+      const sc = Math.min(W() / (c * cw + 32 + sideW), H() / (Math.ceil(F.length / c) * rowH + 70));
+      if (sc > best) { best = sc; k = c; }
+    }
+    let y = 0;
+    for (let r = 0; r * k < F.length; r++) {
+      const row = F.slice(r * k, r * k + k), rh = Math.max(...row.map(n => n.h));
+      row.forEach((n, i) => { n.x = i * cw + cw / 2; n.y = y + rh / 2; });
+      y += rh + 24;
+    }
+    const f = V.frame;
+    Object.assign(f, { x: -16, y: -44, w: Math.max(1, Math.min(F.length, k)) * cw + 32, h: Math.max(y, 40) + 46 });
+    const gap = cmp < 0 ? 12 : 26;
+    const stackSide = (L, x) => {
+      let yy = f.y + f.h / 2 - L.reduce((s, [n]) => s + n.h + gap, -gap) / 2;
+      for (const [n] of L) { n.x = x; n.y = yy + n.h / 2; yy += n.h + gap; }
+    };
+    stackSide(f.ins, f.x - 60 - Math.max(0, ...f.ins.map(([n]) => n.w / 2)));
+    stackSide(f.outs, f.x + f.w + 60 + Math.max(0, ...f.outs.map(([n]) => n.w / 2)));
+  }
+
+  // ---- drawing
+  const stOf = n => n.kind === 'state' ? n.st : n.ref && n.ref.kind === 'grp' ? groupSt(n.ref) : n.ref && n.ref.st;
+  const known = n => n.kind === 'mach' ? n.ref.known : V.ref.kind === 'mach' ? V.ref.known : !(n.ref && n.ref.kind === 'out' && !n.ref.lvl.wk);
+  const stCls = n => { if (cmp < 0 || !known(n)) return ''; const st = stOf(n); return st ? ` s${'+-~'.indexOf(st)}` : ' same'; };
+  const placeOf = x => x.kind === 'part' ? x.sub || x : x.kind === 'out' ? byPath[x.path] && placeOf(byPath[x.path]) : x;
+  const opensPart = P => !P.gone && (P.sub || machsOf(P).length || (cmp >= 0 && P.fl.length));
+  function opens(n) {
+    if (n.kind === 'state') return !!n.openable;
+    if (n.kind === 'file' || !n.ref) return false;
+    if (n.kind === 'grp' || n.kind === 'mach') return true;
+    const r = n.ref;
+    if (r.kind === 'grp') return true;
+    if (r.kind === 'out') return !!(byPath[r.path] && opensPart(byPath[r.path]));
+    return r.kind === 'part' && !!opensPart(r);
+  }
+  const sameCol = e => Math.abs(e.a.x - e.b.x) < 1;
+  const under = (n, s) => V.nodes.some(m => m !== n && Math.abs(m.x - n.x) < (m.w + n.w) / 2 && (m.y - n.y) * s > 0);
+  const backY = e => {
+    const { a, b } = e, d = 28 + Math.abs(a.x - b.x) / 14;
+    return e.up ? Math.min(a.y - a.h / 2, b.y - b.h / 2) - d : Math.max(a.y + a.h / 2, b.y + b.h / 2) + d;
+  };
+  function edgePath(e) {
+    const a = e.a, b = e.b;
+    if (e.mRoute) {
+      if (e.mRoute.kind === 'col-gutter') {
+        const s = e.mRoute.side, gx = e.mRoute.x;
+        const x1 = a.x + (s * a.w) / 2, x2 = b.x + (s * b.w) / 2;
+        return `M${x1} ${a.y}C${gx} ${a.y} ${gx} ${a.y} ${gx} ${(a.y + b.y) / 2}C${gx} ${b.y} ${gx} ${b.y} ${x2} ${b.y}`;
+      }
+      if (e.mRoute.kind === 'row-gutter') {
+        const gy = e.mRoute.y, s = gy > a.y ? 1 : -1;
+        const y1 = a.y + (s * a.h) / 2, y2 = b.y + (s * b.h) / 2;
+        return `M${a.x} ${y1}C${a.x} ${gy} ${a.x} ${gy} ${(a.x + b.x) / 2} ${gy}C${b.x} ${gy} ${b.x} ${gy} ${b.x} ${y2}`;
+      }
+    }
+    if (e.down) {
+      const s = b.y > a.y ? 1 : -1, y1 = a.y + (s * a.h) / 2, y2 = b.y - (s * b.h) / 2;
+      return `M${a.x} ${y1}C${a.x} ${(y1 + y2) / 2} ${b.x} ${(y1 + y2) / 2} ${b.x} ${y2}`;
+    }
+    if (sameCol(e)) {
+      const xr = Math.max(a.x + a.w / 2, b.x + b.w / 2);
+      return `M${a.x + a.w / 2} ${a.y}C${xr + 42} ${a.y} ${xr + 42} ${b.y} ${b.x + b.w / 2} ${b.y}`;
+    }
+    if (e.back && !V.matrix) {
+      const s = e.up ? -1 : 1, yb = backY(e);
+      return `M${a.x} ${a.y + (s * a.h) / 2}C${a.x} ${yb} ${b.x} ${yb} ${b.x} ${b.y + (s * b.h) / 2}`;
+    }
+    const right = b.x >= a.x;
+    const x1 = right ? a.x + a.w / 2 : a.x - a.w / 2;
+    const x2 = right ? b.x - b.w / 2 : b.x + b.w / 2;
+    if (e.lane !== undefined) {
+      const dir = right ? 1 : -1, r = Math.min(36, Math.abs(x2 - x1) / 4);
+      return `M${x1} ${a.y}C${x1 + dir * r} ${a.y} ${x1 + dir * r} ${e.lane} ${x1 + dir * 2 * r} ${e.lane}L${x2 - dir * 2 * r} ${e.lane}C${x2 - dir * r} ${e.lane} ${x2 - dir * r} ${b.y} ${x2} ${b.y}`;
+    }
+    const m = Math.max(28, Math.abs(x2 - x1) / 2), dir = right ? 1 : -1;
+    return `M${x1} ${a.y}C${x1 + dir * m} ${a.y} ${x2 - dir * m} ${b.y} ${x2} ${b.y}`;
+  }
+  function lanes() {
+    for (const e of V.edges) {
+      delete e.lane;
+      if (e.mRoute || e.down || e.a === e.b || sameCol(e) || (e.back && !V.matrix)) continue;
+      const a = e.a, b = e.b, right = b.x >= a.x;
+      const x1 = right ? a.x + a.w / 2 : a.x - a.w / 2, x2 = right ? b.x - b.w / 2 : b.x + b.w / 2;
+      if (Math.abs(x2 - x1) < 12) continue;
+      const dir = right ? 1 : -1, m = Math.max(28, Math.abs(x2 - x1) / 2), pts = [];
+      for (let i = 1; i < 12; i++) {
+        const t = i / 12, u = 1 - t;
+        pts.push([
+          u * u * u * x1 + 3 * u * u * t * (x1 + dir * m) + 3 * u * t * t * (x2 - dir * m) + t * t * t * x2,
+          u * u * u * a.y + 3 * u * u * t * a.y + 3 * u * t * t * b.y + t * t * t * b.y,
+        ]);
+      }
+      const lo = Math.min(x1, x2), hi = Math.max(x1, x2);
+      const between = V.nodes.filter(n => n !== a && n !== b && n.x + n.w / 2 > lo && n.x - n.w / 2 < hi);
+      const hit = between.some(n => pts.some(([px, py]) => Math.abs(px - n.x) < n.w / 2 + 6 && Math.abs(py - n.y) < n.h / 2 + 6));
+      if (!hit) continue;
+      const topY = Math.min(...between.map(n => n.y - n.h / 2)) - 16;
+      const botY = Math.max(...between.map(n => n.y + n.h / 2)) + 16;
+      const mid = (a.y + b.y) / 2;
+      e.lane = Math.abs(topY - mid) <= Math.abs(botY - mid) ? topY : botY;
+    }
+  }
+  const edgeCls = (st, sameLink) => st ? ` ${{ '+': 'add', '-': 'rem', '~': 'chg' }[st]}` : sameLink ? ' same' : '';
+  const edgeMarker = (st, lit) => lit ? 'url(#mza-lit)' : st === '+' ? 'url(#mza-add)' : st === '-' ? 'url(#mza-rem)' : st === '~' ? 'url(#mza-chg)' : 'url(#mza)';
+
+  function draw() {
+    scene.textContent = '';
+    const f = V.frame;
+    if (f) {
+      mkSvg('rect', { class: 'frame', x: f.x, y: f.y, width: f.w, height: f.h, rx: 10 }, scene);
+      mkSvg('text', { class: 'flabel', x: f.x + 12, y: f.y + 20 }, scene).textContent = f.label;
+      const fe = mkSvg('g', { class: 'edges' }, scene);
+      const link = (n, st, kept, out) => {
+        const x1 = out ? f.x + f.w : n.x + n.w / 2, x2 = out ? n.x - n.w / 2 : f.x;
+        const y1 = out ? f.y + f.h / 2 : n.y, y2 = out ? n.y : f.y + f.h / 2;
+        const p = mkSvg('path', {
+          class: `e${edgeCls(st, kept)}`, d: `M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`,
+          'stroke-width': 1.25, 'marker-end': edgeMarker(st, false),
+        }, fe);
+        p._n = n; p._st = st;
+      };
+      for (const [n, st, kept] of f.ins || []) link(n, st, kept, false);
+      for (const [n, st, kept] of f.outs || []) link(n, st, kept, true);
+    }
+    if (V.layerRows.length) {
+      const gr = mkSvg('g', { class: 'layer-rows' }, scene);
+      for (const r of V.layerRows) {
+        r.rectEl = mkSvg('rect', { class: `layer-row${r.alt ? ' alt' : ''}`, x: r.x, y: r.y, width: r.w, height: r.h, rx: 6 }, gr);
+        const rh = mkSvg('g', { class: 'layer-row-head', 'data-layer-row': r.layer.name }, gr);
+        rh._lyr = r.layer;
+        r.headEl = rh;
+        mkSvg('rect', { x: r.x, y: r.y, width: r.railW, height: r.h, fill: 'transparent', 'pointer-events': 'all' }, rh);
+        mkSvg('text', { class: 'layer-row-title', x: r.x + 12, y: r.y + 24 }, rh).textContent = r.layer.name;
+        if (r.layer.why) {
+          const words = r.layer.why.split(' ');
+          const lines = []; let cur = '';
+          for (const w of words) {
+            if ((cur + ' ' + w).trim().length > 26 && cur) { lines.push(cur); cur = w; }
+            else cur = (cur + ' ' + w).trim();
+          }
+          if (cur) lines.push(cur);
+          lines.slice(0, 3).forEach((ln, i) => {
+            mkSvg('text', { class: 'layer-row-why', x: r.x + 12, y: r.y + 40 + i * 13 }, rh).textContent = ln;
+          });
+        }
+      }
+    }
+    if (V.bands.length) {
+      const gb = mkSvg('g', { class: 'bands' }, scene);
+      for (const b of V.bands) {
+        const sc = cmp >= 0 && b.st ? ` s${'+-~'.indexOf(b.st)}` : '';
+        mkSvg('rect', { class: `layer-band${sc}`, x: b.x, y: b.y, width: b.w, height: b.h, rx: 9 }, gb);
+        const gh = mkSvg('g', { class: b.group.kind === 'grp' ? 'layer-head' : 'layer-hdr', 'data-band': b.group.name }, gb);
+        if (b.group.kind === 'grp') {
+          gh._grp = b.group;
+          mkSvg('rect', { x: b.x, y: b.y, width: b.w, height: 42, fill: 'transparent', 'pointer-events': 'all' }, gh);
+        }
+        mkSvg('text', { class: 'layer-title', x: b.x + 12, y: b.y + 19 }, gh).textContent = b.group.name;
+        if (b.group.kind === 'grp') mkSvg('path', { class: 'chev', d: `M${b.x + b.w - 15} ${b.y + 11}l4 4l-4 4` }, gh);
+        if (b.group.why) {
+          const maxCh = Math.max(16, Math.floor((b.w - 28) / 5.7));
+          const why = b.group.why.length > maxCh ? b.group.why.slice(0, maxCh - 1) + '…' : b.group.why;
+          mkSvg('text', { class: 'layer-why', x: b.x + 12, y: b.y + 34 }, gh).textContent = why;
+        }
+      }
+    }
+    const busy = V.edges.length > 2.5 * V.nodes.length;
+    const bone = new Set();
+    if (busy)
+      for (const n of V.nodes) {
+        const pick = side => { let best = null; for (const e of V.edges) if (e[side] === n && e.a !== e.b && !e.back && (!best || e.w > best.w)) best = e; return best; };
+        const best = pick('a') || pick('b');
+        if (best) bone.add(best);
+      }
+    for (const e of V.edges) if (e.mv || e.st === '+' || e.st === '-') bone.add(e);
+    for (const e of V.edges) e.thin = busy && !bone.has(e);
+    V.busy = busy;
+    lanes();
+    for (const e of V.edges) e.up = !!e.back && (under(e.a, 1) || under(e.b, 1)) && !under(e.a, -1) && !under(e.b, -1);
+    const ge = mkSvg('g', { class: 'edges' }, scene);
+    for (const e of V.edges) {
+      if (e.a === e.b) continue;
+      e.el = mkSvg('path', {
+        class: `e${e.back ? ' back' : ''}${e.thin ? ' thin' : ''}${edgeCls(e.st, e.same)}`,
+        d: edgePath(e), 'stroke-width': 1.1 + Math.log10(1 + (e.w || 1)),
+        'marker-end': edgeMarker(e.st, false), 'data-from': e.a.label, 'data-to': e.b.label,
+      }, ge);
+    }
+    const gn = mkSvg('g', { class: 'nodes' }, scene);
+    for (const n of V.nodes) {
+      const g = mkSvg('g', {
+        class: `n k-${n.kind}${opens(n) ? ' open' : ''}${n.end ? ' end' : ''}${n.first ? ' first' : ''}${stCls(n)}`,
+        transform: `translate(${n.x - n.w / 2} ${n.y - n.h / 2})`, 'data-box': n.label,
+      }, gn);
+      if (n.kind === 'grp' || (n.kind === 'part' && n.ref.sub))
+        mkSvg('rect', { class: 'stack', x: 4, y: 4, width: n.w, height: n.h, rx: 7 }, g);
+      mkSvg('rect', { width: n.w, height: n.h, rx: n.kind === 'state' ? n.h / 2 : 7 }, g);
+      if (n.end) mkSvg('rect', { class: 'in', x: 3, y: 3, width: n.w - 6, height: n.h - 6, rx: (n.h - 6) / 2 }, g);
+      mkSvg('text', { class: 'lbl', x: n.w / 2, y: n.sub ? n.hb / 2 - 2 : n.hb / 2 + 4, 'text-anchor': 'middle' }, g).textContent = n.label;
+      if (n.sub) mkSvg('text', { class: 'sub', x: n.w / 2, y: n.hb / 2 + 13, 'text-anchor': 'middle' }, g).textContent = n.sub;
+      if (opens(n)) mkSvg('path', { class: 'chev', d: `M${n.w - 13} ${n.hb / 2 - 4}l4 4l-4 4` }, g);
+      n.mp.forEach((t, i) => {
+        const w = pillW(t);
+        const p = mkSvg('g', { class: `mp${n.mm ? ' go' : ''}${n.mc[i] ? ` s${'+-~'.indexOf(n.mc[i])}` : ''}`, transform: `translate(${(n.w - w) / 2} ${n.hb - 4 + i * 19})`, 'data-pill': t }, g);
+        mkSvg('rect', { width: w, height: 15, rx: 7.5 }, p);
+        mkSvg('circle', { cx: 9, cy: 7.5, r: 2.5 }, p);
+        mkSvg('text', { x: w / 2 + 4, y: 11, 'text-anchor': 'middle' }, p).textContent = t;
+        if (n.mm) p._m = n.mm[i];
+      });
+      const st = cmp >= 0 && / s\d/.test(stCls(n)) && stOf(n);
+      if (st) {
+        const t = DID['+-~'.indexOf(st)];
+        const tg = mkSvg('g', { class: 'tag', transform: 'translate(0 -16)' }, g);
+        mkSvg('rect', { width: t.length * 6.2 + 12, height: 13, rx: 3 }, tg);
+        mkSvg('text', { x: 6, y: 10 }, tg).textContent = t;
+      }
+      n.el = g; g._n = n;
+    }
+    const gl = mkSvg('g', { class: 'elabels' }, scene);
+    const taken = V.nodes.map(n => [n.x - n.w / 2, n.y - n.h / 2 - (/ s\d/.test(stCls(n)) ? 18 : 0), n.x + n.w / 2, n.y + n.h / 2]);
+    if (f) taken.push([f.x, f.y, f.x + f.label.length * 6.4 + 24, f.y + 28]);
+    for (const b of V.bands) taken.push([b.x, b.y, b.x + b.w, b.y + 40]);
+    const hits = r => taken.some(q => r[0] < q[2] + 2 && r[2] > q[0] - 2 && r[1] < q[3] + 2 && r[3] > q[1] - 2);
+    for (const e of [...V.edges].sort((p, q) => !!q.label - !!p.label)) {
+      if (e.a === e.b || !e.label) continue;
+      const t = e.label, tw = t.length * 6 + 10;
+      let mx = (e.back && !V.matrix) ? (e.a.x + e.b.x) / 2 : (e.a.x + e.b.x) / 2;
+      let my = (e.back && !V.matrix) ? backY(e) + (e.up ? 6 : -6) : (e.a.y + e.b.y) / 2;
+      if (e.mRoute?.kind === 'col-gutter') { mx = e.mRoute.x; my = (e.a.y + e.b.y) / 2; }
+      else if (e.mRoute?.kind === 'row-gutter') { mx = (e.a.x + e.b.x) / 2; my = e.mRoute.y; }
+      else if (sameCol(e) && !e.down) { mx = Math.max(e.a.x + e.a.w / 2, e.b.x + e.b.w / 2) + 34 + tw / 2; my = (e.a.y + e.b.y) / 2; }
+      if (e.lane !== undefined) my = e.lane;
+      if (e.down) { mx = (e.a.x + e.b.x) / 2; my = (e.a.y + e.b.y) / 2; }
+      let room = false;
+      if (!e.thin && !V.matrix) {
+        for (const d of [0, 14, -14, 26, -26]) {
+          if (!hits([mx - tw / 2, my + d - 8, mx + tw / 2, my + d + 8])) { my += d; room = true; break; }
+        }
+        if (room) taken.push([mx - tw / 2, my - 8, mx + tw / 2, my + 8]);
+      }
+      e.lx = [mx - tw / 2, my - 8, mx + tw / 2, my + 8];
+      const g = mkSvg('g', { class: `el${room ? ' named' : ''}${e.st ? ` s${'+-~'.indexOf(e.st)}` : ''}` }, gl);
+      mkSvg('rect', { x: mx - tw / 2, y: my - 8, width: tw, height: 16, rx: 4 }, g);
+      mkSvg('text', { x: mx, y: my + 4, 'text-anchor': 'middle' }, g).textContent = t;
+      e.lab = g;
+    }
+    mark();
+  }
+
+  function mark() {
+    if (sel) { hot = null; selLayer = null; }
+    if (selLayer) hot = null;
+    const lit = new Set(), lyrNodes = new Set(), any = !!sel || !!hot || !!selLayer;
+    if (sel) { lit.add(sel); for (const e of V.edges) if (e.a === sel || e.b === sel) lit.add(e.a).add(e.b); }
+    if (selLayer) {
+      for (const n of V.nodes) if (n.ref && n.ref.lyr === selLayer) { lyrNodes.add(n); lit.add(n); }
+      for (const e of V.edges) if (lyrNodes.has(e.a) || lyrNodes.has(e.b)) lit.add(e.a).add(e.b);
+    }
+    if (hot) lit.add(hot.a).add(hot.b);
+    for (const r of V.layerRows || []) {
+      const on = r.layer === selLayer;
+      r.rectEl?.classList.toggle('sel', on);
+      r.headEl?.classList.toggle('sel', on);
+    }
+    for (const n of V.nodes) {
+      n.el.classList.toggle('dim', any && !lit.has(n) && !(sel && V.frame && n.inFrame && sel.kind === 'ext'));
+      n.el.classList.toggle('sel', n === sel || lyrNodes.has(n));
+    }
+    for (const e of V.edges) {
+      if (!e.el) continue;
+      const on = hot ? e === hot : sel ? (e.a === sel || e.b === sel) : selLayer ? (lyrNodes.has(e.a) || lyrNodes.has(e.b)) : false;
+      e.el.classList.toggle('lit', !!on);
+      e.el.classList.toggle('dim', any && !on);
+      e.el.setAttribute('marker-end', edgeMarker(e.st, !!on));
+      if (e.lab) {
+        e.lab.classList.toggle('show', !!on || (!any && e.lab.classList.contains('named')));
+        e.lab.classList.toggle('lit', !!on);
+      }
+    }
+    for (const p of scene.querySelectorAll('.edges path'))
+      if (p._n) { const on = p._n === sel; p.classList.toggle('lit', on); p.setAttribute('marker-end', edgeMarker(p._st, on)); }
+    if (selLayer) {
+      const ins = V.edges.filter(e => lyrNodes.has(e.b) && !lyrNodes.has(e.a)).length;
+      const outs = V.edges.filter(e => lyrNodes.has(e.a) && !lyrNodes.has(e.b)).length;
+      const ctxCount = new Set([...lyrNodes].map(n => n.ref?.g?.name).filter(Boolean)).size;
+      liveEl.textContent = `${selLayer.name} layer${selLayer.why ? `: ${selLayer.why}` : ''} · ${lyrNodes.size} part${lyrNodes.size === 1 ? '' : 's'}${ctxCount ? ` across ${ctxCount} contexts` : ''} · ${ins} incoming, ${outs} outgoing flows`;
+    } else {
+      liveEl.textContent = hot ? `${hot.a.label} → ${hot.b.label}${(hot.fullLabel || hot.label) ? `: ${hot.fullLabel || hot.label}` : ''} · ${DID['+-~'.indexOf(hot.st)]}` : words(sel);
+    }
+    openBtn.hidden = !(sel && opens(sel));
+    if (sel && (at < 0 || items[at]?.n !== sel)) at = items.findIndex(it => it.n === sel && !it.e);
+    if (!any) at = -1;
+    counter();
+  }
+
+  const filesTxt = k => `${fmt(k)} file${k === 1 ? '' : 's'}`;
+  const sizeWords = x => x && x.files !== undefined ? ` · ${filesTxt(x.files)}${x.lines !== undefined ? ` · ${fmt(x.lines)} lines` : ''}` : '';
+  const chWords = c => cmp >= 0 && c && (c[0] + c[1] + c[2]) ? ` · ${filesTxt(c[0])} added, ${fmt(c[1])} removed, ${fmt(c[2])} changed` : '';
+  const machWords = m => {
+    if (cmp < 0 || !m.known || !m.cs) return '';
+    const part = (c, one, many) => DID.map((w, j) => c[j] && `${fmt(c[j])} ${c[j] === 1 ? one : many} ${w}`).filter(Boolean);
+    const all = [...part(m.cs[0], 'state', 'states'), ...part(m.cs[1], 'move', 'moves')];
+    return ` · ${all.length ? all.join(', ') : 'unchanged'}`;
+  };
+  function words(n) {
+    const busy = V.busy ? ' · strongest links shown, click a box for all of them' : '';
+    if (!n) {
+      const r = V.ref;
+      if (r.kind === 'mach') {
+        const by = [...new Set(r.tr.map(t => t[3]).filter(Boolean))];
+        return `${r.states.length} states, ${r.tr.length} moves${r.about ? ` · ${r.about}` : ''}${by.length ? ` · moved by ${by.join(', ')}` : ''}`;
+      }
+      if (r.kind === 'grp') {
+        const ks = kidsOfGroup(r);
+        return `${r.why ? `${r.why} · ` : ''}${ks.length === 1 ? '1 part' : `${ks.length} parts`}${sizeWords(totalCounts(ks))}${busy}`;
+      }
+      if (r.kind === 'part') return `${r.path}${r.about ? `: ${r.about}` : ''}${sizeWords(r)}`;
+      const ps = r.parts;
+      const hasL = (r.layers || []).length > 0;
+      return `${ps.length === 1 ? '1 part' : `${ps.length} parts`}${hasL ? ` across ${r.groups.length} contexts and ${r.layers.length} layers` : r.groups.length ? ` across ${r.groups.length} layers` : ''}${sizeWords(r.part || totalCounts(ps))}${busy}`;
+    }
+    const uses = V.edges.filter(e => e.a === n && e.b !== n);
+    const used = V.edges.filter(e => e.b === n && e.a !== n);
+    const r = n.ref;
+    let t = n.label;
+    if (n.kind === 'file' && r) t += `: ${r.st === '~' ? `${fmt(r.add)} lines added, ${fmt(r.del)} removed` : r.st === '+' ? `added, ${fmt(r.add)} lines` : `removed, ${fmt(r.del)} lines`}`;
+    else if (n.kind === 'file') t += ': not changed';
+    else if (n.kind === 'state') t += `: ${uses.length === 1 ? '1 way out' : `${uses.length} ways out`}, ${used.length === 1 ? '1 way in' : `${used.length} ways in`}`;
+    else if (n.kind === 'mach') t += `: ${r.states.join(' → ')}${machWords(r)}`;
+    else if (r && r.kind === 'grp') t += `: ${r.why ? `${r.why} · ` : ''}${kidsOfGroup(r).map(P => P.name).join(', ')}${chWords(groupCh(r))}`;
+    else if (r && (r.kind === 'part' || r.kind === 'out'))
+      t += `${r.about ? `: ${r.about}` : ''}${r.kind === 'part' ? `${sizeWords(r)}${r.gone ? ' · removed' : chWords(r.ch)}` : r.st === '+' ? ' · added' : r.st === '-' ? ' · removed' : ''}`;
+    if (n.mach && n.mach.length) t += ` · holds ${n.mach.map(m => m.name).join(', ')}`;
+    if (n.kind !== 'state' && n.kind !== 'file') {
+      const whys = [...uses.map(e => e.n === 1 && e.why && `→ ${e.b.label} (${e.why})`), ...used.map(e => e.n === 1 && e.why && `${e.a.label} → (${e.why})`)].filter(Boolean);
+      if (uses.length || used.length) t += ` · ${uses.length} out, ${used.length} in${whys.length ? ` (${whys.slice(0, 4).join('; ')})` : ''}`;
+    }
+    if (opens(n)) t += ' · Double-click or Enter to open';
+    return t;
+  }
+  const nameOf = r => r.kind === 'lvl' ? (r.part ? r.part.name : r.name) : r.name;
+  function crumbs() {
+    crumbEl.textContent = '';
+    const line = mk('span', '', crumbEl);
+    stack.forEach((r, i) => {
+      if (i) line.append(' › ');
+      const b = mk('button', nameOf(r), line);
+      if (i === stack.length - 1) b.setAttribute('aria-current', 'true');
+      b.onclick = () => go(stack.slice(0, i + 1));
+    });
+  }
+  function listChanges() {
+    chgEl.textContent = ''; chgEl.hidden = cmp < 0; items = []; at = -1; hot = null;
+    if (cmp < 0) return;
+    const t = [0, 0, 0]; let la = 0, ld = 0;
+    for (const [, st, add, del] of CMP[cmp].files || []) {
+      if (!'+-~'.includes(st)) continue;
+      t['+-~'.indexOf(st)]++; la += add || 0; ld += del || 0;
+    }
+    mk('p', `${CMP[cmp].label}: ${filesTxt(t[0])} added, ${fmt(t[1])} removed, ${fmt(t[2])} changed · +${fmt(la)} −${fmt(ld)} lines`, chgEl);
+    const cols = mk('div', '', chgEl);
+    const f = V.frame, here = f && V.ref.kind === 'part' ? V.ref.name : '';
+    const ln = [...V.edges.filter(e => e.st && !e.mv), ...(here ? [...f.ins.map(([n, st]) => ({ a: n, b: { label: here }, st })), ...f.outs.map(([n, st]) => ({ a: { label: here }, b: n, st }))] : [])];
+    const listed = n => V.ref.kind !== 'mach' || n.kind === 'state';
+    ['Added', 'Removed', 'Changed'].forEach((name, i) => {
+      const L = V.nodes.filter(n => listed(n) && / s\d/.test(stCls(n)) && stOf(n) === '+-~'[i]).map(n => ({ label: n.label, n, s: i }));
+      const K = ln.filter(e => e.st === '+-~'[i]).map(e => ({ label: `${e.a.label} → ${e.b.label}`, n: e.a.x === undefined ? e.b : e.a, e: e.el ? e : null, s: i }));
+      const c = mk('div', '', cols); c.className = `s${i}`;
+      const [b1, bn, l1, lnn] = V.ref.kind === 'mach' ? ['state', 'states', 'move', 'moves'] : ['box', 'boxes', 'flow', 'flows'];
+      mk('h4', `${name} here: ${L.length || K.length ? [L.length && `${fmt(L.length)} ${L.length === 1 ? b1 : bn}`, K.length && `${fmt(K.length)} ${K.length === 1 ? l1 : lnn}`].filter(Boolean).join(', ') : 'none'}`, c);
+      for (const it of [...L, ...K]) { const k = items.push(it) - 1; mk('button', it.label, c).onclick = () => stepTo(k); }
+    });
+  }
+  function counter() {
+    stepEl.hidden = cmp < 0;
+    if (cmp < 0) return;
+    posEl.textContent = '';
+    if (at >= 0 || !items.length) { posEl.textContent = items.length ? `${at + 1} of ${items.length}` : 'no changes here'; return; }
+    const c = [0, 0, 0];
+    for (const it of items) c[it.s]++;
+    c.forEach((x, i) => { if (!x) return; if (posEl.childNodes.length) posEl.append(' · '); mk('b', `${fmt(x)} ${DID[i]}`, posEl).className = `s${i}`; });
+  }
+  function stepTo(k) {
+    if (!items.length) return;
+    at = (k + items.length) % items.length;
+    const it = items[at]; hot = it.e; sel = hot ? null : it.n;
+    mark(); reveal(hot ? hot.el : sel && sel.el);
+  }
+
+  // ---- camera & navigation
+  function bounds() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const grow = (a, b, c, d) => { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); };
+    for (const n of V.nodes) grow(n.x - n.w / 2, n.y - n.h / 2 - 18, n.x + n.w / 2, n.y + n.h / 2);
+    if (V.frame) grow(V.frame.x, V.frame.y, V.frame.x + V.frame.w, V.frame.y + V.frame.h);
+    const shown = e => !(V.busy && e.el && e.el.classList.contains('thin'));
+    for (const e of V.edges) if (e.lx && e.lab && e.lab.classList.contains('named')) grow(...e.lx);
+    for (const e of V.edges) if (e.lane !== undefined && shown(e)) grow(e.a.x, e.lane - 6, e.b.x, e.lane + 6);
+    for (const e of V.edges) if (sameCol(e) && !e.down && shown(e)) grow(e.a.x, Math.min(e.a.y, e.b.y), Math.max(e.a.x + e.a.w / 2, e.b.x + e.b.w / 2) + 46, Math.max(e.a.y, e.b.y));
+    for (const e of V.edges) if (e.back && !sameCol(e) && shown(e)) grow(Math.min(e.a.x, e.b.x), backY(e) - 10, Math.max(e.a.x, e.b.x), backY(e) + 10);
+    return Number.isFinite(x0) ? [x0, y0, x1, y1] : [0, 0, 200, 120];
+  }
+  function fitMap() {
+    const [x0, y0, x1, y1] = bounds();
+    const k = Math.min(1.25, (W() - 36) / Math.max(1, x1 - x0), (H() - 36) / Math.max(1, y1 - y0));
+    mcam.k = k; mcam.x = (x0 + x1) / 2 - W() / k / 2; mcam.y = (y0 + y1) / 2 - H() / k / 2;
+    applyCam();
+  }
+  function zoomMap(f, px, py) {
+    const k = Math.max(0.15, Math.min(4, mcam.k * f));
+    const wx = mcam.x + (px ?? W() / 2) / mcam.k, wy = mcam.y + (py ?? H() / 2) / mcam.k;
+    mcam.k = k; mcam.x = wx - (px ?? W() / 2) / k; mcam.y = wy - (py ?? H() / 2) / k;
+    applyCam();
+  }
+  function updateModeToggle(ref) {
+    const showMode = ref.kind === 'lvl' && ref.groups.length > 0;
+    modeBox.hidden = !showMode;
+    if (showMode) {
+      const hasL = (ref.layers || []).length > 0;
+      bLayers.textContent = hasL ? 'Contexts & layers' : 'Layers';
+      bGrouped.textContent = hasL ? 'Subsystems' : 'Grouped';
+      modeBox.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.layers === '1') === layersMode)));
+    }
+  }
+  function show(ref) {
+    V = viewOf(ref);
+    sizeBoxes(V);
+    if (V.frame) grid(V); else framed(V);
+    sel = null; selLayer = null;
+    draw();
+    fitMap();
+    crumbs();
+    updateModeToggle(ref);
+    listChanges();
+    counter();
+  }
+  function go(path, from) {
+    stack = path;
+    scene.style.transition = '';
+    show(path[path.length - 1]);
+    if (from) {
+      const back = V.nodes.find(n => n.ref === from || (n.ref && n.ref.sub === from));
+      if (back) { sel = back; mark(); }
+    }
+    if (!reduce) {
+      scene.style.opacity = 0;
+      requestAnimationFrame(() => { scene.style.transition = 'opacity 160ms'; scene.style.opacity = 1; });
+    }
+  }
+  const holderPath = P => (P.g && P.lvl.groups.length && !layersMode) ? [...pathTo(P.lvl), P.g] : pathTo(P.lvl);
+  function pathTo(x) {
+    if (x.kind === 'lvl') return x.part ? [...holderPath(x.part), x] : [x];
+    if (x.kind === 'grp') return [...pathTo(x.lvl), x];
+    if (x.kind === 'part') return [...holderPath(x), x];
+    if (x.kind === 'mach') return x.holder ? [...pathTo(x.holder.sub || x.holder), x] : [...pathTo(x.lvl), x];
+    return [top];
+  }
+  function enter(n) {
+    if (!n || !opens(n)) return;
+    const r = n.ref;
+    if (n.kind === 'ext' || n.kind === 'state') { go(pathTo(r.kind === 'grp' ? r : placeOf(r))); return; }
+    go([...stack, placeOf(r)]);
+  }
+  function upOne() { if (stack.length > 1) go(stack.slice(0, -1), stack[stack.length - 1]); }
+  function reveal(target) {
+    if (!target) return;
+    const n = target._n;
+    const b = n ? { x: n.x - n.w / 2, y: n.y - n.h / 2, width: n.w, height: n.h } : target.getBBox();
+    const vw = () => W() / mcam.k, vh = () => H() / mcam.k;
+    if (mcam.k >= 0.6 && b.x >= mcam.x && b.x + b.width <= mcam.x + vw() && b.y >= mcam.y && b.y + b.height <= mcam.y + vh()) return;
+    if (mcam.k < 0.6) mcam.k = Math.min(1, (W() - 40) / Math.max(1, b.width), (H() - 40) / Math.max(1, b.height));
+    mcam.x = b.x + b.width / 2 - vw() / 2; mcam.y = b.y + b.height / 2 - vh() / 2;
+    applyCam();
+  }
+  function setFull(on) {
+    if (full === on) return;
+    full = on;
+    root.classList.toggle('full', full);
+    fsBtn.textContent = full ? '✕' : '⤢';
+    fsBtn.title = full ? 'Exit full screen (Esc)' : 'Full screen (F)';
+    fsBtn.setAttribute('aria-label', full ? 'Exit full screen' : 'Full screen');
+    if (full) {
+      scrim = document.createElement('div'); scrim.className = 'mz-scrim';
+      scrim.onclick = () => setFull(false);
+      document.body.appendChild(scrim);
+      svg.focus({ preventScroll: true });
+    } else if (scrim) { scrim.remove(); scrim = null; }
+    requestAnimationFrame(fitMap);
+  }
+  const onDocKey = ev => {
+    if (!document.body.contains(root)) { document.removeEventListener('keydown', onDocKey, true); if (scrim) { scrim.remove(); scrim = null; } return; }
+    if (full && ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); setFull(false); }
+  };
+  document.addEventListener('keydown', onDocKey, true);
+
+  const hitNode = ev => { for (let t = ev.target; t && t !== svg; t = t.parentNode) if (t._n) return t._n; return null; };
+  const hitMach = ev => { for (let t = ev.target; t && t !== svg; t = t.parentNode) if (t._m) return t._m; return null; };
+  const hitBand = ev => { for (let t = ev.target; t && t !== svg; t = t.parentNode) if (t._grp) return t._grp; return null; };
+  const hitLayer = ev => { for (let t = ev.target; t && t !== svg; t = t.parentNode) if (t._lyr) return t._lyr; return null; };
+  let drag = null, downOn = null;
+  svg.addEventListener('pointerdown', ev => {
+    if (ev.button) return;
+    downOn = hitNode(ev);
+    svg.focus({ preventScroll: true });
+    drag = { x: ev.clientX, y: ev.clientY, cx: mcam.x, cy: mcam.y, moved: false, n: downOn, m: hitMach(ev), g: hitBand(ev), y: hitLayer(ev) };
+    svg.setPointerCapture(ev.pointerId);
+  });
+  svg.addEventListener('pointermove', ev => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    if (!drag.moved) return;
+    mcam.x = drag.cx - dx / mcam.k; mcam.y = drag.cy - dy / mcam.k;
+    applyCam();
+  });
+  svg.addEventListener('pointercancel', () => { drag = null; });
+  svg.addEventListener('pointerup', () => {
+    const d = drag; drag = null;
+    if (!d || d.moved) return;
+    if (d.m) go(pathTo(d.m));
+    else if (d.g) go([...stack, d.g]);
+    else if (d.y) { sel = null; selLayer = selLayer === d.y ? null : d.y; mark(); }
+    else { selLayer = null; sel = d.n; mark(); }
+  });
+  svg.addEventListener('dblclick', ev => { enter(hitNode(ev) || downOn); });
+  svg.addEventListener('wheel', ev => {
+    if (!ev.ctrlKey && !ev.metaKey && !full) return;
+    ev.preventDefault();
+    if (!ev.ctrlKey && !ev.metaKey) { mcam.x += ev.deltaX / mcam.k; mcam.y += ev.deltaY / mcam.k; return applyCam(); }
+    const r = svg.getBoundingClientRect();
+    zoomMap(Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.002)), ev.clientX - r.left, ev.clientY - r.top);
+  }, { passive: false });
+  const stepDir = (dx, dy) => {
+    const ns = V.nodes;
+    if (!sel) { sel = [...ns].sort((a, b) => a.x - b.x || a.y - b.y)[0] || null; return; }
+    let best = null, bs = Infinity;
+    for (const n of ns) {
+      if (n === sel) continue;
+      const vx = n.x - sel.x, vy = n.y - sel.y, along = vx * dx + vy * dy;
+      if (along <= 1) continue;
+      const s = along + 2.5 * Math.abs(vx * dy - vy * dx);
+      if (s < bs) { bs = s; best = n; }
+    }
+    if (best) sel = best;
+  };
+  svg.addEventListener('keydown', ev => {
+    const k = ev.key;
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[k]) { stepDir(...arrows[k]); mark(); if (sel) reveal(sel.el); }
+    else if (k === 'Enter') enter(sel);
+    else if (k === 'Escape' || k === 'Backspace') {
+      if (k === 'Escape' && full) { setFull(false); }
+      else if (sel || hot || selLayer) { sel = null; hot = null; selLayer = null; mark(); }
+      else if (stack.length > 1) upOne();
+      else return;
+    } else if (k === '+' || k === '=') zoomMap(1.25);
+    else if (k === '-') zoomMap(0.8);
+    else if (k === '0') fitMap();
+    else if (k === 'f' || k === 'F') setFull(!full);
+    else if (k === ']' && cmp >= 0) stepTo(at + 1);
+    else if (k === '[' && cmp >= 0) stepTo(at < 0 ? -1 : at - 1);
+    else return;
+    ev.preventDefault();
+  });
+
+  // controls
+  q('[data-up]').onclick = upOne;
+  q('[data-fit]').onclick = fitMap;
+  q('[data-zo]').onclick = () => zoomMap(0.8);
+  q('[data-zi]').onclick = () => zoomMap(1.25);
+  fsBtn.onclick = () => setFull(!full);
+  openBtn.onclick = () => enter(sel);
+  q('[data-next]').onclick = () => stepTo(at + 1);
+  q('[data-prev]').onclick = () => stepTo(at < 0 ? -1 : at - 1);
+  moreBtn.onclick = () => { moreEl.hidden = !moreEl.hidden; moreBtn.setAttribute('aria-expanded', String(!moreEl.hidden)); };
+  q('[data-keys]').textContent = 'Click or arrows choose · Double-click or Enter opens · Backspace up · [ ] step changes · ⌘-scroll zooms · F full screen';
+
+  // Layers vs Grouped toggle
+  const bLayers = mk('button', 'Layers', modeBox); bLayers.type = 'button'; bLayers.dataset.layers = '1'; bLayers.title = 'Show every layer expanded with cross-layer data flows';
+  const bGrouped = mk('button', 'Grouped', modeBox); bGrouped.type = 'button'; bGrouped.dataset.layers = '0'; bGrouped.title = 'Collapse each layer into one summary box';
+  bLayers.onclick = () => { if (!layersMode) { layersMode = true; show(stack[stack.length - 1]); } };
+  bGrouped.onclick = () => { if (layersMode) { layersMode = false; show(stack[stack.length - 1]); } };
+
+  // Comparisons
+  const cmpBtns = CMP.map((c, i) => {
+    const b = mk('button', c.label || `Comparison ${i + 1}`, cmpEl); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => turnCmp(cmp === i ? -1 : i);
+    return b;
+  });
+  const pressedCmp = () => cmpBtns.forEach((b, j) => b.setAttribute('aria-pressed', String(j === cmp)));
+  cmpEl.hidden = !CMP.length;
+  function turnCmp(i) {
+    compare(i); pressedCmp();
+    const gone = x => x.gone || (x.kind === 'part' && !opensPart(x));
+    let path = stack;
+    while (path.length > 1 && gone(path[path.length - 1])) path = path.slice(0, -1);
+    go(path.length ? path : [top]);
+  }
+
+  let wide = 0, tall = 0;
+  new ResizeObserver(() => {
+    if (!document.body.contains(root)) return;
+    if (root.clientWidth === wide && (!full || root.clientHeight === tall)) return;
+    wide = root.clientWidth; tall = root.clientHeight;
+    const narrow = wide < 620;
+    root.classList.toggle('narrow', narrow);
+    (narrow ? q('[data-mcmp]') : q('.bar')).insertBefore(cmpEl, narrow ? null : q('.mz-zoom'));
+    if (V) fitMap();
+  }).observe(root);
+
+  const open = mapData.open || {};
+  const listed = [...bad];
+  const initCmp = Number.isInteger(open.changes) && CMP[open.changes] ? open.changes : (CMP.length ? 0 : -1);
+  if (initCmp >= 0) { compare(initCmp); pressedCmp(); }
+  const startAt = open.at === undefined || open.at === '' ? top : byPath[open.at] ? placeOf(byPath[open.at]) : machByName[open.at] || top;
+  if (listed.length) {
+    badEl.hidden = false;
+    mk('p', listed.length === 1 ? 'This map has a problem to fix:' : `This map has ${listed.length} problems to fix:`, badEl);
+    const ul = mk('ul', '', badEl);
+    for (const t of listed.slice(0, 8)) mk('li', t, ul);
+  }
+  go(pathTo(startAt));
+}
 /* A heading over a short bulleted list; a string still renders, as one paragraph. */
 function bullets(v) { return !v?.length ? '' : Array.isArray(v) ? `<ul class="points">${v.map(x => `<li>${md(x)}</li>`).join('')}</ul>` : `<p>${md(v)}</p>`; }
 function points(title, v) { return v?.length ? `<section><h3>${esc(title)}</h3>${bullets(v)}</section>` : ''; }
@@ -2331,6 +3904,7 @@ function sourceCatalog() {
   ['backend', 'frontend'].forEach(s => (D[s]?.groups || []).forEach(g => g.items.forEach(i => out.push(`${s}:${i.id}`))));
   (D.skeptic?.insights || []).forEach(i => out.push(`skeptic:sk-${i.id}`));
   (D.skeptic?.holdsUp || []).forEach((h, i) => out.push(`skeptic:sk-hold-${i + 1}`));
+  if (D.architecture?.map) out.push('architecture:map');
   (D.architecture?.decisions || []).forEach(d => out.push(`architecture:${d.id}`));
   (D.principles?.items || []).forEach(p => out.push(`principles:p${p.n}`));
   (D.principles?.redFlags || []).filter(f => f.seen).forEach(f => out.push(`principles:flag-${f.name}`));
@@ -2350,6 +3924,8 @@ function sourceLabel(id) {
   const name = { overview: 'Overview', blastRadius: 'Blast radius', database: 'Database', backend: 'Backend', frontend: 'Frontend', architecture: 'Architecture', skeptic: 'Skeptic', principles: 'Design principles', verification: 'Verification', deadCode: 'Dead code', media: 'Demos' }[sec] || sec;
   const itemName = sec === 'skeptic' && item ? ((D.skeptic?.insights || []).find(i => 'sk-' + i.id === item)?.title || (D.skeptic?.holdsUp || [])[+item.replace('sk-hold-', '') - 1]?.title || item) : sec === 'principles' && item?.startsWith('flag-') ? item.slice(5)
     : sec === 'principles' && item?.startsWith('dup-') ? (D.principles.duplicates?.find(d => 'dup-' + d.id === item)?.title || item.slice(4)) : sec === 'principles' && item ? (D.principles.items.find(p => 'p' + p.n === item)?.title || item)
+    : sec === 'architecture' && item === 'map' ? 'Layers and data flows'
+    : sec === 'architecture' && item ? ((D.architecture?.decisions || []).find(d => d.id === item)?.title || item)
     : sec === 'deadCode' && item ? ((f => f?.label || f?.name)(deadFindings().find(f => 'dead-' + f.id === item)) || item) : item;
   return [name, itemName, tab && (TAB_WORDS[tab] || tab)].filter(Boolean).map(esc).join(' › ');
 }
@@ -2373,10 +3949,15 @@ async function openSource(id) {
   const [sec, item, tab] = id.split(':');
   if (currentSection() !== sec) { location.hash = sec; await new Promise(r => setTimeout(r, 60)); }
   if (!item) return;
+  if (sec === 'architecture') {
+    const doc = $('.arch-doc');
+    if (item === 'map') { doc?._switchTab?.('map'); return; }
+    doc?._switchTab?.('decisions');
+  }
   if (!nodeHandlers[item]) return;
   selectNode(item);
   const w = wins.get(item)?.el; if (w && tab) $(`[data-tab="${CSS.escape(tab)}"]`, w)?.click();
-  world?.querySelector(`.node[data-id="${CSS.escape(item)}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  $('#main')?.querySelector(`.node[data-id="${CSS.escape(item)}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
 document.addEventListener('click', e => { const c = e.target.closest('[data-src]'); if (c) { e.preventDefault(); openSource(c.dataset.src); } });
 

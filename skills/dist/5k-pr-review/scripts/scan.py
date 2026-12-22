@@ -794,6 +794,166 @@ SKEPTIC_KINDS = ("recommend", "consider")
 SKEPTIC_MAX = 5
 
 
+def arch_map_problems(m):
+    """The interactive architecture map (`architecture.map`): map files keyed by folder, optional counts, and
+    optional comparisons. Checks every reference between parts, groups, links, state machines and sub-maps so
+    broken names never reach the rendered canvas."""
+    if not isinstance(m, dict):
+        return ["architecture.map: must be an object with `maps`"]
+    maps = m.get("maps")
+    if not isinstance(maps, dict) or not maps:
+        return ["architecture.map.maps: give at least one map file keyed by its folder (\"\" for the top)"]
+    text = lambda v: isinstance(v, str) and bool(v.strip())
+    bad = []
+    root_key = "" if "" in maps else sorted(maps.keys(), key=len)[0]
+    by_path, mach_names, all_opens = {}, set(), []
+    inside = lambda path, folder: not folder or path == folder or path.startswith(folder + "/")
+    for folder, mf in maps.items():
+        where = f"{folder}/.architecture.json" if folder else ".architecture.json"
+        if not isinstance(mf, dict):
+            bad.append(f"architecture.map.maps[{folder!r}]: must be an object"); continue
+        if not text(mf.get("name")):
+            bad.append(f"{where}: missing name")
+        groups, layers = {}, {}
+        for k, g in enumerate(mf.get("groups") or []):
+            if not isinstance(g, dict) or not text(g.get("name")) or not text(g.get("why")):
+                bad.append(f"{where}.groups[{k}]: give name and why"); continue
+            groups[g["name"]] = g
+        for k, y in enumerate(mf.get("layers") or []):
+            if not isinstance(y, dict) or not text(y.get("name")) or not text(y.get("why")):
+                bad.append(f"{where}.layers[{k}]: give name and why"); continue
+            layers[y["name"]] = y
+        names = {}
+        parts = mf.get("parts")
+        if not isinstance(parts, list) or not parts:
+            bad.append(f"{where}.parts: give at least one part"); parts = []
+        for k, p in enumerate(parts):
+            if not isinstance(p, dict) or not text(p.get("name")) or not text(p.get("path")):
+                bad.append(f"{where}.parts[{k}]: give name and folder path"); continue
+            if p["name"] in names:
+                bad.append(f"{where}: names {p['name']} twice")
+            if not inside(p["path"], folder) or p["path"] == folder:
+                bad.append(f"{where}: part {p['name']} path {p['path']} must be a subfolder inside {folder or 'the project'}")
+            if p.get("group") and p["group"] not in groups:
+                bad.append(f"{where}: part {p['name']} names unknown group {p['group']}")
+            if p.get("layer") and p["layer"] not in layers:
+                bad.append(f"{where}: part {p['name']} names unknown layer {p['layer']}")
+            names[p["name"]] = "part"
+            by_path[p["path"]] = p["name"]
+        for k, o in enumerate(mf.get("outside") or []):
+            if not isinstance(o, dict) or not text(o.get("name")):
+                bad.append(f"{where}.outside[{k}]: give name"); continue
+            if o["name"] in names:
+                bad.append(f"{where}: names {o['name']} twice")
+            names[o["name"]] = "out"
+        for k, l in enumerate(mf.get("links") or []):
+            if not isinstance(l, dict) or not text(l.get("from")) or not text(l.get("to")) or not text(l.get("why")):
+                bad.append(f"{where}.links[{k}]: give from, to, and why"); continue
+            for end in ("from", "to"):
+                if l[end] not in names:
+                    bad.append(f"{where}.links[{k}]: {l[end]} is not a part or outside box there")
+        for k, mc in enumerate(mf.get("machines") or []):
+            if not isinstance(mc, dict) or not text(mc.get("name")) or not text(mc.get("in")):
+                bad.append(f"{where}.machines[{k}]: give name and `in`"); continue
+            if mc["name"] in mach_names:
+                bad.append(f"{where}: two machines are named {mc['name']}")
+            mach_names.add(mc["name"])
+            if names.get(mc["in"]) != "part":
+                bad.append(f"{where}: machine {mc['name']} needs `in` to name a part there")
+            states = mc.get("states")
+            if not isinstance(states, list) or len(states) < 2 or not all(text(s) for s in states):
+                bad.append(f"{where}: machine {mc['name']} needs at least two named states"); states = []
+            for j, mv in enumerate(mc.get("moves") or []):
+                if not isinstance(mv, dict) or mv.get("from") not in states or mv.get("to") not in states or not text(mv.get("why")):
+                    bad.append(f"{where}: machine {mc['name']}.moves[{j}] needs valid from/to states and why"); continue
+                if mv.get("by") and mv["by"] not in names:
+                    bad.append(f"{where}: machine {mc['name']}.moves[{j}] names unknown maker {mv['by']}")
+            for st_name, target in (mc.get("opens") or {}).items():
+                if st_name not in states:
+                    bad.append(f"{where}: machine {mc['name']}.opens names unknown state {st_name}")
+                all_opens.append((mc["name"], target))
+    for folder in maps:
+        if folder != root_key and folder not in by_path:
+            bad.append(f"architecture.map.maps[{folder!r}]: not a part's folder on a map above it")
+    for src_m, tgt_m in all_opens:
+        if tgt_m not in mach_names:
+            bad.append(f"architecture.map: machine {src_m} opens {tgt_m}, which is not a machine on the map")
+    for k, c in enumerate(m.get("compare") or []):
+        if not isinstance(c, dict) or not text(c.get("label")):
+            bad.append(f"architecture.map.compare[{k}]: give a label"); continue
+        files = c.get("files")
+        if files is not None:
+            if not isinstance(files, list) or any(not (isinstance(f, list) and len(f) == 4 and isinstance(f[0], str) and f[1] in ("+", "-", "~")) for f in files):
+                bad.append(f"architecture.map.compare[{k}].files: list of [path, '+'|'-'|'~', added, removed]")
+    return bad
+
+
+def cmd_arch_diff(o):
+    """Mechanical inputs for `architecture.map`: git file diff entries (`[[path, '+'|'-'|'~', add, del]]`),
+    folder file/line counts (`counts`), and any `.architecture.json` files present at base and head."""
+    o.head = o.head or "HEAD"
+    o.base = o.base or default_base(o.repo)
+    mb = git(o.repo, "merge-base", o.base, o.head).strip()
+    num = {}
+    for line in git(o.repo, "diff", "--numstat", "-M", f"{mb}..{o.head}").splitlines():
+        parts = line.split("\t")
+        if len(parts) < 3:
+            continue
+        add = 0 if parts[0] == "-" else int(parts[0])
+        rem = 0 if parts[1] == "-" else int(parts[1])
+        # For renames, git prints "old => new" or "{a => b}"; take the destination path for lookup by name-status.
+        num[parts[-1]] = (add, rem)
+    files = []
+    for line in git(o.repo, "diff", "--name-status", "-M", f"{mb}..{o.head}").splitlines():
+        cols = line.split("\t")
+        if len(cols) < 2:
+            continue
+        code = cols[0]
+        if code.startswith("R") and len(cols) >= 3:
+            old_p, new_p = cols[1], cols[2]
+            files.append([old_p, "-", 0, 0])
+            add, rem = num.get(new_p, (0, 0))
+            files.append([new_p, "+", add, rem])
+        elif code == "A":
+            add, rem = num.get(cols[1], (0, 0))
+            files.append([cols[1], "+", add, rem])
+        elif code == "D":
+            add, rem = num.get(cols[1], (0, 0))
+            files.append([cols[1], "-", add, rem])
+        else:
+            add, rem = num.get(cols[1], (0, 0))
+            files.append([cols[1], "~", add, rem])
+    counts = {}
+    if o.paths:
+        tracked = git(o.repo, "ls-tree", "-r", "--name-only", o.head).splitlines()
+        repo_path = Path(o.repo)
+        for folder in o.paths:
+            prefix = folder.rstrip("/")
+            matched = [p for p in tracked if p == prefix or p.startswith(prefix + "/")]
+            total_lines = 0
+            for rel in matched:
+                fp = repo_path / rel
+                try:
+                    raw = fp.read_bytes()
+                    if b"\x00" not in raw[:8192]:
+                        total_lines += raw.count(b"\n") + (1 if raw and not raw.endswith(b"\n") else 0)
+                except OSError:
+                    pass
+            counts[prefix] = {"files": len(matched), "lines": total_lines}
+    maps_head, maps_base = {}, {}
+    for ref, dst in ((o.head, maps_head), (mb, maps_base)):
+        for rel in git(o.repo, "ls-tree", "-r", "--name-only", ref).splitlines():
+            if rel == ".architecture.json" or rel.endswith("/.architecture.json"):
+                folder = "" if rel == ".architecture.json" else rel[:-len("/.architecture.json")]
+                try:
+                    dst[folder] = json.loads(git(o.repo, "show", f"{ref}:{rel}"))
+                except ValueError:
+                    pass
+    was = {k: maps_base.get(k) for k in set(maps_head) | set(maps_base) if maps_head.get(k) != maps_base.get(k)}
+    print(json.dumps({"base": mb[:12], "head": git(o.repo, "rev-parse", o.head).strip()[:12],
+                      "files": files, "counts": counts, "maps": maps_head, "was": was}, indent=1))
+
+
 def skeptic_problems(sk):
     """The skeptic's cards: each insight needs the problem first, then what to do instead, a kind the page groups
     by, and reviewers that ran; lists hold strings, and an illustration has both sides as rows."""
@@ -1056,6 +1216,10 @@ def cmd_verify(o):
     if "skeptic" in snap:
         bad += skeptic_problems(snap.get("skeptic"))
         checked.append("skeptic")
+    arch = snap.get("architecture")
+    if isinstance(arch, dict) and "map" in arch and arch["map"] is not None:
+        bad += arch_map_problems(arch["map"])
+        checked.append("architecture.map")
     if "custom" in snap:
         bad += custom_problems(snap.get("custom"), head)
         checked.append("custom")
@@ -1607,6 +1771,7 @@ def main():
     p = sub.add_parser("history", parents=[common]); p.add_argument("--snapshot", required=True)
     p = sub.add_parser("blast", parents=[common]); p.add_argument("--max-files", type=int, default=15, help="the most changed files to list by dependents")
     p = sub.add_parser("blast-level"); p.add_argument("--snapshot", required=True)
+    p = sub.add_parser("arch-diff", parents=[common]); p.add_argument("--paths", nargs="*", help="part folder paths to count files and lines for")
     p = sub.add_parser("started"); p.add_argument("--snapshot", required=True); p.add_argument("--note", help="a few words on what the rescan will do")
     p.add_argument("--change", metavar="REQUEST", help="mark a page change the reader asked for, quoting the request, instead of a rescan")
     p.add_argument("--id", help="with --change, the request id the page's message gives")
@@ -1621,7 +1786,7 @@ def main():
     p.add_argument("--snapshot", required=True); p.add_argument("--dry-run", action="store_true")
     o = ap.parse_args()
     {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components, "duplicates": cmd_duplicates,
-     "blast": cmd_blast, "blast-level": cmd_blast_level,
+     "blast": cmd_blast, "blast-level": cmd_blast_level, "arch-diff": cmd_arch_diff,
      "snapshot": cmd_snapshot, "history": cmd_history, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "wait": cmd_wait, "done": cmd_done, "handled": cmd_handled, "publish": cmd_publish}[o.cmd](o)
 
 
