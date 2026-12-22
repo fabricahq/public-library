@@ -20,6 +20,7 @@ The bundled script does the orchestration; you choose the target, supply context
 - Python 3.10 or later and Git, on macOS or Linux.
 - Claude Code (`claude`) on `PATH` and signed in. Reviewers and synthesis run on whatever login it uses.
 - Optional: Codex (`codex`) on `PATH` and signed in. Four reviewers run on Codex models so the panel mixes model families. With several `codex` on `PATH`, the panel uses the newest, because OpenAI refuses current models from an old Codex CLI. Without Codex, or when a Codex session fails, they run on Claude, and the page and `report.md` say so.
+- Optional: Antigravity CLI (`agy`) on `PATH` and signed in (`agy login`). `check-architecture` runs both Claude Opus 5.6 and Gemini Carbon in parallel and combines their findings into one table without an extra synthesis pass. Without `agy` signed in, `check-architecture` runs on Claude Opus 5.6 alone and notes that Gemini Carbon was skipped.
 - For `--pr`: the GitHub CLI (`gh`), signed in.
 
 ## Run a review

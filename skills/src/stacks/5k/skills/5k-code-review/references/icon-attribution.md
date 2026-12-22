@@ -7,7 +7,7 @@
 | Claude | [svgs/brands/claude.svg](https://fontawesome.com/icons/claude) | [CC BY 4.0](https://fontawesome.com/license/free) |
 | OpenAI | [svgs/brands/openai.svg](https://fontawesome.com/icons/openai) | [CC BY 4.0](https://fontawesome.com/license/free) |
 
-"Claude" is a trademark of Anthropic, PBC, and "OpenAI" is a trademark of OpenAI OpCo, LLC. The marks identify the vendor of each session's model and claim no affiliation or endorsement.
+"Claude" is a trademark of Anthropic, PBC, and "OpenAI" is a trademark of OpenAI OpCo, LLC. The marks identify the vendor of each session's model and claim no affiliation or endorsement. Antigravity sessions use a plain four-point geometric star SVG authored for this page.
 
 ## Reviewer icons
 

@@ -65,11 +65,14 @@ FAKE_CLAUDE = textwrap.dedent('''\
         print('overloaded', flush=True)
         sys.exit(1)
     if 'You are the synthesis step' in prompt:
-        names = re.findall(r'^## (check-[a-z-]+)$', prompt, re.M)
+        merges = []
+        for name, body in re.findall(r'^## (check-[a-z-]+)\\n+```json\\n(.*?)\\n```', prompt, re.M | re.S):
+            for f in json.loads(body).get('findings', []):
+                merges.append(f"{name}:{f['id']}")
         value = {'verdict': 'fix-first', 'summary': 'One blocking defect.',
             'conclusions': [{'kind': 'fix', 'headline': 'Loop drops the last item', 'detail': None, 'findings': ['S1']}], 'findings': [
             {'id': 'S1', 'impact': 'significant', 'likelihood': 'common', 'severity_reason': 'Every list loses its last item: significant and common.', 'category': 'defect', 'title': 'Off by one', 'file': 'app.py',
-             'line': '2', 'body': 'Confirmed.', 'fix': 'Use <=.', 'merges': [n + ':F1' for n in names]}],
+             'line': '2', 'body': 'Confirmed.', 'fix': 'Use <=.', 'merges': merges}],
             'dropped': [], 'questions': [{'question': 'Keep the old format?', 'why': 'Clients parse it.', 'blocking': True}]}
         text = 'Done.\\n```json\\n' + json.dumps(value) + '\\n```'
     elif os.environ.get('FAKE_BAD_FIRST') and 'did not meet the output contract' not in prompt:
@@ -105,6 +108,34 @@ FAKE_CODEX = textwrap.dedent('''\
     print(json.dumps({'type': 'turn.completed', 'usage': {'input_tokens': 500, 'cached_input_tokens': 100, 'output_tokens': 50}}))
     with open(out, 'w') as f:
         f.write('```json\\n' + os.environ['FAKE_REVIEW'] + '\\n```')
+''')
+
+FAKE_AGY = textwrap.dedent('''\
+    #!/usr/bin/env python3
+    import json, os, sys
+    if sys.argv[1:] == ['login', '--status']:
+        if os.environ.get('FAKE_AGY_SIGNED_OUT') or (os.environ.get('FAKE_AGY_REJECT_SANDBOX_ENV') and os.environ.get('GEMINI_HOME')):
+            print("Error: not signed in; run 'antigravity login' to sign in", file=sys.stderr)
+            sys.exit(1)
+        sys.exit(0)
+    if os.environ.get('FAKE_AGY_REJECT_SANDBOX_ENV') and os.environ.get('GEMINI_HOME'):
+        print(json.dumps({'event': 'result', 'result': {'conversation_id': 'c-1', 'status': 'ERROR', 'error': 'not signed in'}}))
+        sys.exit(1)
+    raw = sys.stdin.read()
+    with open(os.environ['FAKE_LOG'], 'a') as log:
+        log.write(json.dumps(['agy'] + sys.argv[1:]) + '\\n')
+    if os.environ.get('FAKE_AGY_FAIL'):
+        print(json.dumps({'event': 'result', 'result': {'conversation_id': 'c-1', 'status': 'ERROR', 'error': 'quota exceeded'}}))
+        sys.exit(1)
+    model = sys.argv[sys.argv.index('--model') + 1] if '--model' in sys.argv else 'gemini-4-carbon-high'
+    print(json.dumps({'event': 'init', 'conversation_id': 'c-1', 'init': {'model': model}}))
+    print(json.dumps({'event': 'step_update', 'step_update': {
+        'conversation_id': 'c-1', 'step_index': 1, 'state': 'DONE', 'step_type': 'tool',
+        'tool_name': 'read_file', 'tool_info': {'name': 'read_file', 'parameters': {'Path': 'app.py'}}}}))
+    review = os.environ.get('FAKE_AGY_REVIEW') or os.environ['FAKE_REVIEW']
+    print(json.dumps({'event': 'result', 'result': {
+        'conversation_id': 'c-1', 'status': 'SUCCESS', 'response': '```json\\n' + review + '\\n```',
+        'usage': {'input_tokens': 800, 'cache_read_tokens': 200, 'output_tokens': 150, 'thinking_tokens': 80}}}))
 ''')
 
 
@@ -854,7 +885,7 @@ class PanelRun(unittest.TestCase):
         self.assertEqual(len([c for c in self.calls() if c[0] == 'codex']), 1)
         report = (run_dir / 'report.md').read_text()
         self.assertIn('[!WARNING]', report)
-        self.assertIn('- check-correctness ran on claude-code opus: ran on Claude: codex failed', report)
+        self.assertIn('- check-correctness ran on claude-code claude-opus-5-6: ran on Claude: codex failed', report)
         self.assertIn('No reviewer ran on Codex, so this review had no second model family.', report)
         self.assertNotIn('check-docs ran on', report)
 
@@ -950,6 +981,139 @@ class PanelRun(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn('nothing to review', result.stderr)
         self.assertEqual(list((self.repo / '.git' / '5k-code-review').iterdir()), [])
+
+    def test_antigravity_model_and_event_parsing(self):
+        self.assertEqual(code_review.antigravity_model('gemini-4-carbon', 'high'), ('gemini-4-carbon-high', None))
+        self.assertEqual(code_review.antigravity_model('gemini-4-carbon', 'default'), ('gemini-4-carbon-medium', None))
+        self.assertEqual(code_review.antigravity_model('gemini-pro-orchestrator', 'default'), ('gemini-pro-orchestrator', None))
+        usage = {}
+        self.assertEqual(code_review.antigravity_event(json.dumps({'event': 'init', 'conversation_id': 'c-9'}), usage), (None, None, 'c-9'))
+        self.assertEqual(code_review.antigravity_event(json.dumps({'event': 'step_update', 'step_update': {
+            'conversation_id': 'c-9', 'state': 'DONE', 'step_type': 'tool', 'tool_name': 'read_file',
+            'tool_info': {'parameters': {'Path': 'app.py'}}}}), usage), ('read_file app.py', None, 'c-9'))
+        activity, text, cid = code_review.antigravity_event(json.dumps({'event': 'result', 'result': {
+            'conversation_id': 'c-9', 'status': 'SUCCESS', 'response': '{"ok": true}',
+            'usage': {'input_tokens': 1000, 'cache_read_tokens': 300, 'output_tokens': 200, 'thinking_tokens': 120}}}), usage)
+        self.assertEqual((activity, text, cid), (None, '{"ok": true}', 'c-9'))
+        self.assertEqual(usage, {'input': 1000, 'cached': 300, 'output': 200})
+        with self.assertRaises(RuntimeError) as raised:
+            code_review.antigravity_event(json.dumps({'event': 'result', 'result': {'status': 'ERROR', 'error': 'unknown model'}}), {})
+        self.assertIn('unknown model', str(raised.exception))
+
+    def test_check_architecture_runs_both_models_and_combines_findings(self):
+        self.install('claude', FAKE_CLAUDE)
+        self.install('agy', FAKE_AGY)
+        agy_review = {
+            'verdict': 'concerns', 'summary': 'Split the shallow wrapper.',
+            'findings': [{'id': 'F1', 'impact': 'minor', 'likelihood': 'common', 'severity_reason': 'Extra layer in routine path.',
+                          'category': 'policy', 'title': 'Shallow wrapper hides nothing', 'file': 'app.py', 'line': '1',
+                          'body': 'Pass-through adds indirection.', 'fix': 'Inline the wrapper.'}],
+            'unverified': [],
+            'checks': [{'check': 'Deep modules', 'result': 'partly', 'evidence': 'One shallow wrapper.'}],
+        }
+        result, state, run_dir = self.run_panel('--only', 'check-architecture', FAKE_AGY_REVIEW=json.dumps(agy_review))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        arch = state['reviewers']['check-architecture']
+        self.assertEqual(arch['status'], 'done')
+        self.assertEqual(len(arch['sessions']), 2)
+        self.assertEqual([s['agent']['harness'] for s in arch['sessions']], ['claude-code', 'antigravity'])
+        self.assertTrue(all(s['status'] == 'done' for s in arch['sessions']))
+        findings = arch['result']['findings']
+        self.assertEqual([f['id'] for f in findings], ['M1-F1', 'M2-F1'])
+        self.assertEqual([f['harness'] for f in findings], ['claude-code', 'antigravity'])
+        self.assertEqual([f['title'] for f in findings], ['Off by one', 'Shallow wrapper hides nothing'])
+        self.assertEqual(arch['result']['verdict'], 'blocking')
+        self.assertEqual(len(arch['result']['checks']), 2)
+        # Claude ran once for check-architecture and once for panel synthesis; agy ran once for check-architecture.
+        calls = self.calls()
+        self.assertEqual(len([c for c in calls if c[0] == 'claude']), 2)
+        agy_calls = [c for c in calls if c[0] == 'agy']
+        self.assertEqual(len(agy_calls), 1)
+        self.assertIn('gemini-4-carbon-high', agy_calls[0])
+        self.assertIn('--mode', agy_calls[0])
+        self.assertIn('plan', agy_calls[0])
+        # Both findings reached the panel synthesis.
+        self.assertEqual(state['synthesis']['result']['findings'][0]['merges'], ['check-architecture:M1-F1', 'check-architecture:M2-F1'])
+        self.assertIn('Gemini Carbon', (run_dir / 'report.html').read_text())
+
+    def test_multi_model_finding_ids_stay_stable_when_higher_severity_arrives_later(self):
+        medium = {'verdict': 'concerns', 'summary': 'Minor layering issue.',
+                  'findings': [{'id': 'F1', 'severity': 'medium', 'impact': 'minor', 'likelihood': 'common',
+                                'severity_reason': 'Minor', 'category': 'policy', 'title': 'Medium finding', 'body': 'b'}],
+                  'checks': [], 'unverified': []}
+        high = {'verdict': 'blocking', 'summary': 'Severe coupling issue.',
+                'findings': [{'id': 'F1', 'severity': 'high', 'impact': 'significant', 'likelihood': 'common',
+                              'severity_reason': 'High', 'category': 'defect', 'title': 'High finding', 'body': 'b'}],
+                'checks': [], 'unverified': []}
+        partial = code_review.aggregate_reviewer_results([
+            {'agent': {'harness': 'claude-code', 'model': 'claude-opus-5-6'}, 'result': medium},
+            {'agent': {'harness': 'antigravity', 'model': 'gemini-4-carbon'}, 'result': None},
+        ])
+        final = code_review.aggregate_reviewer_results([
+            {'agent': {'harness': 'claude-code', 'model': 'claude-opus-5-6'}, 'result': medium},
+            {'agent': {'harness': 'antigravity', 'model': 'gemini-4-carbon'}, 'result': high},
+        ])
+        self.assertEqual([(f['id'], f['title']) for f in partial['findings']], [('M1-F1', 'Medium finding')])
+        # Higher-severity finding sorts first, while the earlier finding keeps its exact ID M1-F1.
+        self.assertEqual([(f['id'], f['title']) for f in final['findings']], [('M2-F1', 'High finding'), ('M1-F1', 'Medium finding')])
+
+    def test_architecture_prompt_edit_round_trip_keeps_both_models(self):
+        repo = Path(tempfile.mkdtemp())
+        saved = code_review.save_settings(
+            repo, None,
+            {'reviewers/check-architecture.md': '---\nsummary: "Checks architecture"\nmode: append\n---\nAlso check module boundaries.\n'},
+            [],
+        )
+        arch = saved['all']['reviewers']['check-architecture']
+        self.assertEqual([a['harness'] for a in arch['agents']], ['claude-code', 'antigravity'])
+        self.assertFalse(arch['agent_overridden'])
+        # Explicitly setting a model replaces the built-in pair with that single agent and marks agent_overridden.
+        overridden = code_review.save_settings(
+            repo, None,
+            {'reviewers/check-architecture.md': '---\nsummary: "Checks architecture"\nharness: claude-code\nmodel: sonnet\neffort: high\n---\n'},
+            [],
+        )
+        arch_single = overridden['all']['reviewers']['check-architecture']
+        self.assertEqual([a['model'] for a in arch_single['agents']], ['sonnet'])
+        self.assertTrue(arch_single['agent_overridden'])
+        # The settings page snapshots agentOverridden and agents in `original` so Undo restores an explicit override after use-builtin.
+        html = (SKILL / 'assets' / 'panel.html').read_text()
+        self.assertRegex(html, r'const original = \{[^}]*agents:\s*e\.agents \|\| null,\s*agentOverridden:\s*!!e\.agent_overridden')
+
+    def test_check_architecture_skips_gemini_cleanly_when_agy_is_signed_out(self):
+        self.install('claude', FAKE_CLAUDE)
+        self.install('agy', FAKE_AGY)
+        result, state, run_dir = self.run_panel('--only', 'check-architecture', FAKE_AGY_SIGNED_OUT='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        arch = state['reviewers']['check-architecture']
+        self.assertEqual(arch['status'], 'done')
+        self.assertEqual([s['status'] for s in arch['sessions']], ['done', 'skipped'])
+        self.assertIn('not signed in', arch['note'])
+        # Claude ran only once for check-architecture (not duplicated) plus once for synthesis.
+        self.assertEqual(len([c for c in self.calls() if c[0] == 'claude']), 2)
+        self.assertEqual(len([c for c in self.calls() if c[0] == 'agy']), 0)
+        report = (run_dir / 'report.md').read_text()
+        self.assertIn('[!WARNING]', report)
+        self.assertIn('check-architecture', report)
+        self.assertIn('Gemini Carbon skipped', report)
+
+    def test_check_architecture_strips_host_sandbox_env_when_agy_login_succeeds_without_it(self):
+        self.install('claude', FAKE_CLAUDE)
+        self.install('agy', FAKE_AGY)
+        result, state, _ = self.run_panel(
+            '--only', 'check-architecture',
+            GEMINI_HOME='/tmp/isolated-host-home',
+            AGY_CLI_FORCE_FILE_TOKEN_STORAGE='1',
+            FAKE_AGY_REJECT_SANDBOX_ENV='1',
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        arch = state['reviewers']['check-architecture']
+        self.assertEqual(arch['status'], 'done')
+        self.assertEqual([s['status'] for s in arch['sessions']], ['done', 'done'])
+        self.assertEqual(len([c for c in self.calls() if c[0] == 'agy']), 1)
+        unset = arch['sessions'][1]['session'].get('unset_env')
+        self.assertIn('GEMINI_HOME', unset)
+        self.assertIn('AGY_CLI_FORCE_FILE_TOKEN_STORAGE', unset)
 
 
 if __name__ == '__main__':
