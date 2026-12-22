@@ -87,6 +87,14 @@ nav .section-title { margin: 0; padding: 10px 8px 4px; font-weight: 400; }
 .agent { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; font-size: 12.5px; }
 .agent svg { width: 14px; height: 14px; flex: none; }
 .agent .claude { color: var(--claude); }
+.agent .gemini { color: var(--accent); }
+.agent.skipped { opacity: .55; text-decoration: line-through; }
+.model-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.model-tag svg { width: 13px; height: 13px; flex: none; }
+.model-tag .claude { color: var(--claude); }
+.model-tag .gemini { color: var(--accent); }
+.sub-act { margin-top: 14px; }
+.sub-act-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 6px; }
 .effort { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--code); border-radius: 4px; padding: 0 5px; }
 .stats { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .stats span { white-space: nowrap; }
@@ -554,6 +562,7 @@ button svg.ck { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4
 .mpick .cicon, .mopt .cicon { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; }
 .mpick .cicon svg, .mopt .cicon svg { width: 15px; height: 15px; }
 .mpick .cicon .claude, .mopt .cicon .claude { color: var(--claude); }
+.mpick .cicon .gemini, .mopt .cicon .gemini, .mgroup .gemini { color: var(--accent); }
 /* Settings mode switch */
 .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
 .mode-detail a { color: var(--accent); text-decoration: none; }
@@ -719,7 +728,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 1
 const inline = document.getElementById('inline-state').textContent.trim();
 let state = inline ? JSON.parse(inline) : null;
 const ui = {
-  view: '__synthesis', tab: {}, q: '', sev: 'all', cat: 'all', who: 'all', dir: 'all', out: 'all', raw: false, archivedView: false,
+  view: '__synthesis', tab: {}, q: '', sev: 'all', cat: 'all', who: 'all', mod: 'all', dir: 'all', out: 'all', raw: false, archivedView: false,
   detail: null, picked: new Set(), lostConnection: false, dialog: false, draft: '',
   wrapCode: false,  // Wrap long lines in the Code tab; each viewer's choice is remembered in their browser.
 };
@@ -775,6 +784,7 @@ function recall(key) { try { return JSON.parse(localStorage.getItem(key) || 'nul
 const LOGOS = {
   'claude-code': '<svg class="claude" viewBox="0 0 512 512" role="img" aria-label="Claude"><path fill="currentColor" d="M100.4 340.5l100.7-56.5 1.7-4.9-1.7-2.7-4.9 0-16.8-1-57.5-1.6-49.9-2.1-48.3-2.6-12.2-2.6-11.4-15 1.2-7.5 10.2-6.9 14.7 1.3c18.9 1.3 45.9 3.1 81 5.6l35.2 2.1 52.2 5.4 8.3 0 1.2-3.4-2.8-2.1-2.2-2.1-50.3-34.1-54.4-36-28.5-20.7-15.4-10.5-7.8-9.8-3.4-21.5 14-15.4 18.8 1.3 4.8 1.3 19 14.7 40.7 31.5 53.1 39.1 7.8 6.5 3.1-2.2 .4-1.6-3.5-5.8-28.9-52.2-30.8-53.1-13.7-22-3.6-13.2c-1.3-5.4-2.2-10-2.2-15.5l15.9-21.6 8.8-2.8 21.2 2.8 8.9 7.8 13.2 30.2 21.4 47.5 33.2 64.6 9.7 19.2 5.2 17.8 1.9 5.4 3.4 0 0-3.1 2.7-36.4 5-44.7 4.9-57.5 1.7-16.2 8-19.4 15.9-10.5 12.4 5.9 10.2 14.7-1.4 9.5-6.1 39.5-11.9 61.9-7.8 41.5 4.5 0 5.2-5.2 21-27.8 35.2-44.1 15.5-17.5 18.1-19.3 11.6-9.2 22 0 16.2 24.1-7.3 24.9-22.7 28.7-18.8 24.4-27 36.3-16.8 29 1.6 2.3 4-.4 60.9-13 32.9-5.9 39.3-6.7 17.8 8.3 1.9 8.4-7 17.2-42 10.4-49.2 9.8-73.3 17.3-.9 .7 1 1.3 33 3.1 14.1 .8 34.6 0 64.4 4.8 16.8 11.1 10.1 13.6-1.7 10.4-25.9 13.2c-15.5-3.7-54.4-12.9-116.6-27.7l-28-7-3.9 0 0 2.3 23.3 22.8 42.7 38.6 53.5 49.8 2.7 12.3-6.9 9.7-7.3-1-47-35.4-18.1-15.9-41.1-34.6-2.7 0 0 3.6 9.5 13.9 50 75.2 2.6 23-3.6 7.5-13 4.5-14.2-2.6-29.3-41.1-30.2-46.3-24.4-41.5-3 1.7-14.4 154.8-6.7 7.9-15.5 5.9-13-9.8-6.9-15.9 6.9-31.5 8.3-41.1 6.7-32.7 6.1-40.6 3.6-13.5-.2-.9-3 .4-30.6 42-46.5 62.9-36.8 39.4-8.8 3.5-15.3-7.9 1.4-14.1 8.5-12.6 50.9-64.8 30.7-40.2 19.8-23.2-.1-3.4-1.2 0-135.3 87.8-24.1 3.1-10.4-9.7 1.3-15.9 4.9-5.2 40.7-28-.1 .1 0 .1z"/></svg>',
   codex: '<svg class="openai" viewBox="0 0 512 512" role="img" aria-label="OpenAI"><path fill="currentColor" d="M196.4 185.8l0-48.6c0-4.1 1.5-7.2 5.1-9.2l97.8-56.3c13.3-7.7 29.2-11.3 45.6-11.3 61.4 0 100.4 47.6 100.4 98.3 0 3.6 0 7.7-.5 11.8L343.3 111.1c-6.1-3.6-12.3-3.6-18.4 0L196.4 185.8zM424.7 375.2l0-116.2c0-7.2-3.1-12.3-9.2-15.9L287 168.4 329 144.3c3.6-2 6.7-2 10.2 0L437 200.7c28.2 16.4 47.1 51.2 47.1 85 0 38.9-23 74.8-59.4 89.6l0 0zM166.2 272.8l-42-24.6c-3.6-2-5.1-5.1-5.1-9.2l0-112.6c0-54.8 42-96.3 98.8-96.3 21.5 0 41.5 7.2 58.4 20L175.4 108.5c-6.1 3.6-9.2 8.7-9.2 15.9l0 148.5 0 0zm90.4 52.2l-60.2-33.8 0-71.7 60.2-33.8 60.2 33.8 0 71.7-60.2 33.8zm38.7 155.7c-21.5 0-41.5-7.2-58.4-20l100.9-58.4c6.1-3.6 9.2-8.7 9.2-15.9l0-148.5 42.5 24.6c3.6 2 5.1 5.1 5.1 9.2l0 112.6c0 54.8-42.5 96.3-99.3 96.3l0 0zM173.8 366.5L76.1 310.2c-28.2-16.4-47.1-51.2-47.1-85 0-39.4 23.6-74.8 59.9-89.6l0 116.7c0 7.2 3.1 12.3 9.2 15.9l128 74.2-42 24.1c-3.6 2-6.7 2-10.2 0zm-5.6 84c-57.9 0-100.4-43.5-100.4-97.3 0-4.1 .5-8.2 1-12.3l100.9 58.4c6.1 3.6 12.3 3.6 18.4 0l128.5-74.2 0 48.6c0 4.1-1.5 7.2-5.1 9.2l-97.8 56.3c-13.3 7.7-29.2 11.3-45.6 11.3l0 0zm127 60.9c62 0 113.7-44 125.4-102.4 57.3-14.9 94.2-68.6 94.2-123.4 0-35.8-15.4-70.7-43-95.7 2.6-10.8 4.1-21.5 4.1-32.3 0-73.2-59.4-128-128-128-13.8 0-27.1 2-40.4 6.7-23-22.5-54.8-36.9-89.6-36.9-62 0-113.7 44-125.4 102.4-57.3 14.8-94.2 68.6-94.2 123.4 0 35.8 15.4 70.7 43 95.7-2.6 10.8-4.1 21.5-4.1 32.3 0 73.2 59.4 128 128 128 13.8 0 27.1-2 40.4-6.7 23 22.5 54.8 36.9 89.6 36.9z"/></svg>',
+  antigravity: '<svg class="gemini" viewBox="0 0 24 24" role="img" aria-label="Antigravity"><path fill="currentColor" d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10 5.2-.6 9.4-4.8 10-10z"/></svg>',
 };
 // Reviewer icons: path data from Lucide 0.460.0 (lucide-static), ISC License, https://lucide.dev/license.
 // Reviewer icons: a curated set of Lucide 0.460.0 icons (ISC), chosen per reviewer with `icon:` in its settings.
@@ -834,22 +844,30 @@ function guessIcon(name) {
   const hit = rules.find(([re]) => re.test(name));
   return hit ? hit[1] : 'eye';
 }
-// opus → Opus, claude-opus-5-5 → Opus 5.5, gpt-6.2-sol → GPT-6.2 Sol
+// opus → Opus, claude-opus-5-6 → Opus 5.6, gpt-6.2-sol → GPT-6.2 Sol, gemini-4-carbon-high → Gemini Carbon
 function modelName(model) {
   const m = String(model || '');
   const listed = state && state.models && state.models.find(entry => entry.id === m);
   if (listed) return listed.name;
+  const gemini = m.match(/^gemini-(?:[\d.]+-)?([a-z]+)(?:-(?:low|medium|high|xhigh|max))?$/i);
+  if (gemini) return `Gemini ${gemini[1][0].toUpperCase()}${gemini[1].slice(1)}`;
   const gpt = m.match(/^gpt-([\d.]+)(?:-(.+))?$/i);
   if (gpt) return `GPT-${gpt[1]}${gpt[2] ? ' ' + gpt[2].split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : ''}`;
   const claude = m.replace(/^claude-/, '').match(/^([a-z]+)(?:-(\d+)(?:-(\d+))?)?/i);
   if (claude) return claude[1][0].toUpperCase() + claude[1].slice(1) + (claude[2] ? ` ${claude[2]}${claude[3] ? '.' + claude[3] : ''}` : '');
   return m;
 }
-function agentChip(entry) {
+function singleAgentChip(entry) {
   const a = entry.agent;
   if (!a) return '';
   const model = entry.served_model || a.model;
-  return `<span class="agent" title="${esc(a.harness)} · ${esc(model)}">${LOGOS[a.harness] || ''}${esc(modelName(model))}${a.effort && a.effort !== 'default' ? `<span class="effort" title="Reasoning effort">${esc(a.effort)}</span>` : ''}</span>`;
+  const skipped = entry.status === 'skipped' ? ' skipped' : '';
+  const note = entry.status === 'skipped' && entry.note ? ` (${entry.note})` : '';
+  return `<span class="agent${skipped}" title="${esc(a.harness)} · ${esc(model)}${esc(note)}">${LOGOS[a.harness] || ''}${esc(modelName(model))}${a.effort && a.effort !== 'default' ? `<span class="effort" title="Reasoning effort">${esc(a.effort)}</span>` : ''}</span>`;
+}
+function agentChip(entry) {
+  if (entry.sessions && entry.sessions.length > 1) return entry.sessions.map(singleAgentChip).join('');
+  return singleAgentChip(entry);
 }
 function statsLine(entry) {
   const u = entry.usage || {};
@@ -888,7 +906,7 @@ function rawRows(only) {
       const ref = `${name}:${f.id}`;
       rows.push({
         key: 'R:' + ref, id: f.id, severity: f.severity, impact: f.impact, likelihood: f.likelihood, reason: f.severity_reason, category: f.category, title: f.title, file: f.file, line: f.line,
-        body: f.body, fix: f.fix, rule: f.rule || null, reviewers: [name], ref,
+        body: f.body, fix: f.fix, rule: f.rule || null, reviewers: [name], ref, model: f.model || null, harness: f.harness || null,
         outcome: mergedInto[ref] ? `in ${mergedInto[ref]}` : dropped[ref] ? 'dropped' : '', droppedReason: dropped[ref],
       });
     }
@@ -956,9 +974,10 @@ function filtered(rows) {
   return rows.filter(r => !!gone[r.key] === ui.archivedView && (ui.sev === 'all' || (ui.sev === 'blocks' ? BLOCKING.includes(r.severity) : r.severity === ui.sev))
     && (ui.cat === 'all' || r.category === ui.cat)
     && (ui.who === 'all' || r.reviewers.includes(ui.who))
+    && (ui.mod === 'all' || (r.model && modelName(r.model) === ui.mod))
     && (ui.dir === 'all' || folder(r) === ui.dir)
     && (ui.out === 'all' || outcomeKind(r) === ui.out)
-    && (!q || [r.id, r.title, r.body, r.fix, r.file, r.reviewers.join(' ')].join(' ').toLowerCase().includes(q)));
+    && (!q || [r.id, r.title, r.body, r.fix, r.file, r.reviewers.join(' '), r.model ? modelName(r.model) : ''].join(' ').toLowerCase().includes(q)));
 }
 
 /* ---------- the findings table ---------- */
@@ -986,6 +1005,13 @@ function filterOptions(rows, field) {
     ...SEVERITIES.map(level => tally(level, SEVERITY_WORDS[level][0], r => r.severity === level, sevDot(level)))];
   if (field === 'cat') return [all('All types'), ...[...new Set(rows.map(r => r.category).filter(Boolean))].map(c => tally(c, words(CATEGORY_WORDS, c)[0], r => r.category === c))];
   if (field === 'who') return [all('All reviewers'), ...[...new Set(rows.flatMap(r => r.reviewers))].map(w => tally(w, reviewerLabel(w), r => r.reviewers.includes(w), reviewerIcon(w)))];
+  if (field === 'mod') {
+    const seen = [...new Set(rows.map(r => r.model ? modelName(r.model) : '').filter(Boolean))];
+    return seen.length < 2 ? [] : [all('All models'), ...seen.map(name => {
+      const sample = rows.find(r => r.model && modelName(r.model) === name);
+      return tally(name, name, r => r.model && modelName(r.model) === name, sample && LOGOS[sample.harness]);
+    })];
+  }
   if (field === 'dir') {
     const folder = folderOf(rows), seen = [...new Set(rows.map(folder).filter(Boolean))].sort();
     return seen.length < 2 ? [] : [all('All folders'), ...seen.map(d => ({ ...tally(d, d.slice(folder.prefix.length), r => folder(r) === d), mono: true, title: d }))];
@@ -999,7 +1025,7 @@ function filterOptions(rows, field) {
 }
 // A filter whose value no longer exists in these rows goes back to showing everything.
 function settleFilters(rows, withReviewer) {
-  for (const field of ['cat', 'who', 'dir', 'out']) if (ui[field] !== 'all' && !filterOptions(rows, field).some(o => o.value === ui[field])) ui[field] = 'all';
+  for (const field of ['cat', 'who', 'mod', 'dir', 'out']) if (ui[field] !== 'all' && !filterOptions(rows, field).some(o => o.value === ui[field])) ui[field] = 'all';
   if (!withReviewer) ui.who = 'all';
 }
 function toolbar(rows, withReviewer) {
@@ -1039,7 +1065,8 @@ function sortRows(shown, rows) {
   if (!ui.sort) return shown;
   const num = r => r.key.startsWith('S:') ? Number(r.id.replace(/^S/, '')) || 0 : rows.indexOf(r);
   const key = { num, sev: r => SEVERITIES.indexOf(r.severity), title: r => String(r.title || '').toLowerCase(),
-    who: r => r.reviewers.map(reviewerLabel).join(', ').toLowerCase(), out: r => OUTCOME_ORDER[outcomeKind(r)] * 1000 + (Number(String(r.outcome || '').replace(/\D/g, '')) || 0) }[ui.sort.col];
+    who: r => r.reviewers.map(reviewerLabel).join(', ').toLowerCase(), mod: r => String(r.model ? modelName(r.model) : '').toLowerCase(),
+    out: r => OUTCOME_ORDER[outcomeKind(r)] * 1000 + (Number(String(r.outcome || '').replace(/\D/g, '')) || 0) }[ui.sort.col];
   if (!key) return shown;
   const sign = ui.sort.dir === 'desc' ? -1 : 1;
   return shown.map((r, i) => [key(r), i, r]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]) * (a[0] === b[0] ? 1 : sign)).map(x => x[2]);
@@ -1275,6 +1302,7 @@ function detailHtml(r) {
       ${r.impact && r.likelihood ? `<div class="fact" title="${esc(sevHint)}"><dt>Why</dt><dd>${esc(IMPACT_WORDS[r.impact] || r.impact)} × ${esc(r.likelihood)}</dd></div>` : ''}
       ${r.category ? `<div class="fact" title="${esc(catHint)}"><dt>Type</dt><dd>${esc(catWord)}</dd></div>` : ''}
       ${finders.length ? `<div class="fact"><dt>Found by</dt><dd>${finders.map(w => reviewerTag(w, r.merges)).join('<span class="sep">,</span> ')}</dd></div>` : ''}
+      ${r.model ? `<div class="fact"><dt>Model</dt><dd><span class="model-tag">${LOGOS[r.harness] || ''}${esc(modelName(r.model))}</span></dd></div>` : ''}
       ${where ? `<div class="fact wide"><dt>Where</dt><dd>${where}</dd></div>` : ''}
       ${outcome}
       ${archivedAt ? `<div class="fact"><dt>Archived</dt><dd>${esc(new Date(archivedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</dd></div>` : ''}
@@ -1315,7 +1343,7 @@ function closeDetail() {
 function gotoFinding(key) {
   if (ui.detail) { ui.detail = null; renderDetail(); }
   ui.view = '__synthesis'; ui.tab.__synthesis = 'findings'; ui.raw = false;
-  ui.q = ''; ui.sev = 'all'; ui.cat = 'all'; ui.who = 'all'; ui.dir = 'all'; ui.out = 'all';
+  ui.q = ''; ui.sev = 'all'; ui.cat = 'all'; ui.who = 'all'; ui.mod = 'all'; ui.dir = 'all'; ui.out = 'all';
   renderChrome(); renderPane(true);
   highlightRow(key);
 }
@@ -1346,15 +1374,16 @@ function walkMark(r) {
   const words = walk.result ? (OUTCOME_WORDS[walk.result.outcome] || [walk.result.outcome])[0] : walk.status === 'running' ? 'Recording now' : walk.status;
   return ` <span class="walk-mark o-${esc(walk.result ? walk.result.outcome : walk.status)}" title="Video walkthrough: ${esc(words)}">${VIDEO_SVG}</span>`;
 }
-function tableHtml(rows, { reviewerCol, outcomeCol }) {
+function tableHtml(rows, { reviewerCol, outcomeCol, modelCol }) {
   const shown = sortRows(filtered(rows), rows);
-  const cols = 4 + (reviewerCol ? 1 : 0) + (outcomeCol ? 1 : 0);
+  const cols = 4 + (reviewerCol ? 1 : 0) + (modelCol ? 1 : 0) + (outcomeCol ? 1 : 0);
   const pickedShown = shown.filter(r => ui.picked.has(r.key)).length;
   const allOn = shown.length > 0 && pickedShown === shown.length, someOn = pickedShown > 0 && !allOn;
   const body = shown.map(r => {
     const where = r.file ? pathHtml(r.file, r.line) : '';
     const picked = ui.picked.has(r.key);
     const who = r.reviewers.slice(0, 2).map(w => reviewerTag(w, r.merges)).join('') + (r.reviewers.length > 2 ? `<span class="chip more">+${r.reviewers.length - 2}</span>` : '');
+    const mod = r.model ? `<span class="model-tag" title="${esc(r.harness || '')} · ${esc(r.model)}">${LOGOS[r.harness] || ''}${esc(modelName(r.model))}</span>` : '';
     const num = r.key.startsWith('S:') ? r.id.replace(/^S/, '') : String(rows.indexOf(r) + 1);
     const outcome = r.outcome && r.outcome.startsWith('in ') ? `<button type="button" class="linkish" data-goto="S:${esc(r.outcome.slice(3))}" title="Merged into the synthesis's finding ${esc(r.outcome.slice(4))}; click to show it">→ Finding ${esc(r.outcome.slice(4))}</button>` : r.outcome === 'dropped' ? `<span title="${esc(r.droppedReason || '')}">Dropped</span>` : '';
     return `<tr class="row ${picked ? 'picked' : ''} ${ui.detail === r.key ? 'current' : ''}" data-key="${esc(r.key)}" tabindex="0">
@@ -1363,11 +1392,12 @@ function tableHtml(rows, { reviewerCol, outcomeCol }) {
         <td><span class="pill sev-${esc(r.severity)}">${esc(words(SEVERITY_WORDS, r.severity)[0])}</span></td>
         <td><div class="ftitle">${inlineMd(r.title)}${walkMark(r)}</div>${where ? `<div class="where" title="${esc([r.file, r.line].filter(Boolean).join(':'))}">${where}</div>` : ''}</td>
         ${reviewerCol ? `<td><div class="whos">${who}</div></td>` : ''}
+        ${modelCol ? `<td>${mod}</td>` : ''}
         ${outcomeCol ? `<td class="outcome">${outcome}</td>` : ''}
       </tr>`;
   }).join('');
   return `<div class="table-wrap"><table>
-      <thead><tr><th class="pick" title="Select all shown"><input type="checkbox" data-pickall ${allOn ? 'checked' : ''} data-some="${someOn ? 1 : ''}" aria-label="Select all shown findings" ${shown.length ? '' : 'disabled'}></th><th class="hcol"${ariaSort('num')}>${sortButton('num', '#')}</th>${headFilter('h-sev', 'Severity', [{ options: filterOptions(rows, 'sev') }], '', 'sev')}${headFilter('h-finding', 'Finding', [{ title: 'Type', options: filterOptions(rows, 'cat') }, { title: 'Folder', options: filterOptions(rows, 'dir') }], '', 'title')}${reviewerCol ? headFilter('h-who', 'Found by', [{ options: filterOptions(rows, 'who') }], '', 'who') : ''}${outcomeCol ? headFilter('h-out', 'Merged into', [{ options: filterOptions(rows, 'out') }], 'What the synthesis did with this finding', 'out') : ''}</tr></thead>
+      <thead><tr><th class="pick" title="Select all shown"><input type="checkbox" data-pickall ${allOn ? 'checked' : ''} data-some="${someOn ? 1 : ''}" aria-label="Select all shown findings" ${shown.length ? '' : 'disabled'}></th><th class="hcol"${ariaSort('num')}>${sortButton('num', '#')}</th>${headFilter('h-sev', 'Severity', [{ options: filterOptions(rows, 'sev') }], '', 'sev')}${headFilter('h-finding', 'Finding', [{ title: 'Type', options: filterOptions(rows, 'cat') }, { title: 'Folder', options: filterOptions(rows, 'dir') }], '', 'title')}${reviewerCol ? headFilter('h-who', 'Found by', [{ options: filterOptions(rows, 'who') }], '', 'who') : ''}${modelCol ? headFilter('h-mod', 'Model', [{ options: filterOptions(rows, 'mod') }], '', 'mod') : ''}${outcomeCol ? headFilter('h-out', 'Merged into', [{ options: filterOptions(rows, 'out') }], 'What the synthesis did with this finding', 'out') : ''}</tr></thead>
       <tbody>${body || `<tr><td colspan="${cols}" class="empty">${ui.archivedView ? 'No archived findings match these filters.' : rows.length ? 'No open findings match these filters.' : 'No findings.'}</td></tr>`}</tbody>
     </table></div>
     <div class="count-line">${ui.archivedView ? `${plural(shown.length, 'archived finding')}. Open one to unarchive it.` : `${shown.length === rows.length ? plural(rows.length, 'finding') : `${shown.length} of ${plural(rows.length, 'finding')}`}${pickedShown ? `, ${pickedShown} selected` : ''}. Click a row to open it; tick the ones to hand off (Shift-click for a range).`}</div>`;
@@ -1461,24 +1491,28 @@ function sessionCommand(entry) {
   const s = entry.session;
   if (!s || !s.id) return '';
   const q = v => /^[\w@%+=:,./-]+$/.test(v) ? v : `'${v.replace(/'/g, `'\\''`)}'`;
-  return s.harness === 'codex' ? `codex resume ${q(s.id)}` : `mkdir -p ${q(s.cwd)} && cd ${q(s.cwd)} && claude --resume ${q(s.id)}`;
+  if (s.harness === 'codex') return `codex resume ${q(s.id)}`;
+  if (s.harness === 'antigravity') return `agy --conversation ${q(s.id)}`;
+  return `mkdir -p ${q(s.cwd)} && cd ${q(s.cwd)} && claude --resume ${q(s.id)}`;
 }
-function sessionLink(entry) {
+function sessionLink(entry, label) {
   const command = sessionCommand(entry);
   if (!command || entry.status === 'running') return '';
-  return `<button type="button" class="linkish" data-act="copy-session" data-command="${esc(command)}" title="Copies: ${esc(command)}">Copy command to open this session</button>`;
+  return `<button type="button" class="linkish" data-act="copy-session" data-command="${esc(command)}" title="Copies: ${esc(command)}">${esc(label || 'Copy command to open this session')}</button>`;
 }
 function reviewerView(name) {
   const entry = state.reviewers[name];
   const r = entry.result;
+  const multi = entry.sessions && entry.sessions.length > 1;
   const tab = ui.tab[name] || (entry.status === 'running' ? 'activity' : 'findings');
   const rows = rawRows(name);
-  const steps = entry.steps || [];
+  const modelCol = multi || rows.some(row => row.model);
+  const steps = multi ? entry.sessions.flatMap(s => s.steps || []) : (entry.steps || []);
   const live = entry.status === 'running';
-  const logLink = inline ? '' : `<a class="raw" href="log/${esc(name)}" target="_blank" rel="noopener">Raw session log</a>`;
+  const logLink = inline || multi ? '' : `<a class="raw" href="log/${esc(name)}" target="_blank" rel="noopener">Raw session log</a>`;
   const head = `<div class="pane-head"><h2>${esc(reviewerLabel(name))}</h2>${statusPill(entry.status)}${r ? severityCounts(r.findings) : ''}</div>
     <p class="pane-desc">${esc(entry.focus)}</p>
-    <div class="pane-meta">${agentChip(entry)}${statsLine(entry)}${live && tab !== 'activity' ? `<button type="button" class="linkish watch" data-tab="activity"><span class="live-dot"></span>Watch live</button>` : ''}${sessionLink(entry)}${logLink}</div>
+    <div class="pane-meta">${agentChip(entry)}${statsLine(entry)}${live && tab !== 'activity' ? `<button type="button" class="linkish watch" data-tab="activity"><span class="live-dot"></span>Watch live</button>` : ''}${multi ? '' : sessionLink(entry)}${logLink}</div>
     ${entry.note ? `<div class="fallback">${esc(entry.note)}</div>` : ''}
     ${entry.source && entry.source !== 'built-in' ? `<div class="src-note" title="${esc(entry.source)}">Customized by ${/(^|\s)\.fabrica\/5k-code-review\//.test(entry.source) ? 'this repository' : 'your organization'}</div>` : ''}
     ${entry.status === 'failed' || entry.status === 'cancelled' ? `<div class="banner">${esc(entry.error)}</div>` : ''}
@@ -1486,11 +1520,11 @@ function reviewerView(name) {
   const tabBtn = (id, label, n) => `<button type="button" class="tab ${tab === id ? 'on' : ''}" data-tab="${id}">${label}${n !== undefined ? `<span class="n">${n}</span>` : ''}</button>`;
   const checks = (r && r.checks) || [];
   let body = '';
-  if (tab === 'findings') body = r ? toolbar(rows, false) + `<div id="table">${tableHtml(rows, { outcomeCol: !!state.synthesis.result })}</div>` : `<div class="empty">${entry.status === 'queued' ? 'Queued.' : 'No findings yet.'}</div>`;
-  if (tab === 'checks') body = checks.length ? `<div class="checks">${checks.map(c => `<div class="check"><span><span class="pill r-${esc(c.result)}">${esc(c.result.replace('-', ' '))}</span></span><div><div class="what">${inlineMd(c.check)}</div>${c.evidence ? `<div class="why">${inlineMd(c.evidence)}</div>` : ''}</div></div>`).join('')}</div>`
-    + ((r && r.unverified) || []).map(u => `<div class="check"><span><span class="pill r-unverified">unverified</span></span><div><div class="what">${inlineMd(u.claim)}</div><div class="why">${inlineMd(u.reason)}</div></div></div>`).join('')
+  if (tab === 'findings') body = r ? toolbar(rows, false) + `<div id="table">${tableHtml(rows, { outcomeCol: !!state.synthesis.result, modelCol })}</div>` : `<div class="empty">${entry.status === 'queued' ? 'Queued.' : 'No findings yet.'}</div>`;
+  if (tab === 'checks') body = checks.length ? `<div class="checks">${checks.map(c => `<div class="check"><span><span class="pill r-${esc(c.result)}">${esc(c.result.replace('-', ' '))}</span></span><div><div class="what">${inlineMd(c.check)}${c.model ? ` <span class="model-tag">${LOGOS[c.harness] || ''}${esc(modelName(c.model))}</span>` : ''}</div>${c.evidence ? `<div class="why">${inlineMd(c.evidence)}</div>` : ''}</div></div>`).join('')}</div>`
+    + ((r && r.unverified) || []).map(u => `<div class="check"><span><span class="pill r-unverified">unverified</span></span><div><div class="what">${inlineMd(u.claim)}${u.model ? ` <span class="model-tag">${LOGOS[u.harness] || ''}${esc(modelName(u.model))}</span>` : ''}</div><div class="why">${inlineMd(u.reason)}</div></div></div>`).join('')
     : `<div class="empty">${r ? 'This reviewer listed no checks.' : 'No checks yet.'}</div>`;
-  if (tab === 'activity') body = activityHtml(entry, steps, live);
+  if (tab === 'activity') body = multi ? entry.sessions.map((sub, i) => `<div class="sub-act"><div class="sub-act-head">${singleAgentChip(sub)}${statusPill(sub.status)}${statsLine(sub)}${sessionLink(sub, 'Open session')}${inline || sub.status === 'skipped' ? '' : `<a class="raw" href="log/${esc(name)}/${i + 1}" target="_blank" rel="noopener">Raw log</a>`}</div>${sub.note && sub.status === 'skipped' ? `<div class="fallback">${esc(sub.note)}</div>` : sub.error ? `<div class="banner">${esc(sub.error)}</div>` : activityHtml(sub, sub.steps || [], sub.status === 'running')}</div>`).join('') : activityHtml(entry, steps, live);
   if (tab === 'prompt') body = entry.prompt ? `<div class="rowline"><span class="note">The full prompt this session received: shared reviewer instructions, this reviewer’s focus, then the change.</span><button type="button" class="btn" data-copy="prompt">Copy prompt</button></div><div class="prompt">${esc(entry.prompt)}</div>` : '<div class="empty">The prompt appears when the session starts.</div>';
   return head + `<div class="tabs" role="tablist">${tabBtn('findings', 'Findings', rows.length)}${tabBtn('checks', 'What it checked', checks.length)}${tabBtn('prompt', 'Prompt')}${tabBtn('activity', live ? '<span class="live-dot"></span>Activity' : 'Activity', steps.length || undefined)}</div>${body}`;
 }
@@ -1540,15 +1574,22 @@ function card(key, name, entry, desc) {
 // Claude Code reports each session's cost itself. Codex reports only tokens, which the runner prices from panel.json;
 // a model without a price there is left out of the total rather than guessed at.
 function costSessions() {
-  const rows = Object.entries(state.reviewers).map(([name, e]) => ({ label: reviewerLabel(name), icon: reviewerIcon(name), entry: e }));
+  const rows = [];
+  for (const [name, e] of Object.entries(state.reviewers)) {
+    if (e.sessions && e.sessions.length > 1) {
+      for (const sub of e.sessions) rows.push({ label: reviewerLabel(name), icon: reviewerIcon(name), entry: sub });
+    } else {
+      rows.push({ label: reviewerLabel(name), icon: reviewerIcon(name), entry: e });
+    }
+  }
   rows.push({ label: 'Synthesis', icon: iconSvg('git-merge'), entry: state.synthesis });
   for (const [id, e] of Object.entries((state.walkthroughs || {}).items || {})) rows.push({ label: `Walkthrough of finding ${id.replace(/^S/, '')}`, icon: VIDEO_SVG, entry: e });
   return rows.filter(r => r.entry && r.entry.usage && (r.entry.usage.input || r.entry.usage.output || r.entry.usage.cost)).map(r => {
     const u = r.entry.usage, a = r.entry.agent || {};
     const model = a.harness === 'codex' ? a.model : r.entry.served_model || a.model;
     let cost = typeof u.cost === 'number' ? u.cost : null;
-    if (cost === null && a.harness === 'codex') {
-      // Runs from before the runner priced Codex sessions: price their tokens here.
+    if (cost === null && (a.harness === 'codex' || a.harness === 'antigravity')) {
+      // Runs from before the runner priced token-only sessions: price their tokens here.
       const listed = (state.models || []).find(m => m.id === a.model);
       if (listed && listed.price) {
         const cached = Math.min(u.cached || 0, u.input || 0);
@@ -1691,7 +1732,10 @@ function renderTable() {
     const rows = !state.synthesis.result ? rawRows() : ui.raw ? rawRows() : synthesisRows();
     holder.innerHTML = tableHtml(rows, { reviewerCol: true, outcomeCol: !!state.synthesis.result && ui.raw });
   } else {
-    holder.innerHTML = tableHtml(rawRows(ui.view), { outcomeCol: !!state.synthesis.result });
+    const entry = state.reviewers[ui.view] || {};
+    const rows = rawRows(ui.view);
+    const modelCol = (entry.sessions && entry.sessions.length > 1) || rows.some(r => r.model);
+    holder.innerHTML = tableHtml(rows, { outcomeCol: !!state.synthesis.result, modelCol });
   }
   syncPickAll();
   lastPane = paneHtml();
@@ -1769,7 +1813,7 @@ function togglePick(key) { ui.picked.has(key) ? ui.picked.delete(key) : ui.picke
 document.addEventListener('click', async event => {
   const t = event.target;
   const view = t.closest('[data-view]');
-  if (view) { ui.view = view.dataset.view; ui.q = ''; ui.sev = 'all'; ui.cat = 'all'; ui.who = 'all'; ui.dir = 'all'; ui.out = 'all'; renderChrome(); renderPane(true); return; }
+  if (view) { ui.view = view.dataset.view; ui.q = ''; ui.sev = 'all'; ui.cat = 'all'; ui.who = 'all'; ui.mod = 'all'; ui.dir = 'all'; ui.out = 'all'; renderChrome(); renderPane(true); return; }
   const tab = t.closest('[data-tab]');
   if (tab) { ui.tab[ui.view] = tab.dataset.tab; renderPane(true); return; }
   // The whole first cell is the checkbox's target, so a near miss ticks it instead of opening the row.
@@ -1802,7 +1846,7 @@ document.addEventListener('click', async event => {
   const who = t.closest('[data-reviewer]');
   if (who) {
     if (ui.detail) { ui.detail = null; renderDetail(); }
-    ui.view = who.dataset.reviewer; ui.q = ''; ui.sev = 'all'; ui.cat = 'all'; ui.who = 'all'; ui.dir = 'all'; ui.out = 'all';
+    ui.view = who.dataset.reviewer; ui.q = ''; ui.sev = 'all'; ui.cat = 'all'; ui.who = 'all'; ui.mod = 'all'; ui.dir = 'all'; ui.out = 'all';
     ui.tab[ui.view] = 'findings';
     renderChrome(); renderPane(true);
     if (!(who.dataset.ref && highlightRow(who.dataset.ref))) document.querySelector('#nav .navrow.sel')?.focus();
@@ -1848,7 +1892,7 @@ document.addEventListener('click', async event => {
     if (a === 'guide') { openGuide(true); return; }
     if (a === 'guide-close') { openGuide(false); return; }
     if (a === 'handoff') { ui.dialog = true; ui.draft = handoffText(); }
-    if (a === 'show-raw') { ui.tab.__synthesis = 'findings'; ui.raw = true; ui.sev = 'all'; ui.cat = 'all'; ui.who = 'all'; ui.dir = 'all'; ui.out = 'all'; renderPane(true); return; }
+    if (a === 'show-raw') { ui.tab.__synthesis = 'findings'; ui.raw = true; ui.sev = 'all'; ui.cat = 'all'; ui.who = 'all'; ui.mod = 'all'; ui.dir = 'all'; ui.out = 'all'; renderPane(true); return; }
     if (a === 'close') ui.dialog = false;
     if (a === 'copy') { const area = document.getElementById('handoff-text'); area.select(); await copy(area.value, document.getElementById('copy-note'), act); return; }
     renderHandoff();
@@ -1909,14 +1953,16 @@ document.addEventListener('keydown', event => {
 // inherits; and a repository's .fabrica/5k-code-review/ folder, which overrides both for each reviewer it has a file
 // for. When the runner serves this page, Save writes the repository's files into the working tree. The
 // organization's files go through a pull request in its settings repository, so the page copies them instead.
-const EFFORTS = ['default', 'low', 'medium', 'high', 'max'];
+const EFFORTS = ['default', 'low', 'medium', 'high', 'xhigh', 'max'];
 const LIVE = !inline;
-const HARNESS_WORDS = { 'claude-code': 'Claude Code', codex: 'Codex' };
+const HARNESS_WORDS = { 'claude-code': 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
 const FALLBACK_MODELS = [
   { id: 'opus', name: 'Opus', harness: 'claude-code', latest: true },
   { id: 'sonnet', name: 'Sonnet', harness: 'claude-code', latest: true },
+  { id: 'claude-opus-5-6', name: 'Opus 5.6', harness: 'claude-code' },
   { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', harness: 'codex' },
   { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', harness: 'codex' },
+  { id: 'gemini-4-carbon', name: 'Gemini Carbon', harness: 'antigravity' },
 ];
 const models = () => (state && state.models && state.models.length ? state.models : FALLBACK_MODELS);
 const settings = { max: !!recall('5k-code-review:settings-max'), open: false, section: 'overview', editing: null, cfg: null, picker: null, saving: false, flash: '', error: '' };
@@ -1947,21 +1993,21 @@ function baseConfig() {
       const original = { icon: e.icon || BUILTIN_ICONS[name] || 'eye', summary: e.summary || '', harness: e.agent.harness, model: e.agent.model, effort: e.agent.effort || 'default',
         prompt: e.file && e.file_body ? e.file_body : e.builtin_text, mode: e.file ? e.mode : 'replace', included: e.included !== false, removeFile: false };
       return { name, builtin: e.builtin, file: e.file, orgFile: e.org_file || null, source: e.source, isNew: false, builtinText: e.builtin_text,
-        builtinAgent: e.builtin_agent, builtinSummary: e.builtin_summary, builtinIcon: e.builtin_icon || BUILTIN_ICONS[name], ...original, original };
+        builtinAgent: e.builtin_agent, builtinAgents: e.builtin_agents || null, agents: e.agents || null, builtinSummary: e.builtin_summary, builtinIcon: e.builtin_icon || BUILTIN_ICONS[name], ...original, original };
     }),
     synthesis: { ...r.synthesis, effort: r.synthesis.effort || 'default' },
     originalSynthesis: { ...r.synthesis, effort: r.synthesis.effort || 'default' },
     builtinSynthesis: r.builtin_synthesis || r.synthesis,
     codexFallback: r.panel_codex_fallback || null,
     walkthroughs: walkConfig(r), originalWalkthroughs: walkConfig(r),
-    builtinWalkthroughs: { record: 'off', ...(r.builtin_walkthroughs && r.builtin_walkthroughs.agent ? r.builtin_walkthroughs.agent : { model: 'opus', effort: 'default' }) },
+    builtinWalkthroughs: { record: 'off', ...(r.builtin_walkthroughs && r.builtin_walkthroughs.agent ? r.builtin_walkthroughs.agent : { model: 'claude-opus-5-6', effort: 'default' }) },
     retention: (r.retention && r.retention.days) || 14, originalRetention: (r.retention && r.retention.days) || 14,
     builtinRetention: (r.builtin_retention && r.builtin_retention.days) || 14,
   };
 }
 function walkConfig(r) {
   const w = r.walkthroughs || {};
-  const agent = w.agent || { harness: 'claude-code', model: 'opus', effort: 'default' };
+  const agent = w.agent || { harness: 'claude-code', model: 'claude-opus-5-6', effort: 'default' };
   return { record: w.record || 'off', harness: 'claude-code', model: agent.model, effort: agent.effort || 'default', instructions: w.instructions || '', file: w.file || null };
 }
 // The settings object a picker or dropdown in the given scope edits.
@@ -2144,7 +2190,7 @@ function builtinNotice() {
 }
 // Rich dropdowns for Runs on and Effort, matching the model picker: the harness's logo beside its name.
 const CHOICES = {
-  harness: () => [{ value: 'claude-code', label: 'Claude Code', icon: LOGOS['claude-code'] }, { value: 'codex', label: 'Codex', icon: LOGOS.codex }],
+  harness: () => [{ value: 'claude-code', label: 'Claude Code', icon: LOGOS['claude-code'] }, { value: 'codex', label: 'Codex', icon: LOGOS.codex }, { value: 'antigravity', label: 'Antigravity', icon: LOGOS.antigravity }],
   record: () => [{ value: 'off', label: 'Off', hint: 'no videos' }, { value: 'blocking', label: 'Findings that block merge', hint: 'critical and high' }, { value: 'all', label: 'All findings', hint: 'slower; one session each' }],
   effort: () => EFFORTS.map(e => ({ value: e, label: e === 'default' ? 'Default' : e[0].toUpperCase() + e.slice(1), hint: e === 'default' ? 'the harness decides' : '' })),
 };
@@ -2208,11 +2254,13 @@ function reviewerEditor(r, index) {
 }
 function reviewersPane() {
   const cfg = settings.cfg;
+  const agentLabel = a => `${LOGOS[a.harness] || ''}${esc(findModel(a.model) ? findModel(a.model).name : modelName(a.model))}${a.effort && a.effort !== 'default' ? ` · ${esc(a.effort)}` : ''}`;
+  const modelMeta = r => !edited(r) && r.agents && r.agents.length > 1 ? r.agents.map(agentLabel).join(' + ') : agentLabel(r);
   const rows = cfg.reviewers.map((r, i) => r.isNew && !canEdit() ? '' : `
     <div class="srow ${r.included ? '' : 'out'}" data-index="${i}" tabindex="0" role="button" aria-expanded="${settings.editing === i}">
       <span class="av">${iconSvg(r.icon)}</span>
       <span class="who"><b>${esc(reviewerLabel(r.name))}</b><span>${esc(r.summary || 'No summary yet')}</span></span>
-      <span class="meta">${r.included ? '' : '<span class="chip">deleted</span>'}${sourceChip(r)}<span class="model">${LOGOS[r.harness] || ''}${esc(findModel(r.model) ? findModel(r.model).name : modelName(r.model))}${r.effort !== 'default' ? ` · ${esc(r.effort)}` : ''}</span></span>
+      <span class="meta">${r.included ? '' : '<span class="chip">deleted</span>'}${sourceChip(r)}<span class="model">${modelMeta(r)}</span></span>
     </div>${settings.editing === i ? reviewerEditor(r, i) : ''}`).join('');
   return `<div class="spane-head"><div><h2>Reviewers</h2><p>Every reviewer on the panel, and where its settings come from. Open one to read its prompt or change it.</p></div>${closeBtn()}</div>
     <div class="sbody">
@@ -2551,8 +2599,8 @@ document.getElementById('settings').addEventListener('click', async event => {
     case 'done': settings.editing = null; break;
     case 'add': {
       let n = 1; while (cfg.reviewers.some(x => x.name === `check-custom-${n}`)) n += 1;
-      const first = modelsFor('claude-code')[0];
-      const blank = { icon: guessIcon(`check-custom-${n}`), summary: '', harness: 'claude-code', model: first ? first.id : 'opus', effort: 'high', prompt: '', mode: 'replace', included: true, removeFile: false };
+      const first = findModel('claude-opus-5-6') || modelsFor('claude-code')[0];
+      const blank = { icon: guessIcon(`check-custom-${n}`), summary: '', harness: 'claude-code', model: first ? first.id : 'claude-opus-5-6', effort: 'high', prompt: '', mode: 'replace', included: true, removeFile: false };
       cfg.reviewers.push({ name: `check-custom-${n}`, builtin: false, file: null, source: 'new', isNew: true, ...blank, original: blank });
       settings.editing = cfg.reviewers.length - 1;
       settings.section = 'reviewers';
