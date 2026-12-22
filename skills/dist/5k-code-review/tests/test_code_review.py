@@ -1073,6 +1073,9 @@ class PanelRun(unittest.TestCase):
         arch_single = overridden['all']['reviewers']['check-architecture']
         self.assertEqual([a['model'] for a in arch_single['agents']], ['sonnet'])
         self.assertTrue(arch_single['agent_overridden'])
+        # The settings page snapshots agentOverridden and agents in `original` so Undo restores an explicit override after use-builtin.
+        html = (SKILL / 'assets' / 'panel.html').read_text()
+        self.assertRegex(html, r'const original = \{[^}]*agents:\s*e\.agents \|\| null,\s*agentOverridden:\s*!!e\.agent_overridden')
 
     def test_check_architecture_skips_gemini_cleanly_when_agy_is_signed_out(self):
         self.install('claude', FAKE_CLAUDE)

@@ -1991,9 +1991,10 @@ function baseConfig() {
   return {
     reviewers: Object.entries(r.reviewers).map(([name, e]) => {
       const original = { icon: e.icon || BUILTIN_ICONS[name] || 'eye', summary: e.summary || '', harness: e.agent.harness, model: e.agent.model, effort: e.agent.effort || 'default',
+        agents: e.agents || null, agentOverridden: !!e.agent_overridden,
         prompt: e.file && e.file_body ? e.file_body : e.builtin_text, mode: e.file ? e.mode : 'replace', included: e.included !== false, removeFile: false };
       return { name, builtin: e.builtin, file: e.file, orgFile: e.org_file || null, source: e.source, isNew: false, builtinText: e.builtin_text,
-        builtinAgent: e.builtin_agent, builtinAgents: e.builtin_agents || null, agents: e.agents || null, agentOverridden: !!e.agent_overridden, builtinSummary: e.builtin_summary, builtinIcon: e.builtin_icon || BUILTIN_ICONS[name], ...original, original };
+        builtinAgent: e.builtin_agent, builtinAgents: e.builtin_agents || null, builtinSummary: e.builtin_summary, builtinIcon: e.builtin_icon || BUILTIN_ICONS[name], ...original, original };
     }),
     synthesis: { ...r.synthesis, effort: r.synthesis.effort || 'default' },
     originalSynthesis: { ...r.synthesis, effort: r.synthesis.effort || 'default' },
