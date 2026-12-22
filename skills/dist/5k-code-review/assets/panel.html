@@ -1993,7 +1993,7 @@ function baseConfig() {
       const original = { icon: e.icon || BUILTIN_ICONS[name] || 'eye', summary: e.summary || '', harness: e.agent.harness, model: e.agent.model, effort: e.agent.effort || 'default',
         prompt: e.file && e.file_body ? e.file_body : e.builtin_text, mode: e.file ? e.mode : 'replace', included: e.included !== false, removeFile: false };
       return { name, builtin: e.builtin, file: e.file, orgFile: e.org_file || null, source: e.source, isNew: false, builtinText: e.builtin_text,
-        builtinAgent: e.builtin_agent, builtinAgents: e.builtin_agents || null, agents: e.agents || null, builtinSummary: e.builtin_summary, builtinIcon: e.builtin_icon || BUILTIN_ICONS[name], ...original, original };
+        builtinAgent: e.builtin_agent, builtinAgents: e.builtin_agents || null, agents: e.agents || null, agentOverridden: !!e.agent_overridden, builtinSummary: e.builtin_summary, builtinIcon: e.builtin_icon || BUILTIN_ICONS[name], ...original, original };
     }),
     synthesis: { ...r.synthesis, effort: r.synthesis.effort || 'default' },
     originalSynthesis: { ...r.synthesis, effort: r.synthesis.effort || 'default' },
@@ -2041,7 +2041,9 @@ const yamlString = text => `"${String(text).replace(/"/g, "'").replace(/\n/g, ' 
 const configDir = () => editingOrg() ? (orgInfo().path || '5k-code-review') : (state.config && state.config.dir) || '.fabrica/5k-code-review';
 const layerWord = () => editingOrg() ? 'organization' : 'repository';
 function reviewerFile(r) {
-  const lines = ['---', `summary: ${yamlString(r.summary)}`, ...(r.icon && r.icon !== r.builtinIcon ? [`icon: ${r.icon}`] : []), `harness: ${r.harness}`, `model: ${r.model}`, `effort: ${r.effort}`];
+  const writeAgent = !r.builtin || r.agentOverridden || !sameAgent(r, r.original);
+  const lines = ['---', `summary: ${yamlString(r.summary)}`, ...(r.icon && r.icon !== r.builtinIcon ? [`icon: ${r.icon}`] : []),
+    ...(writeAgent ? [`harness: ${r.harness}`, `model: ${r.model}`, `effort: ${r.effort}`] : [])];
   // A built-in reviewer whose prompt is untouched gets front matter only, so it keeps getting the skill's prompt.
   if (r.builtin && r.prompt.trim() === r.builtinText.trim()) return lines.concat('---', '').join('\n');
   if (r.builtin && r.mode === 'append') lines.push('mode: append');
@@ -2255,7 +2257,7 @@ function reviewerEditor(r, index) {
 function reviewersPane() {
   const cfg = settings.cfg;
   const agentLabel = a => `${LOGOS[a.harness] || ''}${esc(findModel(a.model) ? findModel(a.model).name : modelName(a.model))}${a.effort && a.effort !== 'default' ? ` · ${esc(a.effort)}` : ''}`;
-  const modelMeta = r => !edited(r) && r.agents && r.agents.length > 1 ? r.agents.map(agentLabel).join(' + ') : agentLabel(r);
+  const modelMeta = r => sameAgent(r, r.original) && r.agents && r.agents.length > 1 ? r.agents.map(agentLabel).join(' + ') : agentLabel(r);
   const rows = cfg.reviewers.map((r, i) => r.isNew && !canEdit() ? '' : `
     <div class="srow ${r.included ? '' : 'out'}" data-index="${i}" tabindex="0" role="button" aria-expanded="${settings.editing === i}">
       <span class="av">${iconSvg(r.icon)}</span>
@@ -2618,7 +2620,7 @@ document.getElementById('settings').addEventListener('click', async event => {
       break;
     case 'restore': if (r) { r.included = true; if (!r.builtin) r.removeFile = false; } break;
     case 'reset': if (r) Object.assign(r, r.original); break;
-    case 'use-builtin': if (r) Object.assign(r, { summary: r.builtinSummary || r.summary, harness: r.builtinAgent.harness, model: r.builtinAgent.model, effort: r.builtinAgent.effort || 'default', prompt: r.builtinText, mode: 'replace', removeFile: true }); break;
+    case 'use-builtin': if (r) Object.assign(r, { summary: r.builtinSummary || r.summary, harness: r.builtinAgent.harness, model: r.builtinAgent.model, effort: r.builtinAgent.effort || 'default', agents: r.builtinAgents, agentOverridden: false, prompt: r.builtinText, mode: 'replace', removeFile: true }); break;
     case 'discard': settings.cfg = null; store(cfgKey(), null); loadConfig(); settings.editing = null; break;
     case 'save': await saveSettings(); return;
     case 'copy-file': if (r) await copy(reviewerFile(r), document.getElementById('cfg-note'), act); return;

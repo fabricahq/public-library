@@ -1155,18 +1155,18 @@ def model_label(model, models=None):
 
 def aggregate_reviewer_results(session_entries, models=None):
     """Combine findings, checks, and unverified items from a multi-model reviewer without a synthesis session."""
-    completed = [s for s in session_entries if isinstance(s.get('result'), dict)]
+    completed = [(index, s) for index, s in enumerate(session_entries, 1) if isinstance(s.get('result'), dict)]
     if not completed:
         return None
     findings, checks, unverified, summaries = [], [], [], []
-    for sub in completed:
+    for slot, sub in completed:
         res = sub['result']
         agent = sub.get('agent') or {}
         model_id = sub.get('served_model') or agent.get('model') or ''
         harness = agent.get('harness') or ''
         label = model_label(model_id, models)
         for finding in res.get('findings') or []:
-            findings.append({**finding, 'model': model_id, 'harness': harness})
+            findings.append({**finding, 'id': f'M{slot}-{finding["id"]}', 'model': model_id, 'harness': harness})
         for check in res.get('checks') or []:
             checks.append({**check, 'model': model_id, 'harness': harness})
         for item in res.get('unverified') or []:
@@ -1175,7 +1175,7 @@ def aggregate_reviewer_results(session_entries, models=None):
             summaries.append((label, res['summary'].strip()))
     indexed = list(enumerate(findings))
     indexed.sort(key=lambda pair: (SEVERITIES.index(pair[1]['severity']) if pair[1].get('severity') in SEVERITIES else len(SEVERITIES), pair[0]))
-    ordered = [{**finding, 'id': f'F{i}'} for i, (_, finding) in enumerate(indexed, 1)]
+    ordered = [finding for _, finding in indexed]
     verdict = 'blocking' if any(f.get('severity') in BLOCKING for f in ordered) else ('concerns' if ordered else 'pass')
     summary = summaries[0][1] if len(summaries) == 1 else ' | '.join(f'{label}: {text}' for label, text in summaries)
     return {'verdict': verdict, 'summary': summary, 'findings': ordered, 'checks': checks, 'unverified': unverified}
@@ -1303,6 +1303,7 @@ def apply_repo_config(roster, folder, label, layer='repository'):
         spec['agent'] = _agent_with(spec['agent'], settings, str(path))
         if any(settings.get(key) is not None for key in ('harness', 'model', 'effort')):
             spec['agents'] = [dict(spec['agent'])]
+            spec['agent_overridden'] = True
     chosen = config.get('reviewers')
     if chosen is not None:
         if not isinstance(chosen, list) or not chosen or not all(isinstance(n, str) for n in chosen):
@@ -1324,6 +1325,7 @@ def inherit_layer(roster):
             spec['org_source'] = spec['source']
             spec.pop('file_body', None)
             spec.pop('mode', None)
+        spec.pop('agent_overridden', None)
         spec.update(builtin_text=spec['focus_text'], builtin_agent=dict(spec['agent']), builtin_agents=spec_agents(spec),
                     builtin_summary=spec.get('summary', ''), builtin_icon=spec.get('icon'))
     roster['builtin_synthesis'] = dict(roster['synthesize']['agent'])
@@ -1479,6 +1481,7 @@ def roster_summary(roster):
         'reviewers': {name: {'summary': spec.get('summary', ''), 'agent': dict(spec['agent']), 'agents': spec_agents(spec), 'source': spec['source'],
                              'builtin': 'builtin_text' in spec, 'builtin_text': spec.get('builtin_text', ''),
                              'builtin_agent': spec.get('builtin_agent'), 'builtin_agents': spec.get('builtin_agents'), 'builtin_summary': spec.get('builtin_summary'),
+                             'agent_overridden': bool(spec.get('agent_overridden')),
                              'icon': spec.get('icon'), 'builtin_icon': spec.get('builtin_icon'),
                              'file': spec.get('file'), 'file_body': spec.get('file_body', ''), 'mode': spec.get('mode', 'replace'),
                              'org_file': spec.get('org_file'), 'org_source': spec.get('org_source'),

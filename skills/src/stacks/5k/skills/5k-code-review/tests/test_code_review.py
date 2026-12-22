@@ -1016,7 +1016,7 @@ class PanelRun(unittest.TestCase):
         self.assertEqual([s['agent']['harness'] for s in arch['sessions']], ['claude-code', 'antigravity'])
         self.assertTrue(all(s['status'] == 'done' for s in arch['sessions']))
         findings = arch['result']['findings']
-        self.assertEqual([f['id'] for f in findings], ['F1', 'F2'])
+        self.assertEqual([f['id'] for f in findings], ['M1-F1', 'M2-F1'])
         self.assertEqual([f['harness'] for f in findings], ['claude-code', 'antigravity'])
         self.assertEqual([f['title'] for f in findings], ['Off by one', 'Shallow wrapper hides nothing'])
         self.assertEqual(arch['result']['verdict'], 'blocking')
@@ -1030,8 +1030,49 @@ class PanelRun(unittest.TestCase):
         self.assertIn('--mode', agy_calls[0])
         self.assertIn('plan', agy_calls[0])
         # Both findings reached the panel synthesis.
-        self.assertEqual(state['synthesis']['result']['findings'][0]['merges'], ['check-architecture:F1', 'check-architecture:F2'])
+        self.assertEqual(state['synthesis']['result']['findings'][0]['merges'], ['check-architecture:M1-F1', 'check-architecture:M2-F1'])
         self.assertIn('Gemini Carbon', (run_dir / 'report.html').read_text())
+
+    def test_multi_model_finding_ids_stay_stable_when_higher_severity_arrives_later(self):
+        medium = {'verdict': 'concerns', 'summary': 'Minor layering issue.',
+                  'findings': [{'id': 'F1', 'severity': 'medium', 'impact': 'minor', 'likelihood': 'common',
+                                'severity_reason': 'Minor', 'category': 'policy', 'title': 'Medium finding', 'body': 'b'}],
+                  'checks': [], 'unverified': []}
+        high = {'verdict': 'blocking', 'summary': 'Severe coupling issue.',
+                'findings': [{'id': 'F1', 'severity': 'high', 'impact': 'significant', 'likelihood': 'common',
+                              'severity_reason': 'High', 'category': 'defect', 'title': 'High finding', 'body': 'b'}],
+                'checks': [], 'unverified': []}
+        partial = code_review.aggregate_reviewer_results([
+            {'agent': {'harness': 'claude-code', 'model': 'claude-opus-5-6'}, 'result': medium},
+            {'agent': {'harness': 'antigravity', 'model': 'gemini-4-carbon'}, 'result': None},
+        ])
+        final = code_review.aggregate_reviewer_results([
+            {'agent': {'harness': 'claude-code', 'model': 'claude-opus-5-6'}, 'result': medium},
+            {'agent': {'harness': 'antigravity', 'model': 'gemini-4-carbon'}, 'result': high},
+        ])
+        self.assertEqual([(f['id'], f['title']) for f in partial['findings']], [('M1-F1', 'Medium finding')])
+        # Higher-severity finding sorts first, while the earlier finding keeps its exact ID M1-F1.
+        self.assertEqual([(f['id'], f['title']) for f in final['findings']], [('M2-F1', 'High finding'), ('M1-F1', 'Medium finding')])
+
+    def test_architecture_prompt_edit_round_trip_keeps_both_models(self):
+        repo = Path(tempfile.mkdtemp())
+        saved = code_review.save_settings(
+            repo, None,
+            {'reviewers/check-architecture.md': '---\nsummary: "Checks architecture"\nmode: append\n---\nAlso check module boundaries.\n'},
+            [],
+        )
+        arch = saved['all']['reviewers']['check-architecture']
+        self.assertEqual([a['harness'] for a in arch['agents']], ['claude-code', 'antigravity'])
+        self.assertFalse(arch['agent_overridden'])
+        # Explicitly setting a model replaces the built-in pair with that single agent and marks agent_overridden.
+        overridden = code_review.save_settings(
+            repo, None,
+            {'reviewers/check-architecture.md': '---\nsummary: "Checks architecture"\nharness: claude-code\nmodel: sonnet\neffort: high\n---\n'},
+            [],
+        )
+        arch_single = overridden['all']['reviewers']['check-architecture']
+        self.assertEqual([a['model'] for a in arch_single['agents']], ['sonnet'])
+        self.assertTrue(arch_single['agent_overridden'])
 
     def test_check_architecture_skips_gemini_cleanly_when_agy_is_signed_out(self):
         self.install('claude', FAKE_CLAUDE)
