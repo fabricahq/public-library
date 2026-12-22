@@ -114,10 +114,13 @@ FAKE_AGY = textwrap.dedent('''\
     #!/usr/bin/env python3
     import json, os, sys
     if sys.argv[1:] == ['login', '--status']:
-        if os.environ.get('FAKE_AGY_SIGNED_OUT'):
+        if os.environ.get('FAKE_AGY_SIGNED_OUT') or (os.environ.get('FAKE_AGY_REJECT_SANDBOX_ENV') and os.environ.get('GEMINI_HOME')):
             print("Error: not signed in; run 'antigravity login' to sign in", file=sys.stderr)
             sys.exit(1)
         sys.exit(0)
+    if os.environ.get('FAKE_AGY_REJECT_SANDBOX_ENV') and os.environ.get('GEMINI_HOME'):
+        print(json.dumps({'event': 'result', 'result': {'conversation_id': 'c-1', 'status': 'ERROR', 'error': 'not signed in'}}))
+        sys.exit(1)
     raw = sys.stdin.read()
     with open(os.environ['FAKE_LOG'], 'a') as log:
         log.write(json.dumps(['agy'] + sys.argv[1:]) + '\\n')
@@ -1093,6 +1096,21 @@ class PanelRun(unittest.TestCase):
         self.assertIn('[!WARNING]', report)
         self.assertIn('check-architecture', report)
         self.assertIn('Gemini Carbon skipped', report)
+
+    def test_check_architecture_strips_host_sandbox_env_when_agy_login_succeeds_without_it(self):
+        self.install('claude', FAKE_CLAUDE)
+        self.install('agy', FAKE_AGY)
+        result, state, _ = self.run_panel(
+            '--only', 'check-architecture',
+            GEMINI_HOME='/tmp/isolated-host-home',
+            AGY_CLI_FORCE_FILE_TOKEN_STORAGE='1',
+            FAKE_AGY_REJECT_SANDBOX_ENV='1',
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        arch = state['reviewers']['check-architecture']
+        self.assertEqual(arch['status'], 'done')
+        self.assertEqual([s['status'] for s in arch['sessions']], ['done', 'done'])
+        self.assertEqual(len([c for c in self.calls() if c[0] == 'agy']), 1)
 
 
 if __name__ == '__main__':

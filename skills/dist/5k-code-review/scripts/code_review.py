@@ -41,6 +41,8 @@ USER_SETTINGS = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config
 ORG_CACHE = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / '5k-code-review' / 'org'
 HARNESSES = ('claude-code', 'codex', 'antigravity')
 ANTIGRAVITY_TIERED_MODELS = ('gemini-4-neon', 'gemini-4-carbon', 'gemini-helium', 'gemini-4-hydrogen')
+# Host tools such as T3 Code set these to isolate their own Antigravity session, which hides the user's `agy login`.
+ANTIGRAVITY_SANDBOX_ENV = ('GEMINI_HOME', 'AGY_CLI_FORCE_FILE_TOKEN_STORAGE', 'AGY_ACP_FORCE_FILE_TOKEN_STORAGE')
 NEW_REVIEWER_AGENT = {'harness': 'claude-code', 'model': 'claude-opus-5-6', 'effort': 'high'}
 # A finding's severity follows from its impact and likelihood (prompts/severity.md has the same table), so the
 # same facts get the same severity whichever reviewer rated them. Critical and high block merging.
@@ -468,6 +470,7 @@ def codex_event(line, usage):
 
 
 _agy = None
+_agy_strip_env = False
 
 
 def antigravity_cli():
@@ -487,8 +490,21 @@ def antigravity_cli():
     return _agy or None
 
 
+def antigravity_session_env():
+    """Environment for `agy` subprocesses: None to inherit, or os.environ without host sandbox overrides."""
+    if not _agy_strip_env:
+        return None
+    return {k: v for k, v in os.environ.items() if k not in ANTIGRAVITY_SANDBOX_ENV}
+
+
 def antigravity_signed_in(path=None):
-    """Return True when `agy login --status` reports an active sign-in, False when signed out, None if unknown."""
+    """Return True when `agy login --status` reports an active sign-in, False when signed out, None if unknown.
+
+    If the inherited environment has host sandbox overrides (such as GEMINI_HOME from T3 Code) and reports
+    signed out, retry without those overrides so the user's normal `agy login` session is used.
+    """
+    global _agy_strip_env
+    _agy_strip_env = False
     agy = path or antigravity_cli()
     if not agy:
         return False
@@ -497,7 +513,19 @@ def antigravity_signed_in(path=None):
                               stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return None
-    return done.returncode == 0
+    if done.returncode == 0:
+        return True
+    if any(key in os.environ for key in ANTIGRAVITY_SANDBOX_ENV):
+        clean = {k: v for k, v in os.environ.items() if k not in ANTIGRAVITY_SANDBOX_ENV}
+        try:
+            retry = subprocess.run([agy, 'login', '--status'], capture_output=True, text=True, timeout=10,
+                                   stdin=subprocess.DEVNULL, env=clean)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if retry.returncode == 0:
+            _agy_strip_env = True
+            return True
+    return False
 
 
 def antigravity_model(model, effort):
@@ -775,13 +803,13 @@ class Session:
         self.timed_out = False
         self.lock = threading.RLock()  # Reentrant: Ctrl-C can call stop() on the thread that holds it.
 
-    def run(self, command, prompt, cwd, log_path, timeout, on_line):
+    def run(self, command, prompt, cwd, log_path, timeout, on_line, env=None):
         with self.lock:
             if self.cancelled.is_set():
                 raise RuntimeError('cancelled')
             self.process = subprocess.Popen(
                 command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, bufsize=1, start_new_session=True)
+                text=True, bufsize=1, start_new_session=True, env=env)
         timer = threading.Timer(timeout, self._time_out)
         timer.start()
         try:
@@ -968,7 +996,8 @@ class Panel:
                 activity = activity.replace(f'{self.code_dir}/', '').replace(f'{self.run_dir}/', '')
             report(activity, add_usage(earlier, usage))
 
-        code = session.run(command, stdin_text, self.code_dir, log_path, self.timeout, on_line)
+        env = antigravity_session_env() if agent['harness'] == 'antigravity' else None
+        code = session.run(command, stdin_text, self.code_dir, log_path, self.timeout, on_line, env=env)
         if last_message and last_message.exists():
             final['text'] = last_message.read_text() or final['text']
         if code != 0 and not final['text']:
