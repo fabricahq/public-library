@@ -2693,9 +2693,10 @@ function mountArchMap(root, mapData) {
     }
     const edges = [...E.values()];
     for (const e of edges) {
-      e.st = ref.kind === 'mach' ? (cmp < 0 || !ref.known || e.mv ? '' : e.c[1] ? '-' : e.c[0] ? '+' : e.c[2] ? '~' : '') : e.mv ? '' : linkSt(e);
+      const pureMove = !!e.mv && (ref.kind === 'mach' || !e.n);
+      e.st = ref.kind === 'mach' ? (cmp < 0 || !ref.known || pureMove ? '' : e.c[1] ? '-' : e.c[0] ? '+' : e.c[2] ? '~' : '') : pureMove ? '' : linkSt(e);
       if (e.st === '=') e.st = '';
-      e.same = cmp >= 0 && !e.st && !e.unk && !e.mv && (ref.kind !== 'mach' || ref.known);
+      e.same = cmp >= 0 && !e.st && !e.unk && !pureMove && (ref.kind !== 'mach' || ref.known);
       if (!e.label) {
         const raw = e.n > 1
           ? e.st === '~' ? `${e.c[0] ? `+${fmt(e.c[0])} ` : ''}${e.c[1] ? `−${fmt(e.c[1])} ` : ''}${e.c[2] ? `~${fmt(e.c[2])} ` : ''}flows` : `${fmt(e.n)} flows`
@@ -2984,7 +2985,7 @@ function mountArchMap(root, mapData) {
       });
     });
 
-    V.layerRows = lyrs.map((Y, ri) => ({ layer: Y, x: 0, y: rowY[ri], w: totalW, h: rh[ri], railW: RAIL_W, alt: ri % 2 === 1 }));
+    V.layerRows = lyrs.map((Y, ri) => ({ idx: ri, layer: Y, x: 0, y: rowY[ri], w: totalW, h: rh[ri], railW: RAIL_W, alt: ri % 2 === 1 }));
     V.bands = ctxs.filter(c => c.group).map((c, ci) => ({
       group: isSingle ? { kind: 'hdr', name: c.group.name, why: c.group.why } : c.group,
       x: colX[ci], y: 0, w: cw[ci], h: totalH, st: groupSt(c.group),
@@ -3116,6 +3117,10 @@ function mountArchMap(root, mapData) {
   };
   function edgePath(e) {
     const a = e.a, b = e.b;
+    if (a === b) {
+      const rx = Math.min(22, a.w * 0.24), y0 = a.y - a.h / 2, h = 34;
+      return `M${a.x - rx} ${y0}C${a.x - rx - 14} ${y0 - h} ${a.x + rx + 14} ${y0 - h} ${a.x + rx} ${y0}`;
+    }
     if (e.mRoute) {
       if (e.mRoute.kind === 'col-gutter') {
         const s = e.mRoute.side, gx = e.mRoute.x;
@@ -3202,7 +3207,7 @@ function mountArchMap(root, mapData) {
       for (const r of V.layerRows) {
         r.rectEl = mkSvg('rect', { class: `layer-row${r.alt ? ' alt' : ''}`, x: r.x, y: r.y, width: r.w, height: r.h, rx: 6 }, gr);
         const rh = mkSvg('g', { class: 'layer-row-head', 'data-layer-row': r.layer.name }, gr);
-        rh._lyr = r.layer;
+        rh._lyr = r;
         r.headEl = rh;
         mkSvg('rect', { x: r.x, y: r.y, width: r.railW, height: r.h, fill: 'transparent', 'pointer-events': 'all' }, rh);
         mkSvg('text', { class: 'layer-row-title', x: r.x + 12, y: r.y + 24 }, rh).textContent = r.layer.name;
@@ -3247,14 +3252,13 @@ function mountArchMap(root, mapData) {
         const best = pick('a') || pick('b');
         if (best) bone.add(best);
       }
-    for (const e of V.edges) if (e.mv || e.st === '+' || e.st === '-') bone.add(e);
+    for (const e of V.edges) if (e.a === e.b || e.mv || e.st === '+' || e.st === '-') bone.add(e);
     for (const e of V.edges) e.thin = busy && !bone.has(e);
     V.busy = busy;
     lanes();
     for (const e of V.edges) e.up = !!e.back && (under(e.a, 1) || under(e.b, 1)) && !under(e.a, -1) && !under(e.b, -1);
     const ge = mkSvg('g', { class: 'edges' }, scene);
     for (const e of V.edges) {
-      if (e.a === e.b) continue;
       e.el = mkSvg('path', {
         class: `e${e.back ? ' back' : ''}${e.thin ? ' thin' : ''}${edgeCls(e.st, e.same)}`,
         d: edgePath(e), 'stroke-width': 1.1 + Math.log10(1 + (e.w || 1)),
@@ -3297,15 +3301,17 @@ function mountArchMap(root, mapData) {
     for (const b of V.bands) taken.push([b.x, b.y, b.x + b.w, b.y + 40]);
     const hits = r => taken.some(q => r[0] < q[2] + 2 && r[2] > q[0] - 2 && r[1] < q[3] + 2 && r[3] > q[1] - 2);
     for (const e of [...V.edges].sort((p, q) => !!q.label - !!p.label)) {
-      if (e.a === e.b || !e.label) continue;
+      if (!e.label) continue;
       const t = e.label, tw = t.length * 6 + 10;
-      let mx = (e.back && !V.matrix) ? (e.a.x + e.b.x) / 2 : (e.a.x + e.b.x) / 2;
-      let my = (e.back && !V.matrix) ? backY(e) + (e.up ? 6 : -6) : (e.a.y + e.b.y) / 2;
-      if (e.mRoute?.kind === 'col-gutter') { mx = e.mRoute.x; my = (e.a.y + e.b.y) / 2; }
-      else if (e.mRoute?.kind === 'row-gutter') { mx = (e.a.x + e.b.x) / 2; my = e.mRoute.y; }
-      else if (sameCol(e) && !e.down) { mx = Math.max(e.a.x + e.a.w / 2, e.b.x + e.b.w / 2) + 34 + tw / 2; my = (e.a.y + e.b.y) / 2; }
-      if (e.lane !== undefined) my = e.lane;
-      if (e.down) { mx = (e.a.x + e.b.x) / 2; my = (e.a.y + e.b.y) / 2; }
+      let mx = (e.a.x + e.b.x) / 2;
+      let my = e.a === e.b ? e.a.y - e.a.h / 2 - 36 : (e.back && !V.matrix) ? backY(e) + (e.up ? 6 : -6) : (e.a.y + e.b.y) / 2;
+      if (e.a !== e.b) {
+        if (e.mRoute?.kind === 'col-gutter') { mx = e.mRoute.x; my = (e.a.y + e.b.y) / 2; }
+        else if (e.mRoute?.kind === 'row-gutter') { mx = (e.a.x + e.b.x) / 2; my = e.mRoute.y; }
+        else if (sameCol(e) && !e.down) { mx = Math.max(e.a.x + e.a.w / 2, e.b.x + e.b.w / 2) + 34 + tw / 2; my = (e.a.y + e.b.y) / 2; }
+        if (e.lane !== undefined) my = e.lane;
+        if (e.down) { mx = (e.a.x + e.b.x) / 2; my = (e.a.y + e.b.y) / 2; }
+      }
       let room = false;
       if (!e.thin && !V.matrix) {
         for (const d of [0, 14, -14, 26, -26]) {
@@ -3328,12 +3334,12 @@ function mountArchMap(root, mapData) {
     const lit = new Set(), lyrNodes = new Set(), any = !!sel || !!hot || !!selLayer;
     if (sel) { lit.add(sel); for (const e of V.edges) if (e.a === sel || e.b === sel) lit.add(e.a).add(e.b); }
     if (selLayer) {
-      for (const n of V.nodes) if (n.ref && n.ref.lyr === selLayer) { lyrNodes.add(n); lit.add(n); }
+      for (const n of V.nodes) if (n.mrow === selLayer.idx) { lyrNodes.add(n); lit.add(n); }
       for (const e of V.edges) if (lyrNodes.has(e.a) || lyrNodes.has(e.b)) lit.add(e.a).add(e.b);
     }
     if (hot) lit.add(hot.a).add(hot.b);
     for (const r of V.layerRows || []) {
-      const on = r.layer === selLayer;
+      const on = r === selLayer;
       r.rectEl?.classList.toggle('sel', on);
       r.headEl?.classList.toggle('sel', on);
     }
@@ -3355,10 +3361,11 @@ function mountArchMap(root, mapData) {
     for (const p of scene.querySelectorAll('.edges path'))
       if (p._n) { const on = p._n === sel; p.classList.toggle('lit', on); p.setAttribute('marker-end', edgeMarker(p._st, on)); }
     if (selLayer) {
+      const L = selLayer.layer;
       const ins = V.edges.filter(e => lyrNodes.has(e.b) && !lyrNodes.has(e.a)).length;
       const outs = V.edges.filter(e => lyrNodes.has(e.a) && !lyrNodes.has(e.b)).length;
       const ctxCount = new Set([...lyrNodes].map(n => n.ref?.g?.name).filter(Boolean)).size;
-      liveEl.textContent = `${selLayer.name} layer${selLayer.why ? `: ${selLayer.why}` : ''} · ${lyrNodes.size} part${lyrNodes.size === 1 ? '' : 's'}${ctxCount ? ` across ${ctxCount} contexts` : ''} · ${ins} incoming, ${outs} outgoing flows`;
+      liveEl.textContent = `${L.name} layer${L.why ? `: ${L.why}` : ''} · ${lyrNodes.size} part${lyrNodes.size === 1 ? '' : 's'}${ctxCount ? ` across ${ctxCount} contexts` : ''} · ${ins} incoming, ${outs} outgoing flows`;
     } else {
       liveEl.textContent = hot ? `${hot.a.label} → ${hot.b.label}${(hot.fullLabel || hot.label) ? `: ${hot.fullLabel || hot.label}` : ''} · ${DID['+-~'.indexOf(hot.st)]}` : words(sel);
     }
@@ -3394,8 +3401,8 @@ function mountArchMap(root, mapData) {
       const hasL = (r.layers || []).length > 0;
       return `${ps.length === 1 ? '1 part' : `${ps.length} parts`}${hasL ? ` across ${r.groups.length} contexts and ${r.layers.length} layers` : r.groups.length ? ` across ${r.groups.length} layers` : ''}${sizeWords(r.part || totalCounts(ps))}${busy}`;
     }
-    const uses = V.edges.filter(e => e.a === n && e.b !== n);
-    const used = V.edges.filter(e => e.b === n && e.a !== n);
+    const uses = V.edges.filter(e => e.a === n && (n.kind === 'state' || e.b !== n));
+    const used = V.edges.filter(e => e.b === n && (n.kind === 'state' || e.a !== n));
     const r = n.ref;
     let t = n.label;
     if (n.kind === 'file' && r) t += `: ${r.st === '~' ? `${fmt(r.add)} lines added, ${fmt(r.del)} removed` : r.st === '+' ? `added, ${fmt(r.add)} lines` : `removed, ${fmt(r.del)} lines`}`;
@@ -3435,7 +3442,7 @@ function mountArchMap(root, mapData) {
     mk('p', `${CMP[cmp].label}: ${filesTxt(t[0])} added, ${fmt(t[1])} removed, ${fmt(t[2])} changed · +${fmt(la)} −${fmt(ld)} lines`, chgEl);
     const cols = mk('div', '', chgEl);
     const f = V.frame, here = f && V.ref.kind === 'part' ? V.ref.name : '';
-    const ln = [...V.edges.filter(e => e.st && !e.mv), ...(here ? [...f.ins.map(([n, st]) => ({ a: n, b: { label: here }, st })), ...f.outs.map(([n, st]) => ({ a: { label: here }, b: n, st }))] : [])];
+    const ln = [...V.edges.filter(e => e.st && !(V.ref.kind === 'mach' ? e.mv : (e.mv && !e.n))), ...(here ? [...f.ins.map(([n, st]) => ({ a: n, b: { label: here }, st })), ...f.outs.map(([n, st]) => ({ a: { label: here }, b: n, st }))] : [])];
     const listed = n => V.ref.kind !== 'mach' || n.kind === 'state';
     ['Added', 'Removed', 'Changed'].forEach((name, i) => {
       const L = V.nodes.filter(n => listed(n) && / s\d/.test(stCls(n)) && stOf(n) === '+-~'[i]).map(n => ({ label: n.label, n, s: i }));
@@ -3458,6 +3465,7 @@ function mountArchMap(root, mapData) {
   function stepTo(k) {
     if (!items.length) return;
     at = (k + items.length) % items.length;
+    selLayer = null;
     const it = items[at]; hot = it.e; sel = hot ? null : it.n;
     mark(); reveal(hot ? hot.el : sel && sel.el);
   }
@@ -3467,6 +3475,7 @@ function mountArchMap(root, mapData) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const grow = (a, b, c, d) => { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); };
     for (const n of V.nodes) grow(n.x - n.w / 2, n.y - n.h / 2 - 18, n.x + n.w / 2, n.y + n.h / 2);
+    for (const e of V.edges) if (e.a === e.b) grow(e.a.x - e.a.w / 2, e.a.y - e.a.h / 2 - 48, e.a.x + e.a.w / 2, e.a.y + e.a.h / 2);
     if (V.frame) grow(V.frame.x, V.frame.y, V.frame.x + V.frame.w, V.frame.y + V.frame.h);
     const shown = e => !(V.busy && e.el && e.el.classList.contains('thin'));
     for (const e of V.edges) if (e.lx && e.lab && e.lab.classList.contains('named')) grow(...e.lx);

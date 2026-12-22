@@ -1133,6 +1133,7 @@
   "architecture": {
     "summary": "The map shows how installments flow across Tally's layers; the decisions below change how billing is shaped, not just what it does.",
     "map": {
+      "head": "4c1d9e2",
       "maps": {
         "": {
           "name": "Tally",
