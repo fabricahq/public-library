@@ -1,0 +1,3 @@
+summary: Make the Architecture Layers and data flows tab a full-bleed workable canvas with a floating bottom-left zoom/fit HUD and two-finger swipe panning.
+skills:
+  skills/5k-pr-review: patch
