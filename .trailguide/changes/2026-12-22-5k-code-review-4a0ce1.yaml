@@ -1,0 +1,3 @@
+summary: Fall back to the user's default Antigravity login when host sandbox env vars (GEMINI_HOME, AGY_*_FORCE_FILE_TOKEN_STORAGE) hide `agy login`.
+skills:
+  skills/5k-code-review: patch
