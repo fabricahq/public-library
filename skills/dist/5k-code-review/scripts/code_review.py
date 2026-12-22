@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a panel of reviewer sessions on a change, synthesize their findings, and show progress live.
 
-Each reviewer is a separate headless Claude Code (`claude -p`) or Codex (`codex exec`) session with
+Each reviewer is a separate headless Claude Code (`claude -p`), Codex (`codex exec`), or Antigravity (`agy`) session with
 read-only tools. The panel writes everything to a run directory: state.json (what the live page
 polls), each reviewer's prompt, event log, and findings, the synthesis, and a standalone report.html.
 """
@@ -39,8 +39,9 @@ ORG_CONFIG_PATH = '5k-code-review'
 ORG_REPO_NAME = '.fabrica'
 USER_SETTINGS = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / '5k-code-review' / 'settings.json'
 ORG_CACHE = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / '5k-code-review' / 'org'
-HARNESSES = ('claude-code', 'codex')
-NEW_REVIEWER_AGENT = {'harness': 'claude-code', 'model': 'opus', 'effort': 'high'}
+HARNESSES = ('claude-code', 'codex', 'antigravity')
+ANTIGRAVITY_TIERED_MODELS = ('gemini-4-neon', 'gemini-4-carbon', 'gemini-helium', 'gemini-4-hydrogen')
+NEW_REVIEWER_AGENT = {'harness': 'claude-code', 'model': 'claude-opus-5-6', 'effort': 'high'}
 # A finding's severity follows from its impact and likelihood (prompts/severity.md has the same table), so the
 # same facts get the same severity whichever reviewer rated them. Critical and high block merging.
 IMPACTS = ('severe', 'significant', 'minor', 'cosmetic')
@@ -318,7 +319,7 @@ def summarize_tool_input(name, data):
     """A short label for what a session is doing, shown on its reviewer card."""
     if not isinstance(data, dict):
         return name
-    for key in ('file_path', 'path', 'pattern', 'command', 'query'):
+    for key in ('file_path', 'path', 'Path', 'DirectoryPath', 'SearchPath', 'pattern', 'Pattern', 'command', 'CommandLine', 'query', 'Query'):
         if isinstance(data.get(key), str):
             return f'{name} {data[key]}'[:160]
     return name
@@ -463,6 +464,79 @@ def codex_event(line, usage):
         return f"$ {item.get('command', '')}"[:160], None, None
     if kind == 'item.completed' and item.get('type') == 'agent_message':
         return None, item.get('text'), None
+    return None, None, None
+
+
+_agy = None
+
+
+def antigravity_cli():
+    """The `agy` CLI outside the repository under review, or None when not installed."""
+    global _agy
+    if _agy is None:
+        top = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip()
+        repo = Path(top or '.').resolve()
+        found = None
+        for folder in os.environ.get('PATH', '').split(os.pathsep):
+            path = shutil.which('agy', path=folder) if os.path.isabs(folder) else None
+            if not path or Path(path).resolve().is_relative_to(repo) or Path(folder).resolve().is_relative_to(repo):
+                continue
+            found = path
+            break
+        _agy = found or ''
+    return _agy or None
+
+
+def antigravity_signed_in(path=None):
+    """Return True when `agy login --status` reports an active sign-in, False when signed out, None if unknown."""
+    agy = path or antigravity_cli()
+    if not agy:
+        return False
+    try:
+        done = subprocess.run([agy, 'login', '--status'], capture_output=True, text=True, timeout=10,
+                              stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.returncode == 0
+
+
+def antigravity_model(model, effort):
+    """Turn a panel.json model + effort into the (slug, effort_flag) Antigravity CLI accepts."""
+    if model in ANTIGRAVITY_TIERED_MODELS:
+        tier = 'medium' if effort in (None, '', 'default') else effort
+        return f'{model}-{tier}', None
+    return model, (effort if effort not in (None, '', 'default') else None)
+
+
+def antigravity_event(line, usage):
+    """Read one --output-format stream-json line from `agy`; return (activity, final_text, conversation_id)."""
+    try:
+        event = json.loads(line)
+    except json.JSONDecodeError:
+        return None, None, None
+    kind = event.get('event')
+    if kind == 'init':
+        return None, None, event.get('conversation_id')
+    if kind == 'step_update':
+        step = event.get('step_update') or {}
+        conv_id = step.get('conversation_id') or event.get('conversation_id')
+        if step.get('step_type') == 'tool' and step.get('state') == 'DONE':
+            info = step.get('tool_info') or {}
+            name = step.get('tool_name') or info.get('name') or 'tool'
+            return summarize_tool_input(name, info.get('parameters')), None, conv_id
+        return None, None, conv_id
+    if kind == 'result':
+        result = event.get('result') or {}
+        totals = result.get('usage') or {}
+        usage['input'] = int(totals.get('input_tokens') or 0)
+        usage['cached'] = int(totals.get('cache_read_tokens') or 0)
+        usage['output'] = int(totals.get('output_tokens') or 0)
+        conv_id = result.get('conversation_id') or event.get('conversation_id')
+        status = result.get('status')
+        if status and status != 'SUCCESS':
+            detail = str(result.get('error') or '').strip()
+            raise RuntimeError(f'antigravity failed ({status}): {detail}' if detail else f'antigravity failed ({status})')
+        return None, result.get('response') or '', conv_id
     return None, None, None
 
 
@@ -711,8 +785,11 @@ class Session:
         timer = threading.Timer(timeout, self._time_out)
         timer.start()
         try:
-            self.process.stdin.write(prompt)
-            self.process.stdin.close()
+            try:
+                self.process.stdin.write(prompt)
+                self.process.stdin.close()
+            except BrokenPipeError:
+                pass
             with log_path.open('a') as log:
                 for line in self.process.stdout:
                     log.write(line)
@@ -795,6 +872,33 @@ def codex_command(agent, cwd, last_message):
     return command + ['-']
 
 
+def antigravity_command(agent, run_dir, code_dir, resume=None, read_dirs=()):
+    agy = antigravity_cli()
+    if not agy:  # Never the bare name: from the worktree, PATH could resolve it to a file of the reviewed code.
+        raise RuntimeError('antigravity (agy) is not installed on PATH outside the repository under review')
+    slug, effort_flag = antigravity_model(agent['model'], agent.get('effort', 'default'))
+    read_allow = [f'read_file({Path(folder).resolve()})' for folder in (code_dir, run_dir, *read_dirs)]
+    settings = {
+        'agentMode': 'plan',
+        'toolPermission': 'request-review',
+        'permissions': {
+            'allow': read_allow,
+            'deny': ['write_file(*)', 'command(*)', 'read_url(*)', 'execute_url(*)', 'download_url(*)', 'mcp(*)'],
+        },
+    }
+    command = [agy, '--mode', 'plan', '--disable-slash-commands', '--no-server',
+               '--input-format', 'stream-json', '--output-format', 'stream-json',
+               '--model', slug, '--settings', json.dumps(settings, separators=(',', ':')),
+               '--add-dir', str(run_dir)]
+    for folder in read_dirs:
+        command += ['--add-dir', str(folder)]
+    if effort_flag:
+        command += ['--effort', effort_flag]
+    if resume:
+        command += ['--conversation', resume]
+    return command
+
+
 class Panel:
     """What every session in one run shares: where it runs, its limits, and how to stop it."""
 
@@ -825,18 +929,29 @@ class Panel:
         final = {'text': None, 'id': None}
         log_path = folder / 'events.jsonl'
         (folder / f'prompt-{attempt}.md').write_text(prompt)
+        stdin_text = prompt
         if agent['harness'] == 'claude-code':
             command, parse, last_message = claude_command(agent, self.run_dir, resume, self.read_dirs), claude_event, None
+        elif agent['harness'] == 'antigravity':
+            command = antigravity_command(agent, self.run_dir, self.code_dir, resume, self.read_dirs)
+            parse, last_message = antigravity_event, None
+            stdin_text = json.dumps({'event': 'user', 'message': {'content': prompt}}, ensure_ascii=False) + '\n'
         else:
             last_message = folder / f'last-message-{attempt}.txt'
             command, parse = codex_command(agent, self.code_dir, last_message), codex_event
-        prices = model_prices() if agent['harness'] == 'codex' else None
+        prices = model_prices() if agent['harness'] in ('codex', 'antigravity') else None
         (folder / f'command-{attempt}.json').write_text(json.dumps(command))  # How this session ran.
 
         def on_line(line):
-            if '"subtype":"init"' in line.replace(' ', ''):  # Claude's first event names the model it resolved.
+            compact = line.replace(' ', '')
+            if '"subtype":"init"' in compact:  # Claude's first event names the model it resolved.
                 try:
                     report(None, None, json.loads(line).get('model'))
+                except (json.JSONDecodeError, AttributeError):
+                    pass
+            elif '"event":"init"' in compact:  # Antigravity's first event may name the model it resolved.
+                try:
+                    report(None, None, (json.loads(line).get('init') or {}).get('model'))
                 except (json.JSONDecodeError, AttributeError):
                     pass
             activity, text, ident = parse(line, usage)
@@ -853,7 +968,7 @@ class Panel:
                 activity = activity.replace(f'{self.code_dir}/', '').replace(f'{self.run_dir}/', '')
             report(activity, add_usage(earlier, usage))
 
-        code = session.run(command, prompt, self.code_dir, log_path, self.timeout, on_line)
+        code = session.run(command, stdin_text, self.code_dir, log_path, self.timeout, on_line)
         if last_message and last_message.exists():
             final['text'] = last_message.read_text() or final['text']
         if code != 0 and not final['text']:
@@ -882,19 +997,26 @@ class Panel:
             report(f'retrying: {problems[0]}'[:160], None)
             fix = ('Your reply did not meet the output contract:\n' + '\n'.join(f'- {p}' for p in problems) +
                    '\n\nReply again with only the corrected JSON object in one ```json block.')
-            if agent['harness'] == 'claude-code' and ident:
-                current, resume = fix, ident  # A Claude session keeps its context, so it only needs the problems.
+            if agent['harness'] in ('claude-code', 'antigravity') and ident:
+                current, resume = fix, ident  # A resumable session keeps its context, so it only needs the problems.
             else:  # A fresh session: give it the reply to correct rather than asking it to review again.
                 current, resume = (prompt + '\n\n---\n\nYou already reviewed this change. Your reply was:\n\n'
                                    + (text or '(empty)') + '\n\n' + fix), None
 
-    def run_stage(self, entry, agent, prompt, validator, folder):
+    def run_stage(self, entry, agent, prompt, validator, folder, on_update=None):
         """Run one reviewer or the synthesis, keeping its entry in the run state current.
 
         `entry` picks the state entry from the run state. A failure ends this stage only, and is recorded.
         """
         folder.mkdir(parents=True, exist_ok=True)
         started = time.monotonic()
+
+        def mutate(fn):
+            def wrapped(data):
+                fn(data)
+                if on_update:
+                    on_update(data)
+            self.state.update(wrapped)
 
         def report(activity, usage, model=None, session=None):
             def change(data):
@@ -907,19 +1029,19 @@ class Panel:
                     add_step(entry(data), round(time.monotonic() - started), activity)
                 if usage is not None:
                     entry(data)['usage'] = usage
-            self.state.update(change)
+            mutate(change)
 
-        self.state.update(lambda data: entry(data).update(status='running', started_at=now(), prompt=prompt))
+        mutate(lambda data: entry(data).update(status='running', started_at=now(), prompt=prompt))
         try:
             result = self.run_until_valid(agent, prompt, validator, folder, report)
         except Exception as error:  # Any failure ends this stage only; the rest of the panel goes on.
             message = str(error) if isinstance(error, (RuntimeError, PanelError)) else f'{type(error).__name__}: {error}'
             (folder / 'error.txt').write_text(traceback.format_exc())
             status = 'cancelled' if self.cancelled.is_set() else 'failed'
-            self.state.update(lambda data: entry(data).update(status=status, ended_at=now(), error=message, activity=None))
+            mutate(lambda data: entry(data).update(status=status, ended_at=now(), error=message, activity=None))
             return None
         (folder / 'result.json').write_text(json.dumps(result, indent=2, ensure_ascii=False))
-        self.state.update(lambda data: entry(data).update(status='done', ended_at=now(), result=result, activity=None))
+        mutate(lambda data: entry(data).update(status='done', ended_at=now(), result=result, activity=None))
         return result
 
 
@@ -1007,6 +1129,110 @@ def _agent_with(agent, settings, where):
     return agent
 
 
+def spec_agents(spec):
+    """The ordered list of model configs a reviewer runs (one for most reviewers; several for multi-model reviewers)."""
+    agents = spec.get('agents')
+    if isinstance(agents, list) and agents:
+        return [dict(a) for a in agents]
+    return [dict(spec['agent'])]
+
+
+def model_label(model, models=None):
+    """Human-readable label for a model ID, using panel.json's roster when available."""
+    for entry in models or ():
+        if entry.get('id') == model and entry.get('name'):
+            return entry['name']
+    text = str(model or '')
+    match = re.match(r'^gemini-(?:[\d.]+-)?([a-z]+)(?:-(low|medium|high|xhigh|max))?$', text, re.I)
+    if match:
+        return f"Gemini {match.group(1).capitalize()}"
+    match = re.match(r'^claude-([a-z]+)(?:-(\d+)(?:-(\d+))?)?$', text, re.I)
+    if match:
+        ver = f" {match.group(2)}{'.' + match.group(3) if match.group(3) else ''}" if match.group(2) else ''
+        return match.group(1).capitalize() + ver
+    return text
+
+
+def aggregate_reviewer_results(session_entries, models=None):
+    """Combine findings, checks, and unverified items from a multi-model reviewer without a synthesis session."""
+    completed = [(index, s) for index, s in enumerate(session_entries, 1) if isinstance(s.get('result'), dict)]
+    if not completed:
+        return None
+    findings, checks, unverified, summaries = [], [], [], []
+    for slot, sub in completed:
+        res = sub['result']
+        agent = sub.get('agent') or {}
+        model_id = sub.get('served_model') or agent.get('model') or ''
+        harness = agent.get('harness') or ''
+        label = model_label(model_id, models)
+        for finding in res.get('findings') or []:
+            findings.append({**finding, 'id': f'M{slot}-{finding["id"]}', 'model': model_id, 'harness': harness})
+        for check in res.get('checks') or []:
+            checks.append({**check, 'model': model_id, 'harness': harness})
+        for item in res.get('unverified') or []:
+            unverified.append({**item, 'model': model_id, 'harness': harness})
+        if res.get('summary'):
+            summaries.append((label, res['summary'].strip()))
+    indexed = list(enumerate(findings))
+    indexed.sort(key=lambda pair: (SEVERITIES.index(pair[1]['severity']) if pair[1].get('severity') in SEVERITIES else len(SEVERITIES), pair[0]))
+    ordered = [finding for _, finding in indexed]
+    verdict = 'blocking' if any(f.get('severity') in BLOCKING for f in ordered) else ('concerns' if ordered else 'pass')
+    summary = summaries[0][1] if len(summaries) == 1 else ' | '.join(f'{label}: {text}' for label, text in summaries)
+    return {'verdict': verdict, 'summary': summary, 'findings': ordered, 'checks': checks, 'unverified': unverified}
+
+
+def sync_multi_reviewer(entry, models=None):
+    """Keep a multi-model reviewer's top-level state in sync with its per-model sub-sessions."""
+    sessions = entry.get('sessions') or []
+    usage = {}
+    for sub in sessions:
+        usage = add_usage(usage, sub.get('usage') or {})
+    entry['usage'] = usage
+    starts = [s['started_at'] for s in sessions if s.get('started_at')]
+    ends = [s['ended_at'] for s in sessions if s.get('ended_at')]
+    if starts:
+        entry['started_at'] = min(starts)
+    active = [s for s in sessions if s.get('status') in ('queued', 'running')]
+    if active:
+        entry['status'] = 'running'
+        parts = []
+        for sub in active:
+            if sub.get('activity'):
+                label = model_label((sub.get('agent') or {}).get('model'), models)
+                parts.append(f'{label}: {sub["activity"]}')
+        entry['activity'] = ' · '.join(parts) or None
+    else:
+        entry['activity'] = None
+        if ends:
+            entry['ended_at'] = max(ends)
+        done = [s for s in sessions if s.get('status') == 'done']
+        cancelled = [s for s in sessions if s.get('status') == 'cancelled']
+        failed = [s for s in sessions if s.get('status') == 'failed']
+        if done:
+            entry['status'] = 'done'
+            entry['error'] = None
+        elif cancelled:
+            entry['status'] = 'cancelled'
+            entry['error'] = cancelled[0].get('error') or 'cancelled'
+        else:
+            entry['status'] = 'failed'
+            entry['error'] = '; '.join(f"{model_label((s.get('agent') or {}).get('model'), models)}: {s.get('error') or s.get('status')}" for s in failed) or 'all models failed'
+    notes = []
+    for sub in sessions:
+        planned = sub.get('planned') or sub.get('agent') or {}
+        label = model_label(planned.get('model'), models)
+        if sub.get('status') == 'skipped' and sub.get('note'):
+            notes.append(f'{label} skipped: {sub["note"]}')
+        elif sub.get('status') == 'failed' and sub.get('error'):
+            notes.append(f'{label} failed: {sub["error"]}')
+        elif sub.get('note') and sub.get('status') == 'done':
+            notes.append(f'{label}: {sub["note"]}')
+    entry['note'] = '; '.join(notes)[:500] if notes else None
+    aggregated = aggregate_reviewer_results(sessions, models)
+    if aggregated is not None:
+        entry['result'] = aggregated
+
+
 def apply_repo_config(roster, folder, label, layer='repository'):
     """Merge a settings folder over the roster, in place: an organization's over the built-in roster, then a
     repository's over that. Returns the folder's reviewers list, if its panel.yaml has one."""
@@ -1075,6 +1301,9 @@ def apply_repo_config(roster, folder, label, layer='repository'):
                 raise PanelError(f'{path}: icon is a Lucide icon name, such as credit-card')
             spec['icon'] = str(settings['icon'])
         spec['agent'] = _agent_with(spec['agent'], settings, str(path))
+        if any(settings.get(key) is not None for key in ('harness', 'model', 'effort')):
+            spec['agents'] = [dict(spec['agent'])]
+            spec['agent_overridden'] = True
     chosen = config.get('reviewers')
     if chosen is not None:
         if not isinstance(chosen, list) or not chosen or not all(isinstance(n, str) for n in chosen):
@@ -1096,8 +1325,9 @@ def inherit_layer(roster):
             spec['org_source'] = spec['source']
             spec.pop('file_body', None)
             spec.pop('mode', None)
-        spec.update(builtin_text=spec['focus_text'], builtin_agent=dict(spec['agent']), builtin_summary=spec.get('summary', ''),
-                    builtin_icon=spec.get('icon'))
+        spec.pop('agent_overridden', None)
+        spec.update(builtin_text=spec['focus_text'], builtin_agent=dict(spec['agent']), builtin_agents=spec_agents(spec),
+                    builtin_summary=spec.get('summary', ''), builtin_icon=spec.get('icon'))
     roster['builtin_synthesis'] = dict(roster['synthesize']['agent'])
     walk = roster['walkthroughs']
     roster['builtin_walkthroughs'] = {'record': walk['record'], 'agent': dict(walk['agent'])}
@@ -1248,9 +1478,10 @@ def roster_summary(roster):
     if chosen:
         every = {**{n: every[n] for n in chosen if n in every}, **every}
     return {
-        'reviewers': {name: {'summary': spec.get('summary', ''), 'agent': dict(spec['agent']), 'source': spec['source'],
+        'reviewers': {name: {'summary': spec.get('summary', ''), 'agent': dict(spec['agent']), 'agents': spec_agents(spec), 'source': spec['source'],
                              'builtin': 'builtin_text' in spec, 'builtin_text': spec.get('builtin_text', ''),
-                             'builtin_agent': spec.get('builtin_agent'), 'builtin_summary': spec.get('builtin_summary'),
+                             'builtin_agent': spec.get('builtin_agent'), 'builtin_agents': spec.get('builtin_agents'), 'builtin_summary': spec.get('builtin_summary'),
+                             'agent_overridden': bool(spec.get('agent_overridden')),
                              'icon': spec.get('icon'), 'builtin_icon': spec.get('builtin_icon'),
                              'file': spec.get('file'), 'file_body': spec.get('file_body', ''), 'mode': spec.get('mode', 'replace'),
                              'org_file': spec.get('org_file'), 'org_source': spec.get('org_source'),
@@ -1269,9 +1500,13 @@ def roster_summary(roster):
 
 def load_roster(only, claude_only, repo=None, panel=None, settings_only=False, org=None):
     roster = json.loads(ROSTER.read_text())
-    for spec in roster['reviewers'].values():
+    for name, spec in roster['reviewers'].items():
         spec['focus_text'] = spec['builtin_text'] = (SKILL / spec.pop('focus')).read_text().strip()
-        spec['builtin_agent'], spec['builtin_summary'], spec['builtin_icon'] = dict(spec['agent']), spec['summary'], spec.get('icon')
+        if spec.get('agents'):
+            spec['agents'] = [_agent_with(a, {}, f'{ROSTER} {name}') for a in spec['agents']]
+            spec['agent'] = dict(spec['agents'][0])
+        spec['builtin_agent'], spec['builtin_agents'], spec['builtin_summary'], spec['builtin_icon'] = (
+            dict(spec['agent']), spec_agents(spec), spec['summary'], spec.get('icon'))
         spec['source'] = 'built-in'
     folder = Path(panel) if panel else (repo / CONFIG_DIR if repo else None)
     if panel and not folder.is_dir():
@@ -1305,13 +1540,45 @@ def load_roster(only, claude_only, repo=None, panel=None, settings_only=False, o
             raise PanelError(f"unknown reviewer {', '.join(unknown)}; choose from {', '.join(reviewers)}")
         reviewers = {name: reviewers[name] for name in only}
     # Looked for only when a reviewer would run on it: asking each `codex` on PATH for its version takes time.
-    wants_codex = not claude_only and any(spec['agent']['harness'] == 'codex' for spec in reviewers.values())
+    all_planned = [a for spec in reviewers.values() for a in spec_agents(spec)]
+    wants_codex = not claude_only and any(a['harness'] == 'codex' for a in all_planned)
     has_codex = wants_codex and (shutil.which('codex') if settings_only else codex_cli()[0]) is not None
+    wants_agy = not claude_only and any(a['harness'] == 'antigravity' for a in all_planned)
+    agy_path = (shutil.which('agy') if settings_only else antigravity_cli()) if wants_agy else None
+    agy_signed = True if settings_only else (antigravity_signed_in(agy_path) is not False if agy_path else False)
+
+    def unavailable(harness):
+        if harness == 'codex':
+            if claude_only:
+                return '--claude-only'
+            return None if has_codex else 'codex is not installed'
+        if harness == 'antigravity':
+            if claude_only:
+                return '--claude-only'
+            if not agy_path:
+                return 'antigravity (agy) is not installed'
+            return None if agy_signed else 'antigravity (agy) is not signed in; run `agy login`'
+        return None
+
+    models = roster.get('models', [])
     for spec in reviewers.values():
-        spec['planned'] = dict(spec['agent'])
-        if spec['agent']['harness'] == 'codex' and (claude_only or not has_codex):
-            spec['agent'] = dict(roster['codex_fallback'])
-            spec['note'] = 'ran on Claude: ' + ('--claude-only' if claude_only else 'codex is not installed')
+        planned_list = spec_agents(spec)
+        spec['planned'] = dict(planned_list[0])
+        if len(planned_list) == 1:
+            reason = unavailable(planned_list[0]['harness'])
+            if reason:
+                spec['agent'] = dict(roster['codex_fallback'])
+                spec['note'] = f'ran on Claude: {reason}'
+        else:
+            sessions = [{'planned': dict(a), 'agent': dict(a), 'skip': unavailable(a['harness']), 'note': None} for a in planned_list]
+            if all(s['skip'] for s in sessions):
+                reason = sessions[0]['skip']
+                sessions[0].update(agent=dict(roster['codex_fallback']), skip=None, note=f'ran on Claude: {reason}')
+            spec['sessions'] = sessions
+            spec['agent'] = dict(next((s['agent'] for s in sessions if not s['skip']), sessions[0]['agent']))
+            skipped = [f"{model_label(s['planned']['model'], models)} skipped: {s['skip']}" for s in sessions if s['skip']]
+            if skipped:
+                spec['note'] = '; '.join(skipped)[:500]
     if not settings_only:
         if not shutil.which('claude'):
             raise PanelError('the panel needs Claude Code (`claude`) on PATH')
@@ -1419,7 +1686,7 @@ def report_markdown(state):
 
 def model_change_lines(state):
     """A warning for reviewers that ran on another model than planned, so a reader of the report doesn't assume
-    Codex reviewed the change when it fell back to Claude."""
+    Codex or Antigravity reviewed the change when it fell back to Claude or was skipped."""
     # Only reviewers that reported: one that failed or was cancelled is listed as not reporting instead.
     changed = [(name, reviewer) for name, reviewer in state['reviewers'].items()
                if reviewer.get('note') and reviewer['status'] == 'done']
@@ -1427,10 +1694,14 @@ def model_change_lines(state):
         return []
     lines = ['> [!WARNING]', '> Some reviewers ran on another model than planned:']
     for name, reviewer in changed:
-        agent = reviewer.get('agent') or {}
-        lines.append(f"> - {name} ran on {agent.get('harness')} {agent.get('model')}: {reviewer['note']}")
-    planned_codex = [r for r in state['reviewers'].values() if (r.get('planned') or {}).get('harness') == 'codex']
-    if planned_codex and not any(r['agent']['harness'] == 'codex' and r['status'] == 'done' for r in planned_codex):
+        if reviewer.get('sessions'):
+            lines.append(f"> - {name}: {reviewer['note']}")
+        else:
+            agent = reviewer.get('agent') or {}
+            lines.append(f"> - {name} ran on {agent.get('harness')} {agent.get('model')}: {reviewer['note']}")
+    all_slots = [s for r in state['reviewers'].values() for s in (r.get('sessions') or [r])]
+    planned_codex = [s for s in all_slots if (s.get('planned') or {}).get('harness') == 'codex']
+    if planned_codex and not any(s['agent']['harness'] == 'codex' and s['status'] == 'done' for s in planned_codex):
         lines.append('> - No reviewer ran on Codex, so this review had no second model family.')
     return lines + ['']
 
@@ -1441,6 +1712,7 @@ def unsynthesized_markdown(state):
     lines = [f"# 5k-code-review: {state['target']['label']}", '', *model_change_lines(state),
              f"Synthesis {synthesis['status']}: {synthesis.get('error') or 'no reason recorded'}. "
              'The findings below are each reviewer\'s own, not checked or merged.', '']
+    models = state.get('models') or []
     for name, reviewer in state['reviewers'].items():
         result = reviewer.get('result')
         if not result:
@@ -1449,7 +1721,8 @@ def unsynthesized_markdown(state):
         lines += [f"## {name}: {result['verdict']}", '', result['summary'], '']
         for finding in result['findings']:
             where = (finding.get('file') or '') + (f":{finding['line']}" if finding.get('line') else '')
-            lines.append(f"- {finding['id']} [{finding['severity']}] {finding['title']} {where}".rstrip())
+            by = f" ({model_label(finding['model'], models)})" if finding.get('model') else ''
+            lines.append(f"- {finding['id']} [{finding['severity']}]{by} {finding['title']} {where}".rstrip())
         lines.append('')
     return '\n'.join(lines) + '\n'
 
@@ -1570,15 +1843,23 @@ def serve(state, run_dir, port, token, repo=None, panel=None):
                 self.send_video(file)
                 return
             elif path.startswith(f'/{token}/log/'):
-                name = path.rsplit('/', 1)[-1]
-                if not re.fullmatch(r'[a-z0-9-]+', name):
+                rest = path[len(f'/{token}/log/'):]
+                parts = rest.split('/')
+                if len(parts) == 1 and re.fullmatch(r'[a-z0-9-]+', parts[0]):
+                    name = parts[0]
+                    # After a fallback, the session that produced the result logged under fallback/.
+                    candidates = [run_dir / 'reviewers' / name / 'fallback' / 'events.jsonl',
+                                  run_dir / 'reviewers' / name / 'events.jsonl',
+                                  run_dir / 'reviewers' / name / 'model-1' / 'events.jsonl']
+                elif len(parts) == 2 and re.fullmatch(r'[a-z0-9-]+', parts[0]) and re.fullmatch(r'[1-9][0-9]*', parts[1]):
+                    name, idx = parts
+                    candidates = [run_dir / 'reviewers' / name / f'model-{idx}' / 'fallback' / 'events.jsonl',
+                                  run_dir / 'reviewers' / name / f'model-{idx}' / 'events.jsonl']
+                else:
                     self.send_error(404)
                     return
-                # After a Codex-to-Claude fallback, the session that produced the result logged under fallback/.
-                log = run_dir / 'reviewers' / name / 'fallback' / 'events.jsonl'
-                if not log.exists():
-                    log = run_dir / 'reviewers' / name / 'events.jsonl'
-                if not log.exists():
+                log = next((c for c in candidates if c.exists()), None)
+                if not log:
                     self.send_error(404)
                     return
                 body, kind = log.read_bytes()[-200_000:], 'text/plain; charset=utf-8'
@@ -1753,15 +2034,22 @@ def stage_entry(agent, **extra):
 
 def initial_state(repo, run_dir, target, stat, roster, reviewers):
     entry = stage_entry
+    def reviewer_entry(spec):
+        extra = dict(focus=spec['summary'], planned=spec['planned'], note=spec.get('note'),
+                     focus_text=spec['focus_text'], source=spec['source'], icon=spec.get('icon'))
+        if spec.get('sessions'):
+            extra['sessions'] = [
+                entry(s['agent'], planned=s['planned'], status='skipped' if s['skip'] else 'queued', note=s['skip'] or s.get('note'))
+                for s in spec['sessions']
+            ]
+        return entry(spec['agent'], **extra)
+    all_active = [s['agent'] for spec in reviewers.values() for s in (spec.get('sessions') or [{'agent': spec['agent'], 'skip': None}]) if not s.get('skip')]
     return {
         'status': 'running', 'started_at': now(), 'updated_at': now(), 'ended_at': None,
         'repo': str(repo), 'run_dir': str(run_dir), 'target': target, 'diff_stat': stat,
         # Which Codex CLI runs the Codex reviewers, for telling an old one apart.
-        'codex': dict(zip(('path', 'version'), codex_cli())) if any(
-            spec['agent']['harness'] == 'codex' for spec in reviewers.values()) else None,
-        'reviewers': {name: entry(spec['agent'], focus=spec['summary'], planned=spec['planned'], note=spec.get('note'),
-                                  focus_text=spec['focus_text'], source=spec['source'], icon=spec.get('icon'))
-                      for name, spec in reviewers.items()},
+        'codex': dict(zip(('path', 'version'), codex_cli())) if any(a['harness'] == 'codex' for a in all_active) else None,
+        'reviewers': {name: reviewer_entry(spec) for name, spec in reviewers.items()},
         'config': {k: v for k, v in roster.get('config', {}).items() if k not in ('panel', 'org_panel')}, 'snippets': {},
         'models': roster.get('models', []), 'prices_as_of': roster.get('prices_as_of'), 'roster': roster.get('all'),
         'org_roster': org_settings_roster({**roster['config'].get('org', {}), 'folder': roster.get('org_folder')}) if 'config' in roster else None,
@@ -1979,22 +2267,43 @@ def run_panel(args, run_dir, code_dir, state, server, context, files, roster, re
     signal.signal(signal.SIGINT, lambda signum, frame: panel.cancel())
     signal.signal(signal.SIGTERM, lambda signum, frame: panel.cancel())
 
-    def reviewer(name, spec):
+    models = roster.get('models', [])
+
+    def fallback_reason(agent, error):
+        if agent['harness'] == 'codex' and codex_model_unavailable(error):
+            path, version = codex_cli()
+            # The hint goes first so a long error can't push it out of the note.
+            error = (f"Codex {version or 'of an unknown version'} at {path} may be out of date, which OpenAI "
+                     f'reports this way: update it, and remove any older copy. {error}')
+        return f"ran on Claude: {agent['harness']} failed ({error})"[:500]
+
+    def run_single(name, spec):
         entry = lambda data: data['reviewers'][name]  # noqa: E731
         prompt = reviewer_prompt(name, spec, context, files)
         folder = run_dir / 'reviewers' / name
         result = panel.run_stage(entry, spec['agent'], prompt, validate_review, folder)
-        if result is None and spec['agent']['harness'] == 'codex' and not panel.cancelled.is_set():
-            # Codex is installed but its session failed (signed out, out of quota): keep the panel's coverage.
+        if result is None and spec['agent']['harness'] in ('codex', 'antigravity') and not panel.cancelled.is_set():
+            # Non-Claude CLI failed (signed out, out of quota): keep the panel's coverage.
             error = state.data['reviewers'][name]['error']
-            if codex_model_unavailable(error):
-                path, version = codex_cli()
-                # The hint goes first so a long error can't push it out of the note.
-                error = (f"Codex {version or 'of an unknown version'} at {path} may be out of date, which OpenAI "
-                         f'reports this way: update it, and remove any older copy. {error}')
             fallback = dict(roster['codex_fallback'])
-            state.update(lambda data: entry(data).update(agent=fallback, error=None, note=f'ran on Claude: codex failed ({error})'[:500]))
+            note = fallback_reason(spec['agent'], error)
+            state.update(lambda data: entry(data).update(agent=fallback, error=None, note=note))
             result = panel.run_stage(entry, fallback, prompt, validate_review, folder / 'fallback')
+        if result:
+            add_snippets(result['findings'])
+        return result
+
+    def run_multi_slot(name, spec, index):
+        prompt = reviewer_prompt(name, spec, context, files)
+        slot_agent = spec['sessions'][index]['agent']
+        sub_entry = lambda data: data['reviewers'][name]['sessions'][index]  # noqa: E731
+        folder = run_dir / 'reviewers' / name / f'model-{index + 1}'
+        state.update(lambda data: (
+            data['reviewers'][name].update(prompt=prompt),
+            sync_multi_reviewer(data['reviewers'][name], models),
+        ))
+        result = panel.run_stage(sub_entry, slot_agent, prompt, validate_review, folder,
+                                 on_update=lambda data: sync_multi_reviewer(data['reviewers'][name], models))
         if result:
             add_snippets(result['findings'])
         return result
@@ -2003,8 +2312,50 @@ def run_panel(args, run_dir, code_dir, state, server, context, files, roster, re
         found = code_snippets(code_dir, findings)
         state.update(lambda data: data.setdefault('snippets', {}).update(found))
 
+    tasks = []
+    for name, spec in reviewers.items():
+        if spec.get('sessions'):
+            for index, sub in enumerate(spec['sessions']):
+                if not sub['skip']:
+                    tasks.append(('multi', name, spec, index))
+        else:
+            tasks.append(('single', name, spec, None))
+
+    def dispatch(task):
+        kind, name, spec, index = task
+        return run_single(name, spec) if kind == 'single' else run_multi_slot(name, spec, index)
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.concurrency) as pool:
-        results = dict(zip(reviewers, pool.map(lambda item: reviewer(*item), reviewers.items())))
+        list(pool.map(dispatch, tasks))
+
+    # Finalize multi-model reviewers: write aggregated result.json and fall back only if every model failed.
+    for name, spec in reviewers.items():
+        if not spec.get('sessions'):
+            continue
+        state.update(lambda data, n=name: sync_multi_reviewer(data['reviewers'][n], models))
+        rev_state = state.data['reviewers'][name]
+        if rev_state.get('result') is None and not panel.cancelled.is_set():
+            non_claude = next((i for i, s in enumerate(spec['sessions']) if not s['skip'] and s['agent']['harness'] in ('codex', 'antigravity')), None)
+            if non_claude is not None and not any(s['agent']['harness'] == 'claude-code' and not s['skip'] for s in spec['sessions']):
+                prompt = reviewer_prompt(name, spec, context, files)
+                fallback = dict(roster['codex_fallback'])
+                err = rev_state['sessions'][non_claude].get('error') or 'failed'
+                note = fallback_reason(spec['sessions'][non_claude]['agent'], err)
+                sub_entry = lambda data, n=name, i=non_claude: data['reviewers'][n]['sessions'][i]  # noqa: E731
+                state.update(lambda data, n=name, i=non_claude, fb=fallback, nt=note: (
+                    data['reviewers'][n]['sessions'][i].update(agent=fb, error=None, note=nt),
+                    sync_multi_reviewer(data['reviewers'][n], models),
+                ))
+                res = panel.run_stage(sub_entry, fallback, prompt, validate_review, run_dir / 'reviewers' / name / f'model-{non_claude + 1}' / 'fallback')
+                state.update(lambda data, n=name: sync_multi_reviewer(data['reviewers'][n], models))
+                if res:
+                    add_snippets(res['findings'])
+        if state.data['reviewers'][name].get('result') is not None:
+            agg = state.data['reviewers'][name]['result']
+            (run_dir / 'reviewers' / name / 'result.json').write_text(json.dumps(agg, indent=2, ensure_ascii=False))
+            add_snippets(agg['findings'])
+
+    results = {name: state.data['reviewers'][name].get('result') for name in reviewers}
     reviews = {name: result for name, result in results.items() if result is not None}
     failures = {name: state.data['reviewers'][name]['error'] for name, result in results.items() if result is None}
 
