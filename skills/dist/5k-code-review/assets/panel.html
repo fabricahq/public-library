@@ -1492,7 +1492,11 @@ function sessionCommand(entry) {
   if (!s || !s.id) return '';
   const q = v => /^[\w@%+=:,./-]+$/.test(v) ? v : `'${v.replace(/'/g, `'\\''`)}'`;
   if (s.harness === 'codex') return `codex resume ${q(s.id)}`;
-  if (s.harness === 'antigravity') return `agy --conversation ${q(s.id)}`;
+  if (s.harness === 'antigravity') {
+    const unset = Array.isArray(s.unset_env) ? s.unset_env.filter(k => /^[A-Z0-9_]+$/.test(k)) : [];
+    const prefix = unset.length ? `env ${unset.map(k => `-u ${k}`).join(' ')} ` : '';
+    return `${prefix}agy --conversation ${q(s.id)}`;
+  }
   return `mkdir -p ${q(s.cwd)} && cd ${q(s.cwd)} && claude --resume ${q(s.id)}`;
 }
 function sessionLink(entry, label) {

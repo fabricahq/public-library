@@ -986,7 +986,12 @@ class Panel:
             if prices is not None:
                 price_usage(agent.get('model'), usage, prices)
             if ident and ident != final['id']:
-                report(None, None, session={'harness': agent['harness'], 'id': ident, 'cwd': str(self.code_dir)})
+                session_meta = {'harness': agent['harness'], 'id': ident, 'cwd': str(self.code_dir)}
+                if agent['harness'] == 'antigravity' and _agy_strip_env:
+                    stripped = [k for k in ANTIGRAVITY_SANDBOX_ENV if k in os.environ]
+                    if stripped:
+                        session_meta['unset_env'] = stripped
+                report(None, None, session=session_meta)
             if ident:
                 final['id'] = ident
             if text is not None:

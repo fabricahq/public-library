@@ -1111,6 +1111,9 @@ class PanelRun(unittest.TestCase):
         self.assertEqual(arch['status'], 'done')
         self.assertEqual([s['status'] for s in arch['sessions']], ['done', 'done'])
         self.assertEqual(len([c for c in self.calls() if c[0] == 'agy']), 1)
+        unset = arch['sessions'][1]['session'].get('unset_env')
+        self.assertIn('GEMINI_HOME', unset)
+        self.assertIn('AGY_CLI_FORCE_FILE_TOKEN_STORAGE', unset)
 
 
 if __name__ == '__main__':
