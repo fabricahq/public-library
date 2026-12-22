@@ -10,7 +10,7 @@ See a pull request from 5,000 feet before you read its lines. The agent reads th
 | Database | Each table created or changed, from real schema dumps at the base and the head |
 | Backend | New and changed types, views, rules, store interfaces, and API operations |
 | Frontend | New and changed components, bottom-up, with live previews in each state |
-| Architecture | Decisions that change the system's shape, with before and after diagrams |
+| Architecture | Interactive map of bounded contexts, internal layers, data flows, and state machines, plus architectural decisions with before and after diagrams |
 | Principles | How the change fits a set of design principles, with red flags and fixes |
 | Verification | What was checked, what was fixed along the way, and what wasn't verified |
 | Dead code | What the change left unused, apart from what was already unused |

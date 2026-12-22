@@ -56,6 +56,10 @@ def git(repo, *args, check=True):
     return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=check).stdout
 
 
+def git_bytes(repo, *args, check=True):
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, check=check).stdout
+
+
 def changed(repo, a, b):
     return [l for l in git(repo, "diff", "--name-only", f"{a}..{b}").splitlines() if l]
 
@@ -687,6 +691,9 @@ def cmd_rescan(o):
         for c in snap.get("custom") or []:
             if isinstance(c, dict):
                 c["head"] = head_full
+        am = (snap.get("architecture") or {}).get("map")
+        if isinstance(am, dict):
+            am["head"] = head_full
         if messages_moved and snap.get("skeptic"):
             # The skeptic's brief holds the commit messages, so a new message can settle an insight, such as one
             # saying the description never states the problem.
@@ -751,6 +758,23 @@ def cmd_rescan(o):
     if snap.get("custom"):
         # A section added on request was built from the code at its own head; redo it with its recipe.
         todo["custom"] = [{"id": c.get("id"), "title": c.get("title"), "builtAt": c.get("head"), "recipe": c.get("recipe")} for c in snap["custom"]]
+    am = (snap.get("architecture") or {}).get("map")
+    if isinstance(am, dict):
+        paths = arch_map_paths(am)
+        ad = arch_diff(o.repo, o.base, o.head, paths=paths)
+        if ad["counts"]:
+            am["counts"] = {**(am.get("counts") or {}), **ad["counts"]}
+        if isinstance(am.get("compare"), list) and am["compare"] and isinstance(am["compare"][0], dict):
+            am["compare"][0]["files"] = ad["files"]
+        since_files = sorted(f for fs in ch["sinceByKind"].values() for f in fs)
+        mapped_changed = [f for f in since_files if f == ".architecture.json" or f.endswith("/.architecture.json") or any(f == p or f.startswith(p + "/") for p in paths)]
+        todo["architecture"] = {
+            "builtAt": am.get("head"),
+            "refreshed": "architecture.map.counts and architecture.map.compare[0].files were updated from arch-diff",
+            "mappedFilesChanged": mapped_changed,
+            "filesChanged": since_files,
+            "next": "review whether parts, layers, groups, links, or state machines changed, update architecture.map.maps and compare[0].was if needed, and set architecture.map.head to scan.head",
+        }
     scan["head"] = head_full
     write_snapshot(snap_path, snap)
     print(json.dumps({"head": ch["head"], "moved": True, "commits": ch["sinceCommits"],
@@ -792,6 +816,258 @@ BUILT_IN = {"overview", "blastRadius", "skeptic", "database", "backend", "fronte
 
 SKEPTIC_KINDS = ("recommend", "consider")
 SKEPTIC_MAX = 5
+
+
+def arch_map_paths(m):
+    """Sorted unique folder paths referenced by an architecture.map's parts and counts."""
+    paths = set()
+    for mf in (m.get("maps") or {}).values():
+        if isinstance(mf, dict):
+            for p in mf.get("parts") or []:
+                if isinstance(p, dict) and isinstance(p.get("path"), str) and p["path"].strip():
+                    paths.add(p["path"].strip().rstrip("/"))
+    for k in (m.get("counts") or {}):
+        if isinstance(k, str) and k.strip():
+            paths.add(k.strip().rstrip("/"))
+    return sorted(paths)
+
+
+def arch_map_problems(m, head=None):
+    """The interactive architecture map (`architecture.map`): map files keyed by folder, optional counts, and
+    optional comparisons. Checks every reference between parts, groups, links, state machines and sub-maps so
+    broken names never reach the rendered canvas."""
+    if not isinstance(m, dict):
+        return ["architecture.map: must be an object with `maps`"]
+    maps = m.get("maps")
+    if not isinstance(maps, dict) or not maps:
+        return ["architecture.map.maps: give at least one map file keyed by its folder (\"\" for the top)"]
+    text = lambda v: isinstance(v, str) and bool(v.strip())
+    bad = []
+    if head:
+        mh = m.get("head")
+        if not isinstance(mh, str) or not mh:
+            bad.append("architecture.map.head: set the commit the architecture map was built at")
+        elif len(mh) < 7 or not head.startswith(mh):
+            bad.append(f"architecture.map.head: built at {mh}, the PR is at {head[:7]}; refresh with scan.py arch-diff and update architecture.map.head")
+    root_key = "" if "" in maps else sorted(maps.keys(), key=len)[0]
+    by_path, mach_names, all_opens = {}, set(), []
+    inside = lambda path, folder: not folder or path == folder or path.startswith(folder + "/")
+    for folder, mf in maps.items():
+        where = f"{folder}/.architecture.json" if folder else ".architecture.json"
+        if not isinstance(mf, dict):
+            bad.append(f"architecture.map.maps[{folder!r}]: must be an object"); continue
+        if not text(mf.get("name")):
+            bad.append(f"{where}: missing name")
+        groups, layers = {}, {}
+        for k, g in enumerate(mf.get("groups") or []):
+            if not isinstance(g, dict) or not text(g.get("name")) or not text(g.get("why")):
+                bad.append(f"{where}.groups[{k}]: give name and why"); continue
+            groups[g["name"]] = g
+        for k, y in enumerate(mf.get("layers") or []):
+            if not isinstance(y, dict) or not text(y.get("name")) or not text(y.get("why")):
+                bad.append(f"{where}.layers[{k}]: give name and why"); continue
+            layers[y["name"]] = y
+        names = {}
+        parts = mf.get("parts")
+        if not isinstance(parts, list) or not parts:
+            bad.append(f"{where}.parts: give at least one part"); parts = []
+        for k, p in enumerate(parts):
+            if not isinstance(p, dict) or not text(p.get("name")) or not text(p.get("path")):
+                bad.append(f"{where}.parts[{k}]: give name and folder path"); continue
+            if p["name"] in names:
+                bad.append(f"{where}: names {p['name']} twice")
+            if not inside(p["path"], folder) or p["path"] == folder:
+                bad.append(f"{where}: part {p['name']} path {p['path']} must be a subfolder inside {folder or 'the project'}")
+            if p.get("group") and p["group"] not in groups:
+                bad.append(f"{where}: part {p['name']} names unknown group {p['group']}")
+            if p.get("layer") and p["layer"] not in layers:
+                bad.append(f"{where}: part {p['name']} names unknown layer {p['layer']}")
+            names[p["name"]] = "part"
+            by_path[p["path"]] = p["name"]
+        for k, o in enumerate(mf.get("outside") or []):
+            if not isinstance(o, dict) or not text(o.get("name")):
+                bad.append(f"{where}.outside[{k}]: give name"); continue
+            if o["name"] in names:
+                bad.append(f"{where}: names {o['name']} twice")
+            names[o["name"]] = "out"
+        for k, l in enumerate(mf.get("links") or []):
+            if not isinstance(l, dict) or not text(l.get("from")) or not text(l.get("to")) or not text(l.get("why")):
+                bad.append(f"{where}.links[{k}]: give from, to, and why"); continue
+            for end in ("from", "to"):
+                if l[end] not in names:
+                    bad.append(f"{where}.links[{k}]: {l[end]} is not a part or outside box there")
+        for k, mc in enumerate(mf.get("machines") or []):
+            if not isinstance(mc, dict) or not text(mc.get("name")) or not text(mc.get("in")):
+                bad.append(f"{where}.machines[{k}]: give name and `in`"); continue
+            if mc["name"] in mach_names:
+                bad.append(f"{where}: two machines are named {mc['name']}")
+            mach_names.add(mc["name"])
+            if names.get(mc["in"]) != "part":
+                bad.append(f"{where}: machine {mc['name']} needs `in` to name a part there")
+            states = mc.get("states")
+            if not isinstance(states, list) or len(states) < 2 or not all(text(s) for s in states):
+                bad.append(f"{where}: machine {mc['name']} needs at least two named states"); states = []
+            for j, mv in enumerate(mc.get("moves") or []):
+                if not isinstance(mv, dict) or mv.get("from") not in states or mv.get("to") not in states or not text(mv.get("why")):
+                    bad.append(f"{where}: machine {mc['name']}.moves[{j}] needs valid from/to states and why"); continue
+                if mv.get("by") and mv["by"] not in names:
+                    bad.append(f"{where}: machine {mc['name']}.moves[{j}] names unknown maker {mv['by']}")
+            for st_name, target in (mc.get("opens") or {}).items():
+                if st_name not in states:
+                    bad.append(f"{where}: machine {mc['name']}.opens names unknown state {st_name}")
+                all_opens.append((mc["name"], target))
+    for folder in maps:
+        if folder != root_key and folder not in by_path:
+            bad.append(f"architecture.map.maps[{folder!r}]: not a part's folder on a map above it")
+    for src_m, tgt_m in all_opens:
+        if tgt_m not in mach_names:
+            bad.append(f"architecture.map: machine {src_m} opens {tgt_m}, which is not a machine on the map")
+    for k, c in enumerate(m.get("compare") or []):
+        if not isinstance(c, dict) or not text(c.get("label")):
+            bad.append(f"architecture.map.compare[{k}]: give a label"); continue
+        files = c.get("files")
+        if files is not None:
+            if not isinstance(files, list) or any(not (isinstance(f, list) and len(f) == 4 and isinstance(f[0], str) and f[1] in ("+", "-", "~")) for f in files):
+                bad.append(f"architecture.map.compare[{k}].files: list of [path, '+'|'-'|'~', added, removed]")
+    return bad
+
+
+def _parse_ls_tree(raw):
+    """Parse `git ls-tree -r -z` output into (mode, obj_type, sha, path) tuples."""
+    entries = []
+    for rec in raw.split(b"\x00"):
+        if not rec or b"\t" not in rec:
+            continue
+        meta, path_b = rec.split(b"\t", 1)
+        parts = meta.decode("ascii", "replace").split()
+        if len(parts) < 3:
+            continue
+        entries.append((parts[0], parts[1], parts[2], path_b.decode("utf-8", "surrogateescape")))
+    return entries
+
+
+def _blob_bytes_batch(repo, shas):
+    """Read raw blob bytes for unique object SHAs in a single `git cat-file --batch` call."""
+    uniq = sorted(set(shas))
+    if not uniq:
+        return {}
+    req = "".join(f"{s}\n" for s in uniq).encode()
+    out = subprocess.run(["git", "-C", repo, "cat-file", "--batch"], input=req, capture_output=True, check=True).stdout
+    blobs, i = {}, 0
+    for s in uniq:
+        nl = out.index(b"\n", i)
+        header = out[i:nl].split()
+        if len(header) >= 3 and header[1] == b"blob":
+            size = int(header[2])
+            blobs[s] = out[nl + 1:nl + 1 + size]
+            i = nl + 2 + size
+        else:
+            blobs[s] = b""
+            i = nl + 1
+    return blobs
+
+
+def arch_diff(repo, base, head, paths=None):
+    """Mechanical inputs for `architecture.map`: git file diff entries (`[[path, '+'|'-'|'~', add, del]]`),
+    folder file/line counts (`counts`) read directly from Git blobs at `head` (skipping symlinks/submodules),
+    and any `.architecture.json` files present at base and head."""
+    head = head or "HEAD"
+    base = base or default_base(repo)
+    mb = git(repo, "merge-base", base, head).strip()
+    head_full = git(repo, "rev-parse", head).strip()
+
+    # Parse `git diff --numstat -z -M` as structured NUL-delimited records so edited renames keep line totals.
+    num, num_renames = {}, {}
+    tokens = git_bytes(repo, "diff", "--numstat", "-z", "-M", f"{mb}..{head}").split(b"\x00")
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if not tok:
+            i += 1
+            continue
+        parts = tok.split(b"\t", 2)
+        if len(parts) < 3:
+            i += 1
+            continue
+        add = 0 if parts[0] == b"-" else int(parts[0])
+        rem = 0 if parts[1] == b"-" else int(parts[1])
+        if parts[2] == b"" and i + 2 < len(tokens):
+            old_p = tokens[i + 1].decode("utf-8", "surrogateescape")
+            new_p = tokens[i + 2].decode("utf-8", "surrogateescape")
+            num_renames[(old_p, new_p)] = (add, rem)
+            i += 3
+        else:
+            p = parts[2].decode("utf-8", "surrogateescape")
+            num[p] = (add, rem)
+            i += 1
+
+    # Parse `git diff --name-status -z -M` as structured NUL-delimited records.
+    files = []
+    tokens = git_bytes(repo, "diff", "--name-status", "-z", "-M", f"{mb}..{head}").split(b"\x00")
+    i = 0
+    while i < len(tokens):
+        code_b = tokens[i]
+        if not code_b:
+            i += 1
+            continue
+        code = code_b.decode("ascii", "replace")
+        if code.startswith(("R", "C")) and i + 2 < len(tokens):
+            old_p = tokens[i + 1].decode("utf-8", "surrogateescape")
+            new_p = tokens[i + 2].decode("utf-8", "surrogateescape")
+            add, rem = num_renames.get((old_p, new_p), num.get(new_p, (0, 0)))
+            if code.startswith("R"):
+                files.append([old_p, "-", 0, 0])
+            files.append([new_p, "+", add, rem])
+            i += 3
+        elif i + 1 < len(tokens):
+            p = tokens[i + 1].decode("utf-8", "surrogateescape")
+            add, rem = num.get(p, (0, 0))
+            st = "+" if code == "A" else "-" if code == "D" else "~"
+            files.append([p, st, add, rem])
+            i += 2
+        else:
+            i += 1
+
+    # Read regular-file entries from Git at `head` (skipping symlinks 120000 and submodules 160000).
+    head_entries = _parse_ls_tree(git_bytes(repo, "ls-tree", "-r", "-z", head))
+    regular_head = [(sha, p) for mode, otype, sha, p in head_entries if otype == "blob" and mode.startswith("100")]
+
+    counts = {}
+    if paths:
+        prefixes = [folder.rstrip("/") for folder in paths]
+        matched_by_prefix = {}
+        needed_shas = []
+        for prefix in prefixes:
+            matched = [(sha, p) for sha, p in regular_head if p == prefix or p.startswith(prefix + "/")]
+            matched_by_prefix[prefix] = matched
+            needed_shas.extend(sha for sha, _ in matched)
+        blobs = _blob_bytes_batch(repo, needed_shas)
+        line_counts = {
+            sha: (raw.count(b"\n") + (1 if raw and not raw.endswith(b"\n") else 0)) if b"\x00" not in raw[:8192] else 0
+            for sha, raw in blobs.items()
+        }
+        for prefix in prefixes:
+            matched = matched_by_prefix[prefix]
+            counts[prefix] = {"files": len(matched), "lines": sum(line_counts[sha] for sha, _ in matched)}
+
+    maps_head, maps_base = {}, {}
+    base_entries = _parse_ls_tree(git_bytes(repo, "ls-tree", "-r", "-z", mb))
+    for entries, dst in ((head_entries, maps_head), (base_entries, maps_base)):
+        arch_files = [(sha, p) for mode, otype, sha, p in entries
+                      if otype == "blob" and mode.startswith("100") and (p == ".architecture.json" or p.endswith("/.architecture.json"))]
+        blobs = _blob_bytes_batch(repo, [sha for sha, _ in arch_files])
+        for sha, rel in arch_files:
+            folder = "" if rel == ".architecture.json" else rel[:-len("/.architecture.json")]
+            try:
+                dst[folder] = json.loads(blobs[sha].decode("utf-8", "replace"))
+            except ValueError:
+                pass
+    was = {k: maps_base.get(k) for k in set(maps_head) | set(maps_base) if maps_head.get(k) != maps_base.get(k)}
+    return {"base": mb[:12], "head": head_full[:12], "files": files, "counts": counts, "maps": maps_head, "was": was}
+
+
+def cmd_arch_diff(o):
+    print(json.dumps(arch_diff(o.repo, o.base, o.head, paths=o.paths), indent=1))
 
 
 def skeptic_problems(sk):
@@ -1056,6 +1332,10 @@ def cmd_verify(o):
     if "skeptic" in snap:
         bad += skeptic_problems(snap.get("skeptic"))
         checked.append("skeptic")
+    arch = snap.get("architecture")
+    if isinstance(arch, dict) and "map" in arch and arch["map"] is not None:
+        bad += arch_map_problems(arch["map"], head)
+        checked.append("architecture.map")
     if "custom" in snap:
         bad += custom_problems(snap.get("custom"), head)
         checked.append("custom")
@@ -1607,6 +1887,7 @@ def main():
     p = sub.add_parser("history", parents=[common]); p.add_argument("--snapshot", required=True)
     p = sub.add_parser("blast", parents=[common]); p.add_argument("--max-files", type=int, default=15, help="the most changed files to list by dependents")
     p = sub.add_parser("blast-level"); p.add_argument("--snapshot", required=True)
+    p = sub.add_parser("arch-diff", parents=[common]); p.add_argument("--paths", nargs="*", help="part folder paths to count files and lines for")
     p = sub.add_parser("started"); p.add_argument("--snapshot", required=True); p.add_argument("--note", help="a few words on what the rescan will do")
     p.add_argument("--change", metavar="REQUEST", help="mark a page change the reader asked for, quoting the request, instead of a rescan")
     p.add_argument("--id", help="with --change, the request id the page's message gives")
@@ -1621,7 +1902,7 @@ def main():
     p.add_argument("--snapshot", required=True); p.add_argument("--dry-run", action="store_true")
     o = ap.parse_args()
     {"changes": cmd_changes, "checkout": cmd_checkout, "schema": cmd_schema, "stats": cmd_stats, "deadcode": cmd_deadcode, "components": cmd_components, "duplicates": cmd_duplicates,
-     "blast": cmd_blast, "blast-level": cmd_blast_level,
+     "blast": cmd_blast, "blast-level": cmd_blast_level, "arch-diff": cmd_arch_diff,
      "snapshot": cmd_snapshot, "history": cmd_history, "rescan": cmd_rescan, "verify": cmd_verify, "started": cmd_started, "progress": cmd_progress, "wait": cmd_wait, "done": cmd_done, "handled": cmd_handled, "publish": cmd_publish}[o.cmd](o)
 
 

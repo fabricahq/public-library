@@ -1131,7 +1131,140 @@
     ]
   },
   "architecture": {
-    "summary": "The decisions below change how billing is shaped, not just what it does.",
+    "summary": "The map shows how installments flow across Tally's layers; the decisions below change how billing is shaped, not just what it does.",
+    "map": {
+      "head": "4c1d9e2",
+      "maps": {
+        "": {
+          "name": "Tally",
+          "about": "Invoicing and client payments for freelancers and bookkeepers.",
+          "groups": [
+            { "name": "Client & Web UI", "why": "Runs in the freelancer's or client's browser" },
+            { "name": "API & Jobs", "why": "Handles HTTP requests, webhooks, and scheduled reminders" },
+            { "name": "Billing", "why": "Owns invoice state, installment splitting, and payments" }
+          ],
+          "layers": [
+            { "name": "UI & Transport", "why": "Browser screens, HTTP handlers, and scheduled jobs" },
+            { "name": "Application", "why": "Payment recording, plan scheduling, and reminder workflows" },
+            { "name": "Domain", "why": "Pure invoice status derivation and cent-exact splitting" }
+          ],
+          "parts": [
+            { "name": "invoice studio", "path": "web/invoices", "about": "Create invoices and configure installment plans", "group": "Client & Web UI", "layer": "UI & Transport" },
+            { "name": "pay page", "path": "web/pay", "about": "Public link where clients pay the next installment due", "group": "Client & Web UI", "layer": "UI & Transport" },
+            { "name": "http api", "path": "server/api", "about": "Invoice and plan endpoints plus payment webhooks", "group": "API & Jobs", "layer": "UI & Transport" },
+            { "name": "reminders", "path": "server/jobs", "about": "Daily email reminders three days before each due date", "group": "API & Jobs", "layer": "Application" },
+            { "name": "billing service", "path": "server/billing/app", "about": "Transaction boundary for recording payments and updating plans", "group": "Billing", "layer": "Application" },
+            { "name": "billing domain", "path": "server/billing/domain", "about": "Pure invoice status derivation and whole-cent installment splitting", "group": "Billing", "layer": "Domain" }
+          ],
+          "outside": [
+            { "name": "Postgres", "about": "Invoices, payment plans, and installments" },
+            { "name": "Stripe", "about": "Processes card payments and sends payment webhooks" },
+            { "name": "Email", "about": "Delivers payment links and due-date reminders" }
+          ],
+          "links": [
+            { "from": "invoice studio", "to": "http api", "why": "creates plans and moves dates" },
+            { "from": "pay page", "to": "http api", "why": "loads next installment and pays" },
+            { "from": "http api", "to": "billing service", "why": "splits totals and records payments" },
+            { "from": "reminders", "to": "billing service", "why": "reads upcoming unpaid installments" },
+            { "from": "reminders", "to": "Email", "why": "sends 3-day reminders" },
+            { "from": "billing service", "to": "billing domain", "why": "derives status and splits cents" },
+            { "from": "billing service", "to": "Postgres", "why": "persists invoices and plans" },
+            { "from": "billing service", "to": "Stripe", "why": "charges installment amounts" },
+            { "from": "Stripe", "to": "http api", "why": "posts payment webhooks" }
+          ],
+          "machines": [
+            {
+              "name": "an invoice",
+              "in": "billing domain",
+              "about": "Lifecycle of one invoice from draft through installment payments",
+              "states": ["draft", "sent", "partly_paid", "paid", "void"],
+              "moves": [
+                { "from": "draft", "to": "sent", "why": "freelancer sends link", "by": "http api" },
+                { "from": "sent", "to": "partly_paid", "why": "an installment clears", "by": "billing service" },
+                { "from": "partly_paid", "to": "paid", "why": "last installment clears", "by": "billing service" },
+                { "from": "sent", "to": "paid", "why": "paid in full without a plan", "by": "billing service" },
+                { "from": "sent", "to": "void", "why": "freelancer voids invoice", "by": "http api" },
+                { "from": "partly_paid", "to": "void", "why": "freelancer voids remainder", "by": "http api" }
+              ]
+            }
+          ]
+        }
+      },
+      "counts": {
+        "web/invoices": { "files": 14, "lines": 1620 },
+        "web/pay": { "files": 8, "lines": 940 },
+        "server/api": { "files": 12, "lines": 1480 },
+        "server/jobs": { "files": 5, "lines": 420 },
+        "server/billing/app": { "files": 6, "lines": 1120 },
+        "server/billing/domain": { "files": 5, "lines": 730 }
+      },
+      "compare": [
+        {
+          "label": "This pull request",
+          "files": [
+            ["web/invoices/PlanEditor.tsx", "+", 210, 0],
+            ["web/invoices/StatusPill.tsx", "+", 64, 0],
+            ["web/pay/PayPage.tsx", "~", 92, 28],
+            ["server/api/invoices.ts", "~", 118, 44],
+            ["server/jobs/installment-reminders.ts", "+", 145, 0],
+            ["server/billing/domain/split.ts", "+", 160, 0],
+            ["server/billing/domain/status.ts", "+", 110, 0],
+            ["server/billing/app/invoices.ts", "~", 184, 72]
+          ],
+          "was": {
+            "": {
+              "name": "Tally",
+              "about": "Invoicing and client payments for freelancers and bookkeepers.",
+              "groups": [
+                { "name": "Client & Web UI", "why": "Runs in the freelancer's or client's browser" },
+                { "name": "API & Jobs", "why": "Handles HTTP requests and webhooks" },
+                { "name": "Billing", "why": "Owns invoice state and payments" }
+              ],
+              "layers": [
+                { "name": "UI & Transport", "why": "Browser screens and HTTP handlers" },
+                { "name": "Application", "why": "Payment capture and invoice persistence" },
+                { "name": "Domain", "why": "Invoice rules" }
+              ],
+              "parts": [
+                { "name": "invoice studio", "path": "web/invoices", "about": "Create and send invoices", "group": "Client & Web UI", "layer": "UI & Transport" },
+                { "name": "pay page", "path": "web/pay", "about": "Public link where clients pay an invoice", "group": "Client & Web UI", "layer": "UI & Transport" },
+                { "name": "http api", "path": "server/api", "about": "Invoice endpoints plus payment webhooks", "group": "API & Jobs", "layer": "UI & Transport" },
+                { "name": "billing service", "path": "server/billing/app", "about": "Invoice persistence and payment capture", "group": "Billing", "layer": "Application" },
+                { "name": "billing domain", "path": "server/billing/domain", "about": "Invoice validation rules", "group": "Billing", "layer": "Domain" }
+              ],
+              "outside": [
+                { "name": "Postgres", "about": "Invoices and clients" },
+                { "name": "Stripe", "about": "Processes card payments and sends payment webhooks" },
+                { "name": "Email", "about": "Delivers payment links" }
+              ],
+              "links": [
+                { "from": "invoice studio", "to": "http api", "why": "creates and sends invoices" },
+                { "from": "pay page", "to": "http api", "why": "loads invoice and pays" },
+                { "from": "http api", "to": "billing service", "why": "records payments" },
+                { "from": "billing service", "to": "billing domain", "why": "validates invoices" },
+                { "from": "billing service", "to": "Postgres", "why": "persists invoices" },
+                { "from": "billing service", "to": "Stripe", "why": "charges invoice totals" },
+                { "from": "Stripe", "to": "http api", "why": "posts payment webhooks" }
+              ],
+              "machines": [
+                {
+                  "name": "an invoice",
+                  "in": "billing domain",
+                  "about": "Lifecycle of one invoice",
+                  "states": ["draft", "sent", "paid", "void"],
+                  "moves": [
+                    { "from": "draft", "to": "sent", "why": "freelancer sends link", "by": "http api" },
+                    { "from": "sent", "to": "paid", "why": "payment clears", "by": "billing service" },
+                    { "from": "sent", "to": "void", "why": "freelancer voids invoice", "by": "http api" }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "open": { "at": "", "changes": 0 }
+    },
     "decisions": [
       {
         "id": "A1",
