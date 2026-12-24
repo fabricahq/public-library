@@ -253,7 +253,6 @@ body.confidence-matrix .confidence-filter-hint {
   --review-mid: #f5f2e7;
   --review-light: #f0f2eb;
   --review-cool: #eaf0e5;
-  --viewbar-height: 62px;
 }
 .confidence-toolbar {
   height: 64px;
@@ -316,32 +315,23 @@ body.confidence-matrix .confidence-filter-hint {
   opacity: 0.5;
   cursor: default;
 }
-.workspace-viewbar {
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--viewbar-height);
-  z-index: 3;
+.view-title {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 0 24px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-}
-.workspace-viewbar > div:first-child {
-  display: flex;
-  gap: 13px;
+  gap: 10px;
   align-items: baseline;
   min-width: 0;
+  padding-right: 18px;
+  border-right: 1px solid var(--line);
 }
-.workspace-viewbar strong {
+.view-title strong {
   font-weight: 600;
   font-size: 13px;
   white-space: nowrap;
+  color: var(--ink);
 }
-.workspace-viewbar #viewHint {
+.view-title #viewHint {
   font-size: 11px;
+  white-space: nowrap;
   color: var(--muted);
 }
 .confidence-views {
@@ -357,17 +347,17 @@ body.confidence-matrix .confidence-filter-hint {
 }
 #canvas {
   position: absolute;
-  top: var(--viewbar-height);
-  height: calc(100% - var(--canvas-footer-height) - var(--viewbar-height));
+  top: 0;
+  height: calc(100% - var(--canvas-footer-height));
 }
 #artifactLayer {
-  top: var(--viewbar-height);
+  top: 0;
 }
 .confidence-filter-hint {
-  top: calc(var(--viewbar-height) + 10px);
+  top: 10px;
 }
 #confidenceMatrix {
-  top: var(--viewbar-height);
+  top: 0;
   padding: 17px 22px 18px;
   display: flex;
   flex-direction: column;
@@ -566,14 +556,11 @@ body.confidence-matrix .confidence-filter-hint {
     flex-wrap: wrap;
     gap: 8px;
   }
-  .workspace-viewbar #viewHint {
+  .view-title #viewHint {
     display: none;
   }
 }
 @media (max-width: 900px) {
-  .workspace-viewbar {
-    padding: 0 16px;
-  }
   .confidence-grid {
     min-width: 600px;
   }
@@ -593,8 +580,14 @@ body.confidence-matrix .confidence-filter-hint {
   }
 }
 @media (max-width: 650px) {
-  :root {
-    --viewbar-height: 54px;
+  .view-title {
+    display: none;
+  }
+  /* Phones keep every control on the one row by showing the view icons alone; their text stays as their names. */
+  .confidence-views button {
+    font-size: 0;
+    gap: 0;
+    padding: 6px 9px;
   }
   .confidence-summary {
     gap: 6px;
@@ -633,13 +626,6 @@ body.confidence-matrix .confidence-filter-hint {
   }
   .matrix-decision {
     font-size: 11px;
-  }
-  .workspace-viewbar strong {
-    font-size: 12px;
-  }
-  .confidence-views button {
-    font-size: 11px;
-    padding: 6px 11px;
   }
   .confidence-cell-list {
     overflow: auto;
