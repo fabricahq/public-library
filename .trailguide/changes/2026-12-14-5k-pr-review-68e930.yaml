@@ -1,0 +1,3 @@
+summary: Dragging the canvas to pan no longer selects the text of the tables it passes over.
+skills:
+  skills/5k-pr-review: patch
