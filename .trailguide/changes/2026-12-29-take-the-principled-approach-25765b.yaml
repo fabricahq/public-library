@@ -1,0 +1,3 @@
+summary: 'New rule: when a quick way and a principled way would both work, take the principled one, and leave code that later authors, people and agents, can safely copy; principled means the simplest design that fits, not a bigger one.'
+rules:
+  practices/code-design/take-the-principled-approach: new

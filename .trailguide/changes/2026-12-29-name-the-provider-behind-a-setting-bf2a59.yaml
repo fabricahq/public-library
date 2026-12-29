@@ -1,0 +1,3 @@
+summary: 'New rule: a setting names the provider of a swappable service, and that provider keeps its own settings and rules in its own module.'
+rules:
+  practices/code-design/name-the-provider-behind-a-setting: new
