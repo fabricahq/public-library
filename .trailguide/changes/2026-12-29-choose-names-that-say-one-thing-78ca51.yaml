@@ -1,0 +1,3 @@
+summary: 'New rule: give each concept one precise name that admits its effects, and use it everywhere and for nothing else.'
+rules:
+  practices/code-design/choose-names-that-say-one-thing: new
