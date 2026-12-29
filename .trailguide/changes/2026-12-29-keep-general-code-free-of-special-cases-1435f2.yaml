@@ -1,0 +1,3 @@
+summary: 'New rule: shared code knows nothing of the features that use it; each feature passes in what is particular to it.'
+rules:
+  practices/code-design/keep-general-code-free-of-special-cases: new
