@@ -1,0 +1,3 @@
+summary: 'New rule: before building something costly to change, compare at least two designs that differ in kind, and record why one was chosen.'
+rules:
+  practices/code-design/compare-two-designs-before-choosing: new
