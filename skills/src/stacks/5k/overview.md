@@ -29,7 +29,7 @@ Then each change moves through the skills in order, and each hands the next some
 2. **5k-to-spec** turns that conversation into a spec on your tracker. Run it yourself as `/5k-to-spec`.
 3. **5k-to-issues** splits the spec into tickets that each name the tickets that block them. Run it yourself as `/5k-to-issues`.
 4. **5k-build** builds one ticket while you're away, proves it works on the running app, and hands back a pull request with a log of every decision it made.
-5. **5k-pr-review** shows the pull request's shape, its schema, entities, and decisions, before its lines, and **5k-code-review** has nine focused reviewers check the change and hands back one verified, ranked list.
+5. **5k-pr-review** shows what the pull request does, how data moves through it, and the decisions behind it, before its lines, and **5k-code-review** has nine focused reviewers check the change and hands back one verified, ranked list.
 6. **5k-retro** reads your agent sessions since the last retro, finds the stage that slowed the work most and the corrections that should have been unnecessary, and proposes rules, checks, skills, and verification updates so the next change starts better.
 
 `5k-to-spec`, `5k-to-issues`, and `5k-setup` fork Matt Pocock's `to-spec`, `to-tickets`, and `setup-matt-pocock-skills`. The pages the skills show share one look, so moving from one stage to the next feels like one tool.

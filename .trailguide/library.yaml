@@ -17,6 +17,10 @@ sources:
     repository: https://github.com/cursor/plugins.git
     ref: 699e1e7488c53c05ca13409f40da83cd37682091
     path: pstack
+  # The 5k tools that are software, with an app of their own. Their skills only find that app, so this rarely moves.
+  fabrica-5k:
+    repository: https://github.com/fabricahq/5k.git
+    ref: 81b786843da25ad7258831b10b5ae1385173e1d1
 skills:
   recommended:
     - skills/5k-build
@@ -25,7 +29,7 @@ skills:
     - skills/5k-to-spec
     - skills/5k-to-issues
     - skills/5k-code-review
-    - skills/5k-pr-review
+    - fabrica-5k:skills/5k-pr-review
     - skills/create-verification-skill
     - skills/maintain-verification-skill
     - skills/ratchet-files
