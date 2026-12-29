@@ -56,27 +56,6 @@ jobs:
         run: |
           python3 --version
           python3 skills/src/stacks/5k/skills/5k-code-review/tests/test_code_review.py
-  # scan.py shells out to Git, whose regex flavor is the platform's, so test it on macOS as well as Linux.
-  pr-review-5k:
-    name: 5k-pr-review (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [linux, macos]
-    runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC)[matrix.os] }}
-    timeout-minutes: 5
-    env:
-      PYTHONDONTWRITEBYTECODE: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Test scan.py in temporary folders and Git repositories
-        run: |
-          python3 --version
-          for test in skills/src/stacks/5k/skills/5k-pr-review/tests/test_*.py; do
-            python3 "$test"
-          done
   retro-5k:
     name: 5k-retro
     runs-on: ${{ fromJSON(vars.CI_RUNNERS_PUBLIC).linux }}
@@ -107,8 +86,6 @@ jobs:
       - name: Render each built 5k page and check it embeds the shell
         run: |
           out=$(mktemp -d)
-          python3 skills/dist/5k-pr-review/scripts/render.py \
-            skills/dist/5k-pr-review/examples/invoice-installments.json "$out/pr-review.html"
           python3 skills/dist/5k-retro/scripts/render.py \
             skills/dist/5k-retro/examples/billing-retro.json "$out/retro.html"
           python3 skills/dist/5k-grill-me/scripts/grill_ui.py render \

@@ -8,10 +8,10 @@ The other 5k skills run scripts and command-line tools. Check what the installed
 | --- | --- | --- |
 | `5k-grill-me` | Python 3.10+ | |
 | `5k-code-review` | Python 3.10+, Git, Claude Code (`claude`) signed in | Codex (`codex`) signed in, so four reviewers run on another model family |
-| `5k-pr-review` | Python 3.10+, Node, Playwright's Chromium | TypeScript in the repository, for reading component properties |
+| `5k-pr-review` | A Mac with Apple silicon, and [the 5k app](https://github.com/fabricahq/5k) set up | `gh` signed in, for pull requests; Codex (`codex`) and Antigravity (`agy`) signed in, for reviewers on other model families |
 | `5k-build` | A verification skill for this repository; see below | |
 
-Check each one without changing anything: `python3 --version`, `git --version`, `node --version`, `command -v claude`, `command -v codex`. Check that Claude Code and Codex are signed in with their own status commands, such as `claude auth status` and `codex login status`, when those exist; otherwise say you couldn't tell. When `5k-pr-review` is installed, check Playwright the way its screenshot script uses it: from that skill's `scripts/` folder, run `node -e "require('playwright').chromium.launch().then(b => b.close())"`. A `Cannot find module` error means the package is missing; an error about a missing executable means the browser is.
+Check each one without changing anything: `python3 --version`, `git --version`, `node --version`, `command -v claude`, `command -v codex`. Check that Claude Code and Codex are signed in with their own status commands, such as `claude auth status` and `codex login status`, when those exist; otherwise say you couldn't tell. When `5k-pr-review` is installed, run its `run` script with `list`: when the app isn't set up, it says how to do that.
 
 Present one short list: what's ready, what's missing, and what you couldn't check.
 
