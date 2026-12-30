@@ -24,10 +24,11 @@ Agents can build for hours, but most stop to ask about calls they could have mad
 
 ## How it works
 
-1. It settles a done condition it can run, such as the new tests passing and the flow working in the app.
-2. It works in small verified units, and logs each decision the plan didn't settle with [show-me-your-work](../../../../skills/show-me-your-work/).
-3. It proves the result on the running app with your project's verify skill.
+1. It states the slice's goals and key constraints, and checks them with you before it writes code.
+2. It settles a done condition it can run, such as the new tests passing and the flow working in the app.
+3. It works in small verified units, and logs each decision the plan didn't settle with [show-me-your-work](../../../../skills/show-me-your-work/).
+4. It proves the result on the running app with your project's verify skill.
 
 ## What you get back
 
-A summary of what it built, the evidence for each part, and the decisions for you to review, already checked by a second agent.
+A summary that leads with any change to the goals you confirmed, then what it built, the evidence for each part, and the decisions for you to review, already checked by a second agent.
